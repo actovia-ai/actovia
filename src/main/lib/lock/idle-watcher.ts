@@ -37,3 +37,13 @@ export class IdleWatcher {
     this.timer = null
   }
 }
+
+let idleWatcher: IdleWatcher | null = null
+
+export function setLockIdleWatcher(watcher: IdleWatcher): void {
+  idleWatcher = watcher
+}
+
+export function recordLockActivity(): void {
+  idleWatcher?.recordActivity()
+}

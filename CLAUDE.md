@@ -218,7 +218,8 @@ device only after required user verification. `/unlock/options` and
 `/unlock/verify` resume the same device. Binding and unlocked-session cookies
 are Secure, HttpOnly, SameSite=Strict and `__Host-` scoped. The binding lasts
 90 days; server-side sessions expire after 30 minutes without user activity,
-or 12 hours absolutely. Polling/SSE does not extend idle time. `/activity`,
+or 12 hours absolutely. Polling/SSE does not extend idle time. Verified
+WebAuthn and authenticated `/activity` also reset the host's idle watcher.
 `/lock` and `/forget` affect only this browser; a native App Lock invalidates
 all Web sessions and pending invitations/challenges. Exact Host/Origin and
 `x-actovia-web: 1` protect writes, including pairing. No long-lived bearer is
@@ -234,13 +235,16 @@ principal; automation executes on the host, recording/uploads in the browser.
 
 `web.html` marks the explicit Web entry. The renderer uses the same-origin
 API there and mounts no settings consumers until its pairing/unlock gate
-passes. Native menu, update, window, lock and file dialogs are not shimmed.
+passes. A failed focus or polling status request preserves the last verified
+state; an explicit lock or forget takes effect immediately after the server
+accepts it. Native menu, update, window, lock and file dialogs are not shimmed.
 Unsupported host controls are hidden. Web Artifacts and Library thumbnails execute in an opaque-origin iframe served
 from `/api/v1/artifacts/sandbox/*`. This public static runtime contains no user
 code or data; code arrives through the parent-checked message bridge. HTTP CSP
 forces `sandbox allow-scripts` even on direct navigation, blocks network access,
-and allows only compiled assets through the static relay with CORS. Both Web
-builds include the artifact entry; native and phone sandbox routes are unchanged.
+and allows only compiled assets through the static relay with CORS. The relay
+converts the Artifact entry's absolute and Forge-relative asset URLs to absolute
+sandbox paths before serving it. Both Web builds include the artifact entry.
 WebAuthn stays external in the main build to preserve decorator initialization;
 `forge.config.ts` retains its full runtime dependency tree through
 `scripts/runtime-package-paths.ts`, including nested package versions.

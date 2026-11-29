@@ -12,6 +12,7 @@ import {
   registerWebDevice,
   renameDevice
 } from '../lan/devices'
+import { recordLockActivity } from '../lock/idle-watcher'
 import { getLockManager } from '../lock/lock-manager'
 import { logger } from '../logger'
 import type { Bindings } from '../server/types'
@@ -83,6 +84,7 @@ async function reconcile() {
     config: readWebAccessConfig,
     terminals: webTerminals,
     hostLocked: () => getLockManager().isLocked(),
+    recordActivity: recordLockActivity,
     renameDevice,
     api: fetch,
     asset: (path) =>

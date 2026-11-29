@@ -97,6 +97,7 @@ api.all('/api/*', (c) => c.json([]))
 const web = createWebApp({
   config: () => ({ enabled, origin }),
   hostLocked: () => locked,
+  recordActivity: () => {},
   terminals,
   renameDevice,
   api: (req) => api.fetch(req),

@@ -132,6 +132,52 @@ test('idle expiry and host lock require verification, without registering anothe
   expect(await (await page.request.get('/__test/state')).json()).toHaveLength(0)
 })
 
+test('a failed status check when returning to the tab does not lock the browser', async ({
+  page,
+  context
+}) => {
+  await authenticator(context, page)
+  await pair(page, 'Work browser')
+  const statusPath = '**/api/web-terminal'
+  const failed = page.waitForEvent('requestfailed', (request) =>
+    request.url().endsWith('/api/web-terminal')
+  )
+  await page.route(statusPath, (route) => route.abort(), { times: 1 })
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await failed
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve))
+      )
+  )
+
+  await expect(page.getByTestId(TEST_IDS.webTerminal.gate)).toHaveCount(0)
+  await expect(page.getByTestId(TEST_IDS.composer.textarea)).toBeVisible()
+
+  await page.request.post('/__test/expire')
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(page.getByTestId(TEST_IDS.webTerminal.gate)).toBeVisible()
+})
+
+test('an explicit lock hides the session even if the next status check fails', async ({
+  page,
+  context
+}) => {
+  await authenticator(context, page)
+  await pair(page, 'Work browser')
+  await page.goto('/#/settings?tab=devices')
+  const lock = page.getByTestId(TEST_IDS.webTerminal.lock)
+  await expect(lock).toBeVisible()
+  await page.route('**/api/web-terminal', (route) => route.abort())
+  await lock.click()
+
+  const gate = page.getByTestId(TEST_IDS.webTerminal.gate)
+  await expect(gate).toBeVisible()
+  await expect(gate).toContainText('Work browser')
+  expect((await page.request.get('/api/v1/settings')).status()).toBe(401)
+})
+
 test('failed pairing stays on the gate and preserves a useful retry path', async ({
   page,
   context

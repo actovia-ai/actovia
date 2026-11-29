@@ -27,7 +27,8 @@ import {
 export function WebTerminalGate({ children }: { children: ReactNode }) {
   const { t } = useTranslation('settings')
   const [status, setStatus] = useState<WebTerminalStatus | null>(null)
-  const previous = useRef(false)
+  const lastStatus = useRef<WebTerminalStatus | null>(null)
+  const refreshVersion = useRef(0)
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
@@ -35,37 +36,50 @@ export function WebTerminalGate({ children }: { children: ReactNode }) {
   const [checking, setChecking] = useState(true)
   const supported = window.isSecureContext && browserSupportsWebAuthn()
 
+  const applyStatus = useCallback((next: WebTerminalStatus) => {
+    if (lastStatus.current?.unlocked && !next.unlocked) queryClient.clear()
+    lastStatus.current = next
+    setStatus(next)
+  }, [])
+
   const refresh = useCallback(async () => {
+    const version = ++refreshVersion.current
     try {
       const next = await getWebTerminalStatus()
-      if (previous.current && !next.unlocked) queryClient.clear()
-      previous.current = next.unlocked
-      setStatus(next)
+      if (version !== refreshVersion.current) return
+      applyStatus(next)
       setError('')
     } catch {
-      if (previous.current) queryClient.clear()
-      previous.current = false
-      setStatus((value) => (value ? { ...value, unlocked: false } : null))
-      setError(t('webAccess.connectionFailed'))
+      // A failed status check cannot tell us whether the server revoked the session.
+      if (version === refreshVersion.current)
+        setError(t('webAccess.connectionFailed'))
     } finally {
-      setChecking(false)
+      if (version === refreshVersion.current) setChecking(false)
     }
-  }, [t])
+  }, [applyStatus, t])
 
   useEffect(() => {
     void refresh()
     const changed = () => {
       void refresh()
     }
+    const sessionChanged = (event: Event) => {
+      const action = event instanceof CustomEvent ? event.detail : undefined
+      if (action === 'forget') applyStatus({ paired: false, unlocked: false })
+      else if (action === 'lock' && lastStatus.current)
+        applyStatus({ ...lastStatus.current, unlocked: false })
+      changed()
+    }
     const timer = setInterval(changed, 15_000)
-    window.addEventListener(WEB_SESSION_EVENT, changed)
+    window.addEventListener(WEB_SESSION_EVENT, sessionChanged)
     window.addEventListener('focus', changed)
     return () => {
       clearInterval(timer)
-      window.removeEventListener(WEB_SESSION_EVENT, changed)
+      ++refreshVersion.current
+      window.removeEventListener(WEB_SESSION_EVENT, sessionChanged)
       window.removeEventListener('focus', changed)
     }
-  }, [refresh])
+  }, [applyStatus, refresh])
 
   useEffect(() => {
     if (!status?.unlocked) return
@@ -232,11 +246,9 @@ export function WebTerminalGate({ children }: { children: ReactNode }) {
                           disabled={busy}
                           data-testid={TEST_IDS.webTerminal.forget}
                           onClick={() =>
-                            void forgetWebTerminal()
-                              .then(refresh)
-                              .catch(() =>
-                                setError(t('webAccess.connectionFailed'))
-                              )
+                            void forgetWebTerminal().catch(() =>
+                              setError(t('webAccess.connectionFailed'))
+                            )
                           }
                         >
                           {t('webAccess.forget')}

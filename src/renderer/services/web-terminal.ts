@@ -20,15 +20,22 @@ export async function webTerminalRequest<T>(
   return response.json() as Promise<T>
 }
 
-export const getWebTerminalStatus = () =>
-  webTerminalRequest<WebTerminalStatus>()
+export async function getWebTerminalStatus(): Promise<WebTerminalStatus> {
+  const status = await webTerminalRequest<WebTerminalStatus>()
+  if (
+    typeof status?.paired !== 'boolean' ||
+    typeof status.unlocked !== 'boolean'
+  )
+    throw new Error('Invalid web terminal status.')
+  return status
+}
 export const renameWebTerminal = (name: string) =>
   webTerminalRequest<{ name: string }>('/name', { name })
 export async function lockWebTerminal() {
   await webTerminalRequest('/lock', {})
-  window.dispatchEvent(new Event(WEB_SESSION_EVENT))
+  window.dispatchEvent(new CustomEvent(WEB_SESSION_EVENT, { detail: 'lock' }))
 }
 export async function forgetWebTerminal() {
   await webTerminalRequest('/forget', {})
-  window.dispatchEvent(new Event(WEB_SESSION_EVENT))
+  window.dispatchEvent(new CustomEvent(WEB_SESSION_EVENT, { detail: 'forget' }))
 }

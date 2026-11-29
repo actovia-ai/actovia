@@ -59,16 +59,24 @@ export async function webAsset(root: string, path: string): Promise<Response> {
       return new Response(null, { status: 404 })
     const data = await readFile(file)
     let body: Uint8Array | string = data
-    if (sandbox && /(?:html|javascript|css)/u.test(type)) {
+    if (sandboxPage) {
+      // Forge emits relative URLs from the original HTML location. The relay
+      // serves the page deeper down, so replace the whole asset URL prefix.
       body = data
         .toString('utf8')
-        .replaceAll('/assets/', `${sandboxPrefix}/assets/`)
-      // The HTTP CSP supplies the exact host for this opaque-origin runtime.
-      if (sandboxPage)
-        body = body.replace(
+        .replaceAll(
+          /(\b(?:src|href)\s*=\s*["'])(?:\.{1,2}\/)*\/?assets\//gu,
+          `$1${sandboxPrefix}/assets/`
+        )
+        // The response CSP supplies the exact host for this opaque-origin runtime.
+        .replace(
           /<meta\s+http-equiv="Content-Security-Policy"\s+content="[^"]*"\s*\/>/u,
           ''
         )
+    } else if (sandbox && /(?:javascript|css)/u.test(type)) {
+      body = data
+        .toString('utf8')
+        .replaceAll('/assets/', `${sandboxPrefix}/assets/`)
     }
     return new Response(body, {
       headers: {

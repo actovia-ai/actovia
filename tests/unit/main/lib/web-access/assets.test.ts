@@ -43,7 +43,10 @@ describe('browser bundle isolation', () => {
       await mkdir(join(root, 'assets'))
       await writeFile(
         join(root, page),
-        `<meta http-equiv="Content-Security-Policy" content="script-src 'self'" /><script type="module" src="/assets/runtime.js"></script>`
+        `<meta http-equiv="Content-Security-Policy" content="script-src 'self'" />
+         <script type="module" src="../../../../assets/runtime.js"></script>
+         <link rel="modulepreload" href="../../../../assets/shared.js">
+         <link rel="stylesheet" href="/assets/theme.css">`
       )
       await writeFile(join(root, 'assets/runtime.js'), 'import "./shared.js";')
       await writeFile(
@@ -52,7 +55,9 @@ describe('browser bundle isolation', () => {
       )
       await writeFile(join(root, 'web.html'), 'main app')
       const html = await (await webAsset(root, prefix + page)).text()
-      expect(html).toContain(`${prefix}/assets/runtime.js`)
+      expect(html).toContain(`src="${prefix}/assets/runtime.js"`)
+      expect(html).toContain(`href="${prefix}/assets/shared.js"`)
+      expect(html).toContain(`href="${prefix}/assets/theme.css"`)
       expect(html).not.toContain('Content-Security-Policy')
       expect(
         await (await webAsset(root, prefix + '/assets/runtime.js')).text()

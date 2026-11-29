@@ -4,7 +4,7 @@ import { ipcMain, safeStorage, systemPreferences } from 'electron'
 
 import { logger } from '../logger'
 import { getMainWindow } from '../window'
-import type { IdleWatcher } from './idle-watcher'
+import { recordLockActivity } from './idle-watcher'
 import { getLockManager } from './lock-manager'
 import { getRecentNotifications } from './lock-notifications'
 
@@ -73,9 +73,7 @@ export function setupLockIPC(): void {
     return manager.setConfig(patch)
   })
 
-  ipcMain.handle(LOCK_CHANNELS.pingActivity, () => {
-    getLockIdleWatcher()?.recordActivity()
-  })
+  ipcMain.handle(LOCK_CHANNELS.pingActivity, recordLockActivity)
 
   ipcMain.handle(LOCK_CHANNELS.getRecentNotifications, () =>
     getRecentNotifications()
@@ -85,12 +83,4 @@ export function setupLockIPC(): void {
     safeStorage: safeStorage.isEncryptionAvailable(),
     touchId: touchIdAvailable()
   })
-}
-
-let idleWatcher: IdleWatcher | null = null
-export function setLockIdleWatcher(w: IdleWatcher): void {
-  idleWatcher = w
-}
-function getLockIdleWatcher(): IdleWatcher | null {
-  return idleWatcher
 }

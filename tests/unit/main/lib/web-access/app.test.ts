@@ -28,9 +28,11 @@ function fixture() {
   const upstream = vi.fn(async (_request, env) =>
     Response.json({ device: env.webDeviceId })
   )
+  const recordActivity = vi.fn()
   const app = createWebApp({
     config: () => ({ enabled, origin: ORIGIN }),
     hostLocked: () => locked,
+    recordActivity,
     terminals,
     renameDevice: async (id, name) => {
       const record = records.get(id)
@@ -65,6 +67,7 @@ function fixture() {
     app,
     terminals,
     upstream,
+    recordActivity,
     cookie,
     request,
     post,
@@ -78,6 +81,19 @@ function fixture() {
 }
 
 describe('paired browser HTTP entry', () => {
+  it('reports authenticated browser input to the host idle watcher without counting status checks', async () => {
+    const f = fixture()
+    await f.request('/api/web-terminal', { headers: { Cookie: f.cookie() } })
+    expect(f.recordActivity).not.toHaveBeenCalled()
+
+    expect((await f.post('/api/web-terminal/activity')).status).toBe(200)
+    expect(f.recordActivity).toHaveBeenCalledOnce()
+
+    f.lock()
+    expect((await f.post('/api/web-terminal/activity')).status).toBe(401)
+    expect(f.recordActivity).toHaveBeenCalledOnce()
+  })
+
   it('renames only the browser that owns the unlocked session', async () => {
     const f = fixture()
     const path = '/api/web-terminal/name'

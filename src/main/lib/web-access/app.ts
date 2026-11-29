@@ -33,6 +33,7 @@ export function createWebApp(deps: {
   config(): WebAccessConfig
   terminals: ReturnType<typeof createWebTerminals>
   hostLocked(): boolean
+  recordActivity(): void
   renameDevice(id: string, name: string): Promise<{ name: string } | null>
   api(request: Request, bindings: Bindings): Response | Promise<Response>
   asset(path: string): Promise<Response>
@@ -159,6 +160,7 @@ export function createWebApp(deps: {
       response as RegistrationResponseJSON,
       deps.config().origin
     )
+    deps.recordActivity()
     setCookie(c, DEVICE_COOKIE, paired.token, {
       httpOnly: true,
       secure: true,
@@ -193,6 +195,7 @@ export function createWebApp(deps: {
       response as AuthenticationResponseJSON,
       deps.config().origin
     )
+    deps.recordActivity()
     setSession(c, session)
     return c.json({ paired: true, unlocked: true })
   })
@@ -236,6 +239,7 @@ export function createWebApp(deps: {
     if (deps.hostLocked()) terminals.sessions.revoke()
     if (!device || !terminals.sessions.touch(session, device.id, binding))
       return refuse(401, 'WEB_SESSION_REQUIRED')
+    deps.recordActivity()
     return c.json({ ok: true })
   })
 
