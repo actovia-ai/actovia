@@ -311,7 +311,7 @@ chat.post('/', async (c) => {
 
   // ── PRE-CHAT: run independent tasks in parallel ─────────────────────────
   // 1. Save user message (fire-and-forget — ID already generated)
-  // 2. Assemble LCM context (or fallback to client messages)
+  // 2. Assemble LCM context (or use stored history with LCM off)
   // 3. Load relevant memories (LLM call to filter)
   // 4. Fetch MCP tools
   // All four are independent and can run concurrently.
@@ -363,15 +363,17 @@ chat.post('/', async (c) => {
     heads: (string | null)[]
     kinds: ContextMessageKind[]
   }> = lcm
-    ? lcm
-        .trackNewMessages([
-          { id: userMessage.id, content: userMessage.content }
-        ])
+    ? saveUserMsgPromise
+        .then(() =>
+          lcm.trackNewMessages([
+            { id: userMessage.id, content: userMessage.content }
+          ])
+        )
         .then(() => lcm.assembleContext(currentRun))
         .then((assembled) => ({
-          messages: assembled.messages.slice(0, -1),
-          heads: (assembled.runHeads ?? []).slice(0, -1),
-          kinds: (assembled.kinds ?? []).slice(0, -1)
+          messages: assembled.messages,
+          heads: assembled.runHeads ?? [],
+          kinds: assembled.kinds ?? []
         }))
     : Promise.resolve(
         runsForContext(
@@ -574,7 +576,9 @@ chat.post('/', async (c) => {
               sse.queueUpdate(event.message)
               break
             case 'message_end':
-              // The last deltas may still be waiting on the flush interval.
+              // Providers can finalize parts (or supply the entire step) here.
+              // Publish that snapshot before any tool from the step appears.
+              sse.queueUpdate(event.message)
               sse.flush()
               break
             case 'tool_start':

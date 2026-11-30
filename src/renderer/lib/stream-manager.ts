@@ -128,13 +128,14 @@ async function consumeStream(stream: ActiveStream, response: Response) {
   try {
     while (true) {
       const { done, value } = await reader.read()
-      if (done) break
+      if (done || stream.abortController.signal.aborted) break
 
       buffer += decoder.decode(value, { stream: true })
       const lines = buffer.split('\n')
       buffer = lines.pop() ?? ''
 
       for (const line of lines) {
+        if (stream.abortController.signal.aborted) return
         if (!line.startsWith('data: ')) continue
         const jsonStr = line.slice(6).trim()
         if (!jsonStr) continue
@@ -253,6 +254,7 @@ export function startStream(opts: {
         body: JSON.stringify(opts.body),
         signal: abortController.signal
       })
+      if (abortController.signal.aborted) return
 
       if (!response.ok) {
         if (
@@ -281,6 +283,7 @@ export function startStream(opts: {
       stream.subscriber?.onStatus('streaming')
 
       await consumeStream(stream, response)
+      if (abortController.signal.aborted) return
 
       // ── Success ──
       stream.status = 'idle'
@@ -291,6 +294,7 @@ export function startStream(opts: {
         notifyCompletion(stream.chatId, stream.chatTitle)
       }
     } catch (err) {
+      if (abortController.signal.aborted) return
       if ((err as Error).name === 'AbortError') {
         stream.status = 'idle'
         stream.subscriber?.onStatus('idle')
@@ -305,7 +309,7 @@ export function startStream(opts: {
         }
       }
     } finally {
-      streams.delete(stream.chatId)
+      if (streams.get(stream.chatId) === stream) streams.delete(stream.chatId)
       // However the run ended — the chat was saved before it started, and
       // the list orders by the latest message. Done here rather than by the
       // chat page, which is gone when the user has opened another chat.

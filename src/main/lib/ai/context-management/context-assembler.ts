@@ -4,15 +4,13 @@ import {
   type RunAttemptInfo
 } from '@actovia/shared/utils/attempts'
 import type { Message } from '@earendil-works/pi-ai'
-import { asc, eq } from 'drizzle-orm'
 
-import { db } from '../../db/db'
-import type { LcmContextItem, LcmSummary } from '../../db/schema'
-import { message as messageTable } from '../../db/schema'
+import type { DBMessage, LcmContextItem, LcmSummary } from '../../db/schema'
 import { storedUsage } from '../utils/usage'
 import { formatSummaryAsXml } from './prompts'
 import {
   getContextItems,
+  getChatMessages,
   getMessagesByIds,
   getParentIds,
   getSummariesByIds,
@@ -72,7 +70,7 @@ export function groupItemsIntoRuns(
   return groups
 }
 
-type MessageRow = typeof messageTable.$inferSelect
+type MessageRow = DBMessage
 
 /** The runs among `rows`, as their user rows describe them. */
 function runInfosOf(rows: MessageRow[]): RunAttemptInfo[] {
@@ -103,6 +101,7 @@ export function contextRuns(
     new Map(rows.map((row) => [row.id, row.runId]))
   )
   const excluded = excludedRuns(runInfosOf(rows), current)
+  if (current) excluded.add(current.runId)
   return excluded.size === 0
     ? runs
     : runs.filter((run) => !excluded.has(run.key))
@@ -254,11 +253,7 @@ export function dbMessageToLlmMessage(msg: MessageRow): Message {
 
 /** Seed lcm_context_items from existing messages in the DB for a chat */
 export async function bootstrapContextItems(chatId: string): Promise<void> {
-  const messages = await db
-    .select()
-    .from(messageTable)
-    .where(eq(messageTable.chatId, chatId))
-    .orderBy(asc(messageTable.createdAt))
+  const messages = await getChatMessages(chatId)
 
   if (messages.length === 0) return
 

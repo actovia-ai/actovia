@@ -20,6 +20,28 @@ for (const theme of ['light', 'dark']) {
     await expect(article).toHaveCSS('line-height', '25.2px')
     await expect(article.locator('p').first()).toHaveCSS('font-weight', '400')
     await expect(article).toHaveCSS('width', '704px')
+    const userBubble = page.locator('[data-reading-example] .bg-bubble').first()
+    const groupBody = page
+      .locator('[data-message-id="reading-pm"] .markdown')
+      .first()
+    for (const [width, fontSize] of [
+      [1280, '14px'],
+      [1439, '14px'],
+      [1440, '16px']
+    ] as const) {
+      await page.setViewportSize({ width, height: 1150 })
+      await expect(article).toHaveCSS('font-size', fontSize)
+      await expect(userBubble).toHaveCSS('font-size', fontSize)
+      await expect(groupBody).toHaveCSS('font-size', fontSize)
+      const bubbleCap = await userBubble
+        .locator(':scope > div')
+        .first()
+        .evaluate((el) => ({
+          height: Number(getComputedStyle(el).maxHeight.replace(/px$/, '')),
+          line: Number(getComputedStyle(el).lineHeight.replace(/px$/, ''))
+        }))
+      expect(bubbleCap.height).toBeCloseTo(10 * bubbleCap.line, 0)
+    }
     const diff = page.locator('[data-slot="code-diff"]').first()
     await expect(diff.locator('figcaption')).toContainText(
       'pnpm-workspace.yaml'

@@ -23,6 +23,7 @@ vi.mock('electron', () => ({ app: { getPath: () => '/tmp' } }))
 const error = vi.fn()
 const warn = vi.fn()
 vi.mock('@main/lib/logger', () => ({
+  localDateStr: () => '2026-11-29',
   logger: { error, warn, info: vi.fn(), debug: vi.fn() }
 }))
 
@@ -41,6 +42,26 @@ function post(body: unknown) {
 }
 
 beforeEach(() => vi.clearAllMocks())
+
+describe('log file date selection', () => {
+  it.each(['', '/scopes', '/export'])(
+    'validates the date for GET /logs%s',
+    async (path) => {
+      const app = new Hono()
+      const { errorHandler } =
+        await import('@main/lib/server/middlewares/error-handler')
+      app.onError(errorHandler)
+      app.route('/api/v1/logs', logsRouter)
+
+      const res = await app.request(`/api/v1/logs${path}?date=november`)
+
+      expect(res.status).toBe(400)
+      expect(await res.json()).toMatchObject({
+        error: { code: 'VALIDATION_FAILED' }
+      })
+    }
+  )
+})
 
 describe('POST /api/v1/logs', () => {
   it('writes an error the renderer caught, under a renderer surface', async () => {

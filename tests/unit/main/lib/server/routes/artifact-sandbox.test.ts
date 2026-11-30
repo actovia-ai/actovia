@@ -22,16 +22,25 @@ vi.mock('@main/lib/lan/devices', () => ({
   )
 }))
 vi.mock('@main/lib/ai/artifacts', () => ({
-  getArtifact: vi.fn(() => null),
+  getArtifact: vi.fn((chatId: string, artifactId: string) =>
+    chatId === 'c1' && artifactId === 'a1'
+      ? { code: 'module.exports = Component', meta: { id: 'a1' } }
+      : null
+  ),
   listArtifacts: vi.fn(() => [])
 }))
 vi.mock('@main/lib/db/queries', () => ({
+  getLibraryItemCode: vi.fn(async (chatId: string, artifactId: string) =>
+    chatId === 'c1' && artifactId === 'a1'
+      ? { title: 'Chart', code: 'module.exports = SavedComponent' }
+      : null
+  ),
   updateArtifactCodeByArtifactId: vi.fn()
 }))
 
 const { createArtifactSandboxRouter, resolveSandboxFile, SANDBOX_PAGE } =
   await import('@main/lib/server/routes/artifact-sandbox')
-const { default: libraryRouter } =
+const { default: libraryRouter, artifactSourceRouter } =
   await import('@main/lib/server/routes/library')
 const { authGate } = await import('@main/lib/server/middlewares/auth-gate')
 const { errorHandler } =
@@ -55,6 +64,7 @@ function makeApp(opts: Parameters<typeof createArtifactSandboxRouter>[0]) {
   const app = new Hono()
   app.use('/api/*', authGate)
   app.route('/api/v1/artifacts/sandbox', createArtifactSandboxRouter(opts))
+  app.route('/api/v1/artifacts', artifactSourceRouter)
   app.route('/api/v1/library', libraryRouter)
   app.onError(errorHandler)
   return app
@@ -63,6 +73,38 @@ function makeApp(opts: Parameters<typeof createArtifactSandboxRouter>[0]) {
 const app = makeApp({ rendererDir })
 const get = (path: string, init?: RequestInit, env?: unknown) =>
   app.request(`/api/v1/artifacts/sandbox/${path}`, init, env as never)
+
+describe('GET /api/v1/artifacts/:chatId/:artifactId', () => {
+  it('lets a paired iOS client fetch the source of its artifact', async () => {
+    const path = '/api/v1/artifacts/c1/a1'
+    const lan = { listener: 'lan' }
+    const paired = { headers: { authorization: 'Bearer good' } }
+
+    expect((await app.request(path, undefined, lan)).status).toBe(401)
+    const response = await app.request(path, paired, lan)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({
+      code: 'module.exports = SavedComponent'
+    })
+    expect(
+      (await app.request('/api/v1/artifacts/c2/a1', paired, lan)).status
+    ).toBe(404)
+    expect((await app.request('/api/v1/artifacts', paired, lan)).status).toBe(
+      404
+    )
+  })
+
+  it('can still use the disk copy for an artifact without a saved tool result', async () => {
+    const { getLibraryItemCode } = await import('@main/lib/db/queries')
+    vi.mocked(getLibraryItemCode).mockResolvedValueOnce(null)
+    const response = await app.request('/api/v1/artifacts/c1/a1')
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({
+      code: 'module.exports = Component'
+    })
+  })
+})
 
 describe('GET /api/v1/artifacts/sandbox/*', () => {
   it.each([

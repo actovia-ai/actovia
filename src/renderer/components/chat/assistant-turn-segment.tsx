@@ -114,7 +114,7 @@ function turnBlockContent({
         <Markdown
           src={block.text}
           webSearchResults={citationResults}
-          className="text-sm"
+          className="text-chat"
         />
       </ErrorBoundary>
     )

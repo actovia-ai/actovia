@@ -30,9 +30,9 @@ function openStream() {
   return { controller, reader, readEvents }
 }
 
-function snapshot(text: string): ChatMessage {
+function snapshot(text: string, id = 'a1'): ChatMessage {
   return {
-    id: 'a1',
+    id,
     role: 'assistant',
     content: [{ type: 'text', text }],
     timestamp: 0
@@ -46,7 +46,9 @@ function textOf(event: ChatSseEvent): string | undefined {
 }
 
 beforeEach(() => {
-  vi.useFakeTimers()
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance']
+  })
   vi.setSystemTime(1_000_000)
 })
 
@@ -94,6 +96,35 @@ describe('createSseWriter', () => {
 
     const events = await readEvents()
     expect(events.map(textOf)).toEqual(['one', 'two'])
+  })
+
+  it('flushes a pending snapshot before coalescing a different message', async () => {
+    const { controller, readEvents } = openStream()
+    const sse = createSseWriter(controller)
+
+    sse.queueUpdate(snapshot('a1 first'))
+    sse.queueUpdate(snapshot('a1 last'))
+    sse.queueUpdate(snapshot('a2 first', 'a2'))
+    sse.close()
+
+    expect((await readEvents()).map(textOf)).toEqual([
+      'a1 first',
+      'a1 last',
+      'a2 first'
+    ])
+  })
+
+  it('keeps flushing updates after the wall clock moves backwards', async () => {
+    const { controller, readEvents } = openStream()
+    const sse = createSseWriter(controller)
+
+    sse.queueUpdate(snapshot('one'))
+    vi.setSystemTime(100)
+    sse.queueUpdate(snapshot('two'))
+    vi.advanceTimersByTime(STREAM_FLUSH_INTERVAL_MS)
+    controller.close()
+
+    expect((await readEvents()).map(textOf)).toEqual(['one', 'two'])
   })
 
   it('flushes a queued snapshot ahead of any other event, keeping the order', async () => {

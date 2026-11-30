@@ -43,6 +43,41 @@ import { fetchPinned } from '../../net/pinned-fetch'
 
 type LoadedDocument = ReadDocument
 
+const JINA_TIMEOUT_MS = 10_000
+const RETRYABLE_READ_ERRORS = new Set(['ECONNRESET', 'EAI_AGAIN'])
+
+function requestFailureCode(error: unknown): string {
+  const cause = error instanceof Error ? (error.cause ?? error) : error
+  if (
+    cause instanceof Error &&
+    'code' in cause &&
+    typeof cause.code === 'string'
+  ) {
+    return cause.code
+  }
+  return error instanceof Error ? error.name : 'unknown'
+}
+
+async function fetchDocumentHop(url: URL, signal?: AbortSignal) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const response = await fetchPinned(url, { signal })
+      if (response.status >= 400) {
+        logger.warn('web-fetch', 'Direct reader returned an HTTP error', {
+          status: response.status
+        })
+      }
+      return response
+    } catch (error) {
+      if (signal?.aborted || error instanceof LocalApiTargetError) throw error
+      const code = requestFailureCode(error)
+      if (attempt === 0 && RETRYABLE_READ_ERRORS.has(code)) continue
+      logger.warn('web-fetch', 'Direct reader request failed', { code })
+      throw error
+    }
+  }
+}
+
 async function parsePdf(blob: Blob) {
   const loader = new WebPDFLoader(blob, { parsedItemSeparator: '' })
   const docs = await loader.load()
@@ -63,7 +98,7 @@ export function loadDocumentBuiltin(
 ): Promise<LoadedDocument | null> {
   return readDirect(link, {
     signal,
-    fetchHop: (url, s) => fetchPinned(url, { signal: s }),
+    fetchHop: fetchDocumentHop,
     guard: assertNotActoviaApi,
     isRefusal: (error) => error instanceof LocalApiTargetError,
     parsePdf
@@ -80,15 +115,39 @@ export async function loadDocument(
   link: string,
   signal?: AbortSignal
 ): Promise<LoadedDocument | null> {
-  return (
-    (await loadDocumentWithJina(link, signal)) ??
-    (await loadDocumentBuiltin(link, signal))
-  )
+  const document = await loadDocumentWithJina(link, signal)
+  if (document || signal?.aborted) return document
+  return loadDocumentBuiltin(link, signal)
 }
 
 /** Jina Reader loader */
-export function loadDocumentWithJina(link: string, signal?: AbortSignal) {
-  return readWithJina(link, { signal })
+export async function loadDocumentWithJina(link: string, signal?: AbortSignal) {
+  const timeout = AbortSignal.timeout(JINA_TIMEOUT_MS)
+  const document = await readWithJina(link, {
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    fetch: async (...args) => {
+      try {
+        const response = await fetch(...args)
+        if (!response.ok) {
+          logger.warn('web-fetch', 'Jina Reader returned an HTTP error', {
+            status: response.status
+          })
+        }
+        return response
+      } catch (error) {
+        if (!signal?.aborted && !timeout.aborted) {
+          logger.warn('web-fetch', 'Jina Reader request failed', {
+            code: requestFailureCode(error)
+          })
+        }
+        throw error
+      }
+    }
+  })
+  if (!document && timeout.aborted && !signal?.aborted) {
+    logger.warn('web-fetch', 'Jina Reader request failed', { code: 'timeout' })
+  }
+  return document
 }
 
 /* ================= Brave Search ================= */

@@ -1,3 +1,4 @@
+import { orderMessagesByRun } from '@actovia/shared/utils/run-order'
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 
 import { db } from '../../db/db'
@@ -75,45 +76,26 @@ export async function replaceContextRange(
   summaryId: string,
   tokenCount: number
 ): Promise<void> {
-  await db
-    .delete(lcmContextItems)
-    .where(
-      and(
-        eq(lcmContextItems.chatId, chatId),
-        sql`${lcmContextItems.ordinal} >= ${fromOrdinal}`,
-        sql`${lcmContextItems.ordinal} <= ${toOrdinal}`
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(lcmContextItems)
+      .where(
+        and(
+          eq(lcmContextItems.chatId, chatId),
+          sql`${lcmContextItems.ordinal} >= ${fromOrdinal}`,
+          sql`${lcmContextItems.ordinal} <= ${toOrdinal}`
+        )
       )
-    )
-
-  // Only fetch items that were AFTER the deleted range — items before fromOrdinal
-  // keep their original ordinals and must not be renumbered.
-  const after = await db
-    .select()
-    .from(lcmContextItems)
-    .where(
-      and(
-        eq(lcmContextItems.chatId, chatId),
-        sql`${lcmContextItems.ordinal} > ${toOrdinal}`
-      )
-    )
-    .orderBy(asc(lcmContextItems.ordinal))
-
-  // Insert summary at fromOrdinal
-  await db.insert(lcmContextItems).values({
-    chatId,
-    ordinal: fromOrdinal,
-    kind: 'summary',
-    refId: summaryId,
-    tokenCount
+    // Later ranges in the same condensed pass still refer to their original
+    // ordinals. Leaving gaps also avoids rewriting unrelated context items.
+    await tx.insert(lcmContextItems).values({
+      chatId,
+      ordinal: fromOrdinal,
+      kind: 'summary',
+      refId: summaryId,
+      tokenCount
+    })
   })
-
-  // Shift items that were after the deleted range to fill the gap
-  for (let i = 0; i < after.length; i++) {
-    await db
-      .update(lcmContextItems)
-      .set({ ordinal: fromOrdinal + 1 + i })
-      .where(eq(lcmContextItems.id, after[i].id))
-  }
 }
 
 // ─── Summaries ───────────────────────────────────────────────────────────────
@@ -212,11 +194,12 @@ export async function getMessagesByIds(ids: string[]) {
 
 /** Every row of a chat, oldest first. */
 export async function getChatMessages(chatId: string) {
-  return db
+  const rows = await db
     .select()
     .from(message)
     .where(eq(message.chatId, chatId))
     .orderBy(asc(message.createdAt))
+  return orderMessagesByRun(rows)
 }
 
 /** The messages of a chat that a summary stands for. */

@@ -88,8 +88,7 @@ describe('assembleContext and regenerate groups', () => {
       'question of A',
       'answer of A',
       'question of R1',
-      'answer of R1',
-      'question of Z'
+      'answer of R1'
     ])
   })
 
@@ -118,11 +117,7 @@ describe('assembleContext and regenerate groups', () => {
       alternateOf: id('G')
     })
 
-    expect(texts(messages)).toEqual([
-      'question of A',
-      'answer of A',
-      'question of R2'
-    ])
+    expect(texts(messages)).toEqual(['question of A', 'answer of A'])
   })
 
   it('counts the fresh tail in runs the model sees', async () => {
@@ -143,6 +138,34 @@ describe('assembleContext and regenerate groups', () => {
       'question of R1',
       'answer of R1'
     ])
+  })
+
+  it('excludes the current run by ID when a different run is tracked after it', async () => {
+    const { chatId, id } = await seed([
+      { name: 'current', unanswered: true },
+      { name: 'other' }
+    ])
+
+    const { messages, runHeads, kinds } = await assembleContext(chatId, 1, 1, {
+      runId: id('current'),
+      alternateOf: null
+    })
+
+    expect(texts(messages)).toEqual(['question of other', 'answer of other'])
+    expect(runHeads).toEqual([id('other'), null])
+    expect(kinds).toEqual(['message', 'message'])
+  })
+
+  it('bootstraps complete runs when an old answer predates its question', async () => {
+    const { chatId, id } = await seed([{ name: 'early' }, { name: 'later' }])
+    await pglite.query(
+      `UPDATE "message" SET "createdAt" = $1 WHERE "runId" = $2 AND role = 'assistant'`,
+      [at(0), id('later')]
+    )
+
+    const { messages } = await assembleContext(chatId, 1, 1)
+
+    expect(texts(messages)).toEqual(['question of later', 'answer of later'])
   })
 
   it('still hands over whole runs, in an order a provider accepts', async () => {

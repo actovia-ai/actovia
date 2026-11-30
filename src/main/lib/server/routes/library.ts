@@ -1,6 +1,6 @@
 import { ErrorCode } from '@actovia/shared/constants/error-codes'
 import { NotFoundError } from '@actovia/shared/errors/app-error'
-import { Hono } from 'hono'
+import { Hono, type Handler } from 'hono'
 
 import { getArtifact, listArtifacts } from '../../ai/artifacts'
 import {
@@ -12,6 +12,7 @@ import { Variables } from '../types'
 import { successResponse } from '../utils'
 
 const libraryRouter = new Hono<{ Variables: Variables }>()
+export const artifactSourceRouter = new Hono<{ Variables: Variables }>()
 
 // Every artifact the chats made, newest first: the Library page.
 libraryRouter.get('/', async (c) => {
@@ -34,13 +35,25 @@ libraryRouter.get('/:chatId', async (c) => {
   return successResponse(c, listArtifacts(chatId))
 })
 
-libraryRouter.get('/:chatId/:artifactId', async (c) => {
+const readSavedArtifact: Handler<
+  { Variables: Variables },
+  '/:chatId/:artifactId'
+> = (c) => {
   const chatId = c.req.param('chatId')
   const artifactId = c.req.param('artifactId')
   const result = getArtifact(chatId, artifactId)
   if (!result)
     throw new NotFoundError(ErrorCode.RESOURCE_NOT_FOUND, 'Artifact not found')
   return successResponse(c, result)
+}
+
+libraryRouter.get('/:chatId/:artifactId', readSavedArtifact)
+artifactSourceRouter.get('/:chatId/:artifactId', async (c, next) => {
+  const result = await getLibraryItemCode(
+    c.req.param('chatId'),
+    c.req.param('artifactId')
+  )
+  return result ? successResponse(c, result) : readSavedArtifact(c, next)
 })
 
 // Re-sync a hand-edited .tsx file on disk back into the DB row the card

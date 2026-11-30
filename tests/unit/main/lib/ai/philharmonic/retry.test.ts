@@ -98,6 +98,29 @@ describe('withRetry', () => {
     expect(onRetry).toHaveBeenCalledTimes(2)
   })
 
+  it('waits for async retry bookkeeping before starting the next attempt', async () => {
+    vi.useFakeTimers()
+    try {
+      const bookkeeping = Promise.withResolvers<void>()
+      const task = vi
+        .fn()
+        .mockRejectedValueOnce(new Error('overloaded'))
+        .mockResolvedValueOnce('ok')
+      const result = withRetry(task, {
+        policy: { baseMs: 1, capMs: 1, maxAttempts: 2 },
+        onRetry: () => bookkeeping.promise
+      })
+
+      await vi.advanceTimersByTimeAsync(10)
+      expect(task).toHaveBeenCalledTimes(1)
+      bookkeeping.resolve()
+      await vi.runAllTimersAsync()
+      await expect(result).resolves.toBe('ok')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('throws immediately on permanent errors', async () => {
     const task = vi.fn(async () => {
       throw new Error('Invalid API key')

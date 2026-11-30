@@ -1,5 +1,6 @@
 import {
   fetchWebSearch,
+  loadDocument,
   loadDocumentBuiltin,
   WebSearchError
 } from '@main/lib/ai/utils/web-search-util'
@@ -250,6 +251,92 @@ describe('fetchWebSearch — how much one search brings back', () => {
     expect(request.searchParams.get('count')).toBe('20')
     expect(request.searchParams.get('maximum_number_of_tokens')).toBe('16384')
     expect(results).toHaveLength(20)
+  })
+})
+
+describe('loadDocument — fallback and transient failures', () => {
+  it('falls back with a fresh signal when Jina times out while reading the body', async () => {
+    const jina = new AbortController()
+    const caller = new AbortController()
+    const timer = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockReturnValueOnce(jina.signal)
+    try {
+      fetchMock.mockResolvedValueOnce({
+        ok: true,
+        text: () => {
+          jina.abort(new DOMException('Timed out', 'TimeoutError'))
+          return Promise.reject(jina.signal.reason)
+        }
+      })
+      pinnedMock.mockResolvedValueOnce(
+        htmlResponse(
+          200,
+          { 'content-type': 'text/html' },
+          '<main>Direct article.</main>'
+        )
+      )
+
+      const result = await loadDocument(
+        'https://public.example/article',
+        caller.signal
+      )
+
+      expect(result?.content).toBe('Direct article.')
+      expect(pinnedMock).toHaveBeenCalledWith(
+        new URL('https://public.example/article'),
+        { signal: caller.signal }
+      )
+      expect(warn).toHaveBeenCalledWith(
+        'web-fetch',
+        'Jina Reader request failed',
+        { code: 'timeout' }
+      )
+    } finally {
+      timer.mockRestore()
+    }
+  })
+
+  it('uses the guarded direct reader after a Jina TLS failure and retries a reset once', async () => {
+    const reset = Object.assign(new Error('connection reset'), {
+      code: 'ECONNRESET'
+    })
+    fetchMock.mockRejectedValueOnce(
+      new TypeError('fetch failed', { cause: reset })
+    )
+    pinnedMock
+      .mockRejectedValueOnce(reset)
+      .mockResolvedValueOnce(
+        htmlResponse(
+          200,
+          { 'content-type': 'text/html' },
+          '<article><h2>Going Forward</h2><p>Full article.</p></article>'
+        )
+      )
+
+    const result = await loadDocument('https://public.example/article')
+
+    expect(result?.content).toContain('## Going Forward')
+    expect(pinnedMock).toHaveBeenCalledTimes(2)
+    expect(warn).toHaveBeenCalledWith(
+      'web-fetch',
+      'Jina Reader request failed',
+      { code: 'ECONNRESET' }
+    )
+  })
+
+  it('logs HTTP failures from each loader and does not retry them', async () => {
+    fetchMock.mockResolvedValueOnce(htmlResponse(429, {}))
+    pinnedMock.mockResolvedValueOnce(htmlResponse(403, {}))
+
+    await expect(
+      loadDocument('https://public.example/article')
+    ).resolves.toBeNull()
+    expect(pinnedMock).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls.map((call) => call[2])).toEqual([
+      { status: 429 },
+      { status: 403 }
+    ])
   })
 })
 

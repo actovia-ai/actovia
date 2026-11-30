@@ -3,7 +3,10 @@ import { join } from 'path'
 
 import { ErrorCode } from '@actovia/shared/constants/error-codes'
 import { REPORTED_STACK_MAX_CHARS } from '@actovia/shared/constants/systems'
-import { NotFoundError } from '@actovia/shared/errors/app-error'
+import {
+  NotFoundError,
+  ValidationError
+} from '@actovia/shared/errors/app-error'
 import {
   buildLogHistogram,
   parseLogQuery
@@ -32,6 +35,14 @@ function timeParam(value: string | undefined): number | undefined {
   return Number.isFinite(ms) ? ms : undefined
 }
 
+function logDate(value: string | undefined): string {
+  const date = value || localDateStr()
+  if (!/^\d{4}-\d{2}-\d{2}$/u.test(date)) {
+    throw new ValidationError(ErrorCode.VALIDATION_FAILED, 'Invalid log date')
+  }
+  return date
+}
+
 function parseLogFile(filePath: string): LogRecord[] {
   if (!existsSync(filePath)) return []
   const content = readFileSync(filePath, 'utf-8')
@@ -52,7 +63,7 @@ const logsRouter = new Hono()
 
 // GET /api/v1/logs — query log entries
 logsRouter.get('/', (c) => {
-  const date = c.req.query('date') || localDateStr()
+  const date = logDate(c.req.query('date'))
   const page = Math.max(1, Number(c.req.query('page')) || 1)
   const pageSize = Math.min(
     500,
@@ -91,7 +102,7 @@ logsRouter.get('/', (c) => {
 
 // GET /api/v1/logs/scopes — distinct scope names present in a day's file
 logsRouter.get('/scopes', (c) => {
-  const date = c.req.query('date') || localDateStr()
+  const date = logDate(c.req.query('date'))
   const records = parseLogFile(join(getLogsDir(), `${date}.jsonl`))
   const scopes = [...new Set(records.map((r) => r.scope.name))].sort()
   return c.json({ scopes })
@@ -113,7 +124,7 @@ logsRouter.get('/dates', (c) => {
 
 // GET /api/v1/logs/export — download a day's log file
 logsRouter.get('/export', (c) => {
-  const date = c.req.query('date') || localDateStr()
+  const date = logDate(c.req.query('date'))
   const filePath = join(getLogsDir(), `${date}.jsonl`)
 
   if (!existsSync(filePath)) {

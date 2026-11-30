@@ -36,7 +36,7 @@ import historyRouter from './routes/history'
 import { hostRouter, hostStatusRouter } from './routes/host'
 import knowledgeBaseRouter from './routes/knowledge-base'
 import lcmStatusRouter from './routes/lcm-status'
-import libraryRouter from './routes/library'
+import libraryRouter, { artifactSourceRouter } from './routes/library'
 import lockRouter from './routes/lock'
 import logsRouter from './routes/logs'
 import mapsRouter from './routes/maps'
@@ -148,6 +148,8 @@ export function createApp() {
   v1.route('/host', hostRouter)
   // Artifact execution is separate from the Library collection API.
   v1.route('/artifacts/sandbox', artifactSandboxRouter)
+  // Released iOS clients still fetch the source of a single artifact here.
+  v1.route('/artifacts', artifactSourceRouter)
   v1.route('/library', libraryRouter)
   v1.route('/media', mediaRouter)
   v1.route('/maps', mapsRouter)

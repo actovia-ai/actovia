@@ -121,9 +121,9 @@ there is no link to save.
 | `searchText`                                                      | the indexable text (never sent by the pages)                                      |
 | `createdAt`                                                       | order. A user row is stamped by the server; a run's rows are strictly increasing  |
 
-Every read orders by `createdAt`. Two rules keep that order true: the server stamps the user row when it receives
-it (a phone with a skewed clock once sorted its question before earlier answers), and `RunRecorder.persist()` makes
-the stamps of a run's rows strictly increasing (a tool result and the next step often share a millisecond).
+Chat history and LCM bootstrap read rows by `createdAt`, then group them by `runId` with the question first. The
+server timestamps questions, and `RunRecorder` makes the stamps of a run's rows strictly increasing before `done`
+and persistence (a tool result and the next step often share a millisecond).
 
 ### 3.2 `ChatMessage` on the wire
 
@@ -246,9 +246,9 @@ comments, and nothing is resent on reconnect. Events in the order they can occur
 
 Guarantees:
 
-- **Order.** Events arrive in the order the kernel produced them. Streaming snapshots are coalesced to at most one
-  per `STREAM_FLUSH_INTERVAL_MS` (40 ms), and any other event first flushes the pending snapshot, so a client never
-  sees a tool result before the step that called it.
+- **Order.** Events arrive in the order the kernel produced them. A monotonic 40 ms interval (`STREAM_FLUSH_INTERVAL_MS`)
+  coalesces snapshots of the same message. A different message or event flushes the pending snapshot first. The
+  completed assistant snapshot is sent before its tools start, including when the provider returns it without deltas.
 - **Snapshots, not deltas.** A `message_update` always carries the whole message; the last one of a step is its
   final form. A client keeps one copy per `id`.
 - **Ids are final.** A message's `id` and `runId` never change between its first `message_update` and `done`.
@@ -325,7 +325,9 @@ and summaries — grouped into runs by `message.runId`. The fresh tail is the ne
 does not fit; what compaction folded is a summary (`lcm_summary`), which the model can expand (`lcm_expand`,
 `lcm_grep`, `lcm_describe`). A summary-run before the first message-run is fine; a run is never split.
 Assistant messages keep `api` / `provider` / `model` / `stopReason`, so pi recognises its own earlier steps and
-keeps their thinking and signatures. A chat whose context is not tracked yet is bootstrapped from its rows.
+keeps their thinking and signatures. A chat whose context is not tracked yet is bootstrapped in whole runs. The
+assembler excludes the run being answered by ID before selecting the fresh tail; the route adds its prompt once.
+Compaction replaces each range in a transaction and keeps later ordinals stable throughout a multi-range pass.
 
 **With LCM off:** the history read in §4.2 step 6, filtered the same way.
 
@@ -463,7 +465,8 @@ page reaches back at least to its group). Answer (`ChatPage`, `packages/shared/s
   and memory change is sent.
 - **Large rows:** a row still over 64 KB has each long string cut to its first 8 KB and `truncated: true`;
   `GET /api/v1/chat/:id/messages/:messageId` answers the row whole, and a client replaces the cut row with it as
-  soon as it sees it.
+  soon as it sees it. A cut artifact result omits its source so a paired iOS client can fetch valid TSX using the
+  artifact ID.
 - `404 RUN_NOT_FOUND` for a cursor that is not a run of the chat; `400` for a malformed one.
 
 ### 8.2 `GET /api/v1/chat/:id`

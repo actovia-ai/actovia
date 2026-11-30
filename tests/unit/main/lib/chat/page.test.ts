@@ -285,6 +285,27 @@ describe('limitRow', () => {
     expect((out.details as { exitCode: number }).exitCode).toBe(0)
     expect(JSON.stringify(out).length).toBeLessThan(64 * 1024)
   })
+
+  it('keeps the artifact ID but omits incomplete TSX so the client can fetch it whole', () => {
+    const r = compactRow(
+      row({
+        role: 'toolResult',
+        toolName: 'create_artifact',
+        details: {
+          artifactId: 'a1',
+          chatId: 'c1',
+          title: 'Chart',
+          code: 'x'.repeat(100_000)
+        }
+      })
+    )
+
+    expect(limitRow(r)).toMatchObject({
+      truncated: true,
+      details: { artifactId: 'a1', chatId: 'c1', title: 'Chart' }
+    })
+    expect(limitRow(r).details).not.toHaveProperty('code')
+  })
 })
 
 describe('loadChatRow', () => {

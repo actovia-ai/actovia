@@ -5,9 +5,19 @@ test('appearance previews select, persist, follow the OS and support the keyboar
   page
 }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 960 })
+  const reveals: string[] = []
+  await page.exposeFunction('recordThemeReveal', (name: string) => {
+    reveals.push(name)
+  })
   await page.addInitScript(() => {
     if (!localStorage.getItem('vite-ui-theme'))
       localStorage.setItem('vite-ui-theme', 'light')
+    document.addEventListener('animationstart', (event) => {
+      if (event.pseudoElement !== '::view-transition-new(root)') return
+      const { recordThemeReveal } = window as Window &
+        typeof globalThis & { recordThemeReveal: (name: string) => void }
+      recordThemeReveal(event.animationName)
+    })
   })
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
@@ -21,6 +31,7 @@ test('appearance previews select, persist, follow the OS and support the keyboar
   await page.getByTestId(`${TEST_IDS.settings.themeMode}-dark`).click()
   await expect(dark).toBeChecked()
   await expect(page.locator('html')).toHaveClass('dark')
+  await expect.poll(() => reveals).toEqual(['theme-reveal-dark'])
   expect(await page.evaluate(() => localStorage.getItem('vite-ui-theme'))).toBe(
     'dark'
   )
@@ -49,6 +60,9 @@ test('appearance previews select, persist, follow the OS and support the keyboar
   await expect(dark).toBeChecked()
   await expect(page.locator('html')).toHaveClass('dark')
   await page.getByTestId(`${TEST_IDS.settings.themeMode}-light`).click()
+  await expect
+    .poll(() => reveals)
+    .toEqual(['theme-reveal-dark', 'theme-reveal-light'])
   await page.getByTestId(`${TEST_IDS.settings.colorTone}-emerald`).click()
   await expect(page.locator('html')).toHaveClass('light')
   await page.mouse.move(0, 0)
@@ -67,3 +81,55 @@ test('appearance previews select, persist, follow the OS and support the keyboar
   ).toBeInViewport()
   expect(errors).toEqual([])
 })
+
+test('keyboard selection interrupts the current reveal', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('vite-ui-theme', 'light'))
+  await page.goto('/__test/settings?color-tone')
+  await page.addStyleTag({
+    content:
+      ':root[data-theme-transition]::view-transition-new(root) { animation-play-state: paused; }'
+  })
+
+  const root = page.locator('html')
+  await page.getByTestId(`${TEST_IDS.settings.themeMode}-dark`).click()
+  await expect(root).toHaveClass('dark')
+  await expect(root).toHaveAttribute('data-theme-transition', 'dark')
+
+  await page.getByRole('radio', { name: 'Dark' }).press('ArrowLeft')
+  await expect(root).toHaveClass('light')
+  await expect(root).not.toHaveAttribute('data-theme-transition')
+  expect(await page.evaluate(() => localStorage.getItem('vite-ui-theme'))).toBe(
+    'light'
+  )
+})
+
+for (const reason of [
+  'system reduced motion',
+  'app reduced motion',
+  'unsupported browser'
+] as const) {
+  test(`appearance switches immediately with ${reason}`, async ({ page }) => {
+    if (reason === 'system reduced motion') {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+    }
+    await page.addInitScript((fallback) => {
+      localStorage.setItem('vite-ui-theme', 'light')
+      if (fallback === 'app reduced motion') {
+        localStorage.setItem('actovia-reduce-motion', 'true')
+      }
+      // Fail if this path tries to start a transition at all.
+      Object.defineProperty(document, 'startViewTransition', {
+        value:
+          fallback === 'unsupported browser'
+            ? undefined
+            : () => {
+                throw new Error('Unexpected theme transition')
+              }
+      })
+    }, reason)
+    await page.goto('/__test/settings?color-tone')
+    await page.getByTestId(`${TEST_IDS.settings.themeMode}-dark`).click()
+    await expect(page.locator('html')).toHaveClass('dark')
+    await expect(page.getByRole('radio', { name: 'Dark' })).toBeChecked()
+  })
+}

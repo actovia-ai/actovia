@@ -40,7 +40,7 @@ export function ReadingExample() {
         <UserBubble text="参考这份修改，帮我检查代码变更和排版。" />
       </div>
       <Markdown
-        className="text-sm"
+        className="text-chat"
         src={`${article}\n\n\`\`\`diff\n${patch}\n\`\`\`\n\n> 一次只强调真正重要的信息，其余交给清晰的结构。\n\n| 区域 | 排版 |\n| --- | --- |\n| 正文 | 清晰、连贯的阅读节奏 |\n| 代码 | 等宽字体与独立滚动 |\n\n\`\`\`ts\nconst configuration = { runtime: 'workers', description: '${'a long code line '.repeat(16)}' }\n\`\`\``}
       />
       <GroupMessageBubble

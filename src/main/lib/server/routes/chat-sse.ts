@@ -13,7 +13,7 @@ export const STREAM_FLUSH_INTERVAL_MS = 40
 export interface SseWriter {
   /** Writes an event now, after any queued update (order is preserved). */
   send(event: ChatSseEvent): void
-  /** Queues a streaming snapshot; only the latest one per interval is sent. */
+  /** Coalesces snapshots of the same message within the interval. */
   queueUpdate(message: ChatMessage): void
   flush(): void
   close(): void
@@ -26,7 +26,7 @@ export function createSseWriter(
   let clientGone = false
   let pending: ChatMessage | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
-  let lastFlushAt = 0
+  let lastFlushAt = -Infinity
 
   function write(event: ChatSseEvent) {
     if (clientGone) return
@@ -48,7 +48,7 @@ export function createSseWriter(
     if (!pending) return
     const message = pending
     pending = null
-    lastFlushAt = Date.now()
+    lastFlushAt = performance.now()
     write({ type: 'message_update', message })
   }
 
@@ -58,8 +58,9 @@ export function createSseWriter(
       write(event)
     },
     queueUpdate(message) {
+      if (pending && pending.id !== message.id) flush()
       pending = message
-      const wait = STREAM_FLUSH_INTERVAL_MS - (Date.now() - lastFlushAt)
+      const wait = STREAM_FLUSH_INTERVAL_MS - (performance.now() - lastFlushAt)
       if (wait <= 0) flush()
       // Trailing edge: without it the last delta before a pause (a slow
       // provider, a model that stops to think) would sit unsent until the

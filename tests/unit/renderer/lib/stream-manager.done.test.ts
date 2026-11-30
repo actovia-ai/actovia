@@ -18,7 +18,8 @@ vi.mock('@/components/ui/toast', () => {
   }
 })
 
-const { isStreaming, startStream } = await import('@/lib/stream-manager')
+const { isStreaming, startStream, stopStream, subscribe } =
+  await import('@/lib/stream-manager')
 
 function sseResponse(events: ChatSseEvent[]) {
   const encoder = new TextEncoder()
@@ -88,6 +89,64 @@ async function finish(initial: ChatMessage[], done: ChatSseEvent) {
 // Protocol 2 (spec 2026-10-01 §C2): `done` brings the run and the regenerate
 // states; the conversation the client already holds stays where it is.
 describe('stream-manager: done', () => {
+  it('ignores a stopped stream that resolves after its replacement starts', async () => {
+    const oldResponse = Promise.withResolvers<Response>()
+    const newResponse = Promise.withResolvers<Response>()
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockReturnValueOnce(oldResponse.promise)
+        .mockReturnValueOnce(newResponse.promise)
+    )
+    const begin = (id: string) => {
+      const subscriber = {
+        onMessages: vi.fn(),
+        onStatus: vi.fn(),
+        onTitle: vi.fn(),
+        onError: vi.fn(),
+        onFinish: vi.fn()
+      }
+      startStream({
+        chatId: 'chat-1',
+        chatTitle: 'Chat',
+        api: '/api/v1/chat',
+        body: {},
+        initialMessages: [user(id)],
+        subscriber
+      })
+      return subscriber
+    }
+
+    const stopped = begin('u1')
+    stopStream('chat-1')
+    const replacement = begin('u2')
+    oldResponse.resolve(sseResponse([{ type: 'title', title: 'Old' }]))
+    await oldResponse.promise
+
+    expect(stopped.onStatus.mock.calls).toEqual([['submitted']])
+    expect(stopped.onTitle).not.toHaveBeenCalled()
+    expect(stopped.onFinish).not.toHaveBeenCalled()
+    expect(isStreaming('chat-1')).toBe(true)
+    subscribe('chat-1', replacement)
+    expect(replacement.onMessages).toHaveBeenLastCalledWith([user('u2')])
+
+    newResponse.resolve(
+      sseResponse([
+        {
+          type: 'done',
+          messages: [user('u2'), answer('a2', 'u2')],
+          attempts: {}
+        }
+      ])
+    )
+    await vi.waitFor(() => expect(replacement.onFinish).toHaveBeenCalledOnce())
+    expect(replacement.onFinish).toHaveBeenCalledWith([
+      user('u2'),
+      answer('a2', 'u2')
+    ])
+  })
+
   it('merges a protocol-2 done into the conversation it already holds', async () => {
     const earlier = answer('a1', 'u1')
     const messages = await finish([user('u1'), earlier, user('u2')], {

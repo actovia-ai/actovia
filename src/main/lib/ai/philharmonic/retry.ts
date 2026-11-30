@@ -86,8 +86,12 @@ export function nextDelayMs(prevMs: number, policy: RetryPolicy): number {
 export interface WithRetryOpts {
   policy?: RetryPolicy
   signal?: AbortSignal
-  /** Called immediately before each sleep. Useful for SSE retry events. */
-  onRetry?: (attempt: number, delayMs: number, err: unknown) => void
+  /** Records the retry before the next attempt can start. */
+  onRetry?: (
+    attempt: number,
+    delayMs: number,
+    err: unknown
+  ) => void | Promise<void>
 }
 
 export async function withRetry<T>(
@@ -107,7 +111,7 @@ export async function withRetry<T>(
       if (last || !isTransientError(err)) throw err
       const delay = nextDelayMs(prevDelay, policy)
       prevDelay = delay
-      opts.onRetry?.(attempt, delay, err)
+      await opts.onRetry?.(attempt, delay, err)
       await sleep(delay, opts.signal)
     }
   }

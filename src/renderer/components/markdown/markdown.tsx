@@ -59,7 +59,7 @@ const themes = {
 }
 
 // 13px in the app's mono stack (`font-mono`: SF Mono on a Mac), close enough
-// to the 14px chat body for mixed prose/code reports to stay readable,
+// to the chat body for mixed prose/code reports to stay readable,
 // the code tag inheriting so the two never disagree; no background of its own
 // — the block's panel (`.markdown pre`) is the one background the header
 // strip and the code share (owner, 2026-10-06).

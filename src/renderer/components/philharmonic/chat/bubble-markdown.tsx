@@ -3,7 +3,7 @@ import { Markdown } from '@/components/markdown/markdown'
 /** How a group bubble renders its Markdown. */
 export function BubbleMarkdown({
   text,
-  className = 'text-sm'
+  className = 'text-chat'
 }: {
   text: string
   className?: string

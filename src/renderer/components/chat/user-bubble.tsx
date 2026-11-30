@@ -10,11 +10,8 @@ import { AnswerTitle } from '@/components/chat/interactive/answer-title'
 import Markdown from '@/components/markdown/markdown'
 import { cn } from '@/lib/utils'
 
-/** Keep the ten-line cap in step with the bubble's 14px / 1.7 reading role. */
-const LINE_REM = 0.875 * 1.7
 /** A message taller than this many lines is shown clipped to them. */
 const CAP_LINES = 10
-const CAP_REM = LINE_REM * CAP_LINES
 
 /**
  * Whether content `height` px tall is clipped by a cap of `cap` px. A pixel of
@@ -22,11 +19,6 @@ const CAP_REM = LINE_REM * CAP_LINES
  */
 export function collapses(height: number, cap: number): boolean {
   return height - cap > 1
-}
-
-function capPx(): number {
-  const root = parseFloat(getComputedStyle(document.documentElement).fontSize)
-  return CAP_REM * (Number.isFinite(root) && root > 0 ? root : 16)
 }
 
 /**
@@ -59,7 +51,7 @@ export const UserBubble = memo(function UserBubble({ text }: { text: string }) {
   useLayoutEffect(() => {
     const el = contentRef.current
     if (!el || expanded) return
-    const measure = () => setTall(collapses(el.scrollHeight, capPx()))
+    const measure = () => setTall(collapses(el.scrollHeight, el.clientHeight))
     measure()
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(measure)
@@ -75,12 +67,12 @@ export const UserBubble = memo(function UserBubble({ text }: { text: string }) {
     <div
       data-askable=""
       data-answer={answer?.block}
-      className="bg-bubble text-foreground max-w-[85%] rounded-2xl rounded-br-sm px-4 py-2.5 text-sm leading-[1.7] wrap-break-word"
+      className="bg-bubble text-foreground text-chat max-w-[85%] rounded-2xl rounded-br-sm px-4 py-2.5 leading-[1.7] wrap-break-word"
     >
       <div
         ref={contentRef}
         data-clipped={clipped ? '' : undefined}
-        style={expanded ? undefined : { maxHeight: `${CAP_REM}rem` }}
+        style={expanded ? undefined : { maxHeight: `${CAP_LINES}lh` }}
         className={cn('relative', !expanded && 'overflow-hidden')}
       >
         {answer !== null && <AnswerTitle head={answer} />}

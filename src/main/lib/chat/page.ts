@@ -126,10 +126,21 @@ function cutStrings(value: unknown): unknown {
  */
 export function limitRow(row: ChatPageRow): ChatPageRow {
   if (JSON.stringify(row).length <= ROW_LIMIT) return row
+  let details = cutStrings(row.details)
+  if (
+    row.toolName === TOOL_NAMES.createArtifact &&
+    details &&
+    typeof details === 'object' &&
+    !Array.isArray(details)
+  ) {
+    // TSX cut mid-expression cannot render. Omit it so paired clients can
+    // fetch the whole source instead of attempting to compile an excerpt.
+    details = dropKey(details, 'code')
+  }
   return {
     ...row,
     content: cutStrings(row.content),
-    details: cutStrings(row.details),
+    details,
     truncated: true
   }
 }

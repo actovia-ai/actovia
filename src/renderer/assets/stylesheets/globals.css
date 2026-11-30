@@ -82,7 +82,7 @@
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-/* The chat reading scale, with a 14px body (`text-sm`):
+/* The compact UI scale, with 14px controls (`text-sm`):
  * 2xs 11 — the floor: badges, counters, keyboard hints, uppercase labels
  * xs  12 — captions and meta under the body
  * ui  13 — dense UI: sidebar rows, code inside prose (the macOS control size)
@@ -96,8 +96,13 @@
   --text-ui--line-height: calc(1.25 / 0.8125);
 }
 
+@theme inline {
+  --text-chat: var(--chat-body-size);
+}
+
 :root {
   --chat-measure: 44rem;
+  --chat-body-size: 0.875rem;
   --diff-added: oklch(0.46 0.13 155);
   --diff-removed: var(--destructive);
   --diff-added-background: color-mix(
@@ -156,6 +161,12 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+}
+
+@media (width >= 90rem) {
+  :root {
+    --chat-body-size: 1rem;
+  }
 }
 
 .dark {

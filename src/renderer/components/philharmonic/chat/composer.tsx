@@ -359,7 +359,7 @@ export function Composer({
               }
               rows={1}
               className={cn(
-                'max-h-[45dvh] min-h-8 w-full min-w-0 resize-none rounded-none border-none bg-transparent! px-1 py-1 text-sm leading-6 shadow-none focus-visible:ring-0 md:text-sm',
+                'text-chat max-h-[45dvh] min-h-8 w-full min-w-0 resize-none rounded-none border-none bg-transparent! px-1 py-1 leading-6 shadow-none focus-visible:ring-0 md:text-chat',
                 expanded ? 'mb-1 [grid-area:field]' : '[grid-area:middle]'
               )}
             />

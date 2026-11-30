@@ -18,17 +18,15 @@ const { UserBubble, collapses } = await import('@/components/chat/user-bubble')
 let host: HTMLDivElement
 let root: ReturnType<typeof createRoot>
 let scrollHeight = 0
-const realScrollHeight = Object.getOwnPropertyDescriptor(
-  HTMLElement.prototype,
-  'scrollHeight'
-)
 
 beforeEach(() => {
   scrollHeight = 0
-  Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
-    configurable: true,
-    get: () => scrollHeight
-  })
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(
+    () => scrollHeight
+  )
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(
+    () => Math.min(scrollHeight, 238)
+  )
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -37,12 +35,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   host.remove()
-  if (realScrollHeight)
-    Object.defineProperty(
-      HTMLElement.prototype,
-      'scrollHeight',
-      realScrollHeight
-    )
+  vi.restoreAllMocks()
 })
 
 const show = (text: string) =>

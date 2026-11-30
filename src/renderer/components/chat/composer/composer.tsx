@@ -342,10 +342,8 @@ function InputBox({
               <ComposerToolsButton allowDeepResearch={mode !== 'draft'} />
             </div>
             {/*
-            Pin to 14px (matching the message body) on a 24px line, so one
-            line is the 32px row. The base Textarea is `text-base md:text-sm`,
-            an iOS-zoom guard that's meaningless in Electron — it only made
-            the composer text jump as the window crossed the `md` breakpoint.
+            Match the chat body on a 24px line, so one line is the 32px row.
+            Override the base Textarea size on both sides of its md breakpoint.
           */}
             <Textarea
               ref={textareaRef}
@@ -360,7 +358,7 @@ function InputBox({
               onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
               onChange={handleInput}
               className={cn(
-                'max-h-[45dvh] min-h-8 w-full min-w-0 resize-none rounded-none border-none bg-transparent! px-1 py-1 text-sm leading-6 shadow-none focus-visible:ring-0 md:text-sm',
+                'text-chat max-h-[45dvh] min-h-8 w-full min-w-0 resize-none rounded-none border-none bg-transparent! px-1 py-1 leading-6 shadow-none focus-visible:ring-0 md:text-chat',
                 expanded ? 'mb-1 [grid-area:field]' : '[grid-area:middle]'
               )}
               rows={1}

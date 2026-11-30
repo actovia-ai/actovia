@@ -25,7 +25,7 @@ vi.mock('@main/lib/ai/kernel/models', () => ({
       )
       return {
         role: 'assistant',
-        content: [{ type: 'text', text: 'a summary' }],
+        content: [{ type: 'text', text: `summary ${summarized.length}` }],
         stopReason: 'stop'
       }
     }
@@ -35,8 +35,10 @@ vi.mock('@main/lib/ai/kernel/models', () => ({
 const { pglite } = await import('@main/lib/db/db')
 const { assembleContext } =
   await import('@main/lib/ai/context-management/context-assembler')
-const { runLeafPass } =
+const { runCondensedPass, runLeafPass } =
   await import('@main/lib/ai/context-management/compaction')
+const { getContextItems } =
+  await import('@main/lib/ai/context-management/queries')
 
 afterAll(async () => {
   await pglite.close()
@@ -138,5 +140,49 @@ describe('leaf compaction and regenerate groups', () => {
 
     expect(await runLeafPass(chatId, model, 'k', 2)).toBe(false)
     expect(summarized).toEqual([])
+  })
+})
+
+describe('condensed compaction', () => {
+  it('replaces both ranges in one pass and keeps the raw runs between and after them', async () => {
+    const { chatId } = await seed([{ name: 'between' }, { name: 'fresh' }])
+    const original = await getContextItems(chatId)
+    const positions = [8, 9, 18, 19]
+    for (const [i, item] of original.entries()) {
+      await pglite.query(
+        `UPDATE "lcm_context_items" SET "ordinal" = $1 WHERE "id" = $2`,
+        [positions[i], item.id]
+      )
+    }
+
+    for (const ordinal of [
+      0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17
+    ]) {
+      const id = `leaf-${ordinal}`
+      await pglite.query(
+        `INSERT INTO "lcm_summary" ("id", "chatId", "kind", "depth", "content", "tokenCount", "descendantCount", "earliestAt", "latestAt")
+         VALUES ($1, $2, 'leaf', 0, $1, 10, 1, $3, $3)`,
+        [id, chatId, at(ordinal)]
+      )
+      await pglite.query(
+        `INSERT INTO "lcm_context_items" ("chatId", "ordinal", "kind", "refId", "tokenCount") VALUES ($1, $2, 'summary', $3, 10)`,
+        [chatId, ordinal, id]
+      )
+    }
+
+    expect(await runCondensedPass(chatId, model, 'k', 1)).toBe(true)
+
+    const items = await getContextItems(chatId)
+    expect(items.map((item) => [item.ordinal, item.kind])).toEqual([
+      [0, 'summary'],
+      [8, 'message'],
+      [9, 'message'],
+      [10, 'summary'],
+      [18, 'message'],
+      [19, 'message']
+    ])
+    expect(
+      items.filter((item) => item.kind === 'message').map((item) => item.refId)
+    ).toEqual(original.map((item) => item.refId))
   })
 })

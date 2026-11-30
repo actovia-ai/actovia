@@ -54,8 +54,7 @@ export const createArtifact = (
     if (signal?.aborted) throw new Error('Aborted')
     const artifactId = uuidV4()
 
-    // Persist artifact to disk (fire-and-forget)
-    saveArtifact(chatId, artifactId, title, code).catch(() => {})
+    await saveArtifact(chatId, artifactId, title, code)
 
     return {
       content: [{ type: 'text' as const, text: `Created artifact: ${title}` }],

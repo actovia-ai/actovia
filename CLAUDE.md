@@ -848,10 +848,11 @@ either client's chat code, and keep it true in the same change.
    through `runsForContext()`
 3. `for await` over `runAgent()`, mapping each kernel event onto one SSE
    event through `createSseWriter` (`routes/chat-sse.ts`): streaming
-   `message_update` snapshots are coalesced to one per
-   `STREAM_FLUSH_INTERVAL_MS` (each carries the whole message so far), other
-   events flush first so order holds, and writes become no-ops once the
-   client has gone. Wire shapes are unchanged; every message carries `runId`.
+   `message_update` snapshots of the same message are coalesced on a
+   monotonic `STREAM_FLUSH_INTERVAL_MS` clock. A different message or event
+   flushes pending output first. Each assistant step sends its final snapshot
+   before its tools start. Every message carries `runId`, and writes become
+   no-ops once the client has gone.
    A paused call adds `approval_required` (`runId`, `toolCallId`, `toolName`,
    `summary`, `expiresAt`; the summary is the path or command, never
    contents, and is sanitized once at the source — `sanitizeSummary()` in
@@ -1485,7 +1486,10 @@ Compacts long conversations without losing information, surfacing summaries the 
   groups context items by `message.runId` (`groupItemsIntoRuns`): the fresh
   tail is the most recent N runs, whole; back-fill adds whole older runs,
   newest first, and stops at the first that does not fit; leaf compaction
-  chunks on run boundaries. So a request starts with a user message and every
+  chunks on run boundaries. The current prompt is excluded by `runId` before
+  the fresh tail is chosen. Compaction replaces each range transactionally
+  and keeps the ordinals of other items stable, so all ranges in one condensed
+  pass refer to the same sequence. A request starts with a user message and every
   tool result follows its tool call — a 40-seed property test on a real PGlite
   (`context-assembler.property.test.ts`) holds it. `memory.freshTailSize`
   counts runs (default 6, range 2–24; `freshTailRuns()` clamps a value saved
@@ -1702,7 +1706,9 @@ every hop, the main content to Markdown, a PDF through the caller's
 `net/safe-fetch.ts` re-exports, `net/pinned-fetch.ts` binds the guard and
 the user agent, `net/local-api-guard.ts` is the guard on `SERVER_PORT` /
 `LAN_SERVER_PORT` with `LocalApiTargetError`, and `ai/utils/web-search-util.ts`'s
-`loadDocument*` add LangChain's PDF loader. Tests in
+`loadDocument*` add LangChain's PDF loader. Jina has a 10-second deadline;
+the direct loader retries one connection reset or temporary DNS error per
+hop. Both paths log HTTP statuses and transport codes. Tests in
 `tests/unit/packages/web-reader/` (the Actovia wrappers keep theirs under
 `tests/unit/main/lib/net/`); `typecheck:web-reader`; `private` like
 brave-search.
@@ -1784,8 +1790,8 @@ hundreds of times per answer. What keeps it cheap — all of it guarded by
   file read — `hasToolCard()` in `calling-tools/tool-cards.ts`) is one
   `Markdown`, as it always was; a tool that failed is a line of the
   timeline, not a card. A `web_search` that brought back pictures or
-  videos adds a `media` block where it was made (ISSUE-294: not all at the
-  answer's foot), less what an earlier search of the run showed
+  videos adds a `media` block at the tool call, even when parallel searches
+  finish out of order, less what an earlier call in the run showed
   (`web-search/search-media.ts`); it does not split the text around it
   unless it has media to show. Text in a message whose calls only fetch
   something (web search, web fetch, file reads, grep, the lcm tools — the
@@ -1794,8 +1800,8 @@ hundreds of times per answer. What keeps it cheap — all of it guarded by
   drawn as a plain row, and not part of `blocks` or `body`; beside a tool
   with a card, `image_generation` or `update_memory` it stays in the
   answer, since that is often the answer itself (owner, 2026-09-30;
-  actovia-ios: `RunGrouper.narratingTools`, `ThinkingStep.isNarration`). Blocks are only ever added at the end and the last
-  text grows in place, which is what lets the text above a card sit out the
+  actovia-ios: `RunGrouper.narratingTools`, `ThinkingStep.isNarration`). Streaming
+  text grows in place, which lets settled text above a card sit out the
   frames of the text streaming below it. `body` — every text block joined —
   is what Copy, read-aloud and the panel's Sources section take as the answer. A
   provider error is pinned to the run it ended (`useChat().runError`) and
@@ -1974,17 +1980,18 @@ hundreds of times per answer. What keeps it cheap — all of it guarded by
 ### When Working with Frontend
 
 - Use Jotai atoms for global state (avoid prop drilling)
-- **Type scale** (globals.css, set by the 14px body): `text-2xs` 11 (the
+- **Type scale** (globals.css): `text-2xs` 11 (the
   floor — badges, counters, uppercase labels) · `text-xs` 12 (captions,
-  meta) · `text-ui` 13 (sidebar rows, dense UI) · `text-sm` 14 (body,
-  controls) · `text-base`+ for titles. No `text-[Npx]`; the only sizes under
-  11 are the citation chip and a map pin's numeral. `cn()` knows `2xs` / `ui`
+  meta) · `text-ui` 13 (sidebar rows, dense UI) · `text-sm` 14 (controls)
+  · `text-chat` 14, rising to 16 at a viewport width of 90rem (Chat and Group
+  messages and composers) · `text-base`+ for titles. No `text-[Npx]`; the only
+  sizes under 11 are the citation chip and a map pin's numeral. `cn()` knows `2xs` / `ui` / `chat`
   as sizes (`lib/cn.ts`: shadcn's `cn` from npm, `createCn` from
   `cn/config`; the bare `'cn'` that `components/ui/*` import is aliased to
   it in `vite.renderer.config.mts` and `vitest.config.ts`) — it would otherwise drop `text-ui`
   beside a text colour. The body is the system face at its regular weight (ISSUE-294: the old
   `* { font-light }` set Chinese in PingFang Light beside Semibold bold); an answer's
-  `.markdown` runs at 16px / 1.75, ChatGPT's measure
+  `.markdown` uses `text-chat` with 1.8 line height at either size.
 - React Query hooks (`hooks/use-<domain>.ts`) for server data fetching with automatic revalidation
 - Always use path alias `@` for renderer imports
 - Tailwind + Radix UI for consistent styling
@@ -2490,8 +2497,8 @@ Main process:
   CLIs retain their own internal tool limits. The Philharmonic page also
   contains coding CLI installation, worktrees, and session keep-alive. Legacy
   `?tab=agents` links resolve to Philharmonic; Agents is no longer a separate
-  sidebar entry. Group Markdown explicitly uses the Chat body size (16px),
-  with the shared 1.75 line height and block spacing, even inside traces.
+  sidebar entry. Group Markdown uses the responsive Chat body size and the
+  shared 1.8 line height and block spacing. Trace text is 13px.
 - `src/main/lib/i18n.ts` — the main-process i18next instance (`mainI18n`),
   `resolveEffectiveLocale`, and the `get-app-locale` / `set-app-locale` IPC
 - `src/main/lib/ipc.ts` — main-process IPC handlers
@@ -2753,7 +2760,7 @@ Docs:
   LightRAG server that backs the optional knowledge base (Actovia is a
   client only, see `src/main/lib/knowledge-base/`)
 
-Library naming: the collection page, query keys, service and API use Library (`/library`, `/api/v1/library`, `LibraryItem`). The collection has no legacy `/artifacts` page or `/api/v1/artifacts` alias. Artifact generation (`create_artifact`), persisted artifact IDs, storage and sandbox origins remain artifact runtime concepts. Test-id property names use Library while existing literal values stay stable for automation compatibility. iOS has no Library collection page; its artifact renderer still uses the existing sandbox protocol.
+Library naming: the collection page, query keys, service and API use Library (`/library`, `/api/v1/library`, `LibraryItem`). Artifact generation (`create_artifact`), persisted artifact IDs, storage and sandbox origins remain artifact runtime concepts. Test-id property names use Library while existing literal values stay stable for automation compatibility. The iOS artifact renderer uses the sandbox protocol and can read a single saved source at `/api/v1/artifacts/:chatId/:artifactId` through its paired session.
 
 Human-facing Chat and Philharmonic replies share `ai/response-format-prompt.ts`:
 paragraphs, headings, lists, tables, emphasis and code follow one writing policy.

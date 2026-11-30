@@ -277,8 +277,23 @@ function createBlocks() {
     cards.set(block.key, block)
   }
 
+  const searchMedia = (result: ChatToolResultMessage) => {
+    if (result.isError || !Array.isArray(result.details)) return
+    const results = result.details as WebSearchResult[]
+    const fresh = searchMediaUrls(results).filter((url) => !shown.includes(url))
+    if (fresh.length === 0) return
+    blocks.push({
+      kind: 'media',
+      key: `media:${result.toolCallId}`,
+      results,
+      shown: shown.join('\n')
+    })
+    shown.push(...fresh)
+  }
+
   return {
     blocks,
+    searchMedia,
     text(text: string) {
       const last = blocks.at(-1)
       if (last?.kind === 'text') last.text += `\n\n${text}`
@@ -308,26 +323,9 @@ function createBlocks() {
     result(result: ChatToolResultMessage) {
       const { toolCallId: id, toolName } = result
       const held = cards.get(id)
-      if (
-        toolName === TOOL_NAMES.webSearch &&
-        !result.isError &&
-        Array.isArray(result.details)
-      ) {
-        // A search's pictures go where it was made; its sources are the
-        // timeline's.
-        const results = result.details as WebSearchResult[]
-        const fresh = searchMediaUrls(results).filter(
-          (url) => !shown.includes(url)
-        )
-        if (fresh.length > 0) {
-          blocks.push({
-            kind: 'media',
-            key: `media:${id}`,
-            results,
-            shown: shown.join('\n')
-          })
-          shown.push(...fresh)
-        }
+      if (toolName === TOOL_NAMES.webSearch) {
+        // Older rows can carry a result without its call.
+        searchMedia(result)
       } else if (held?.kind === 'tool' && result.isError) {
         // A failed tool is a line of the timeline, not a card.
         blocks.splice(blocks.indexOf(held), 1)
@@ -366,7 +364,12 @@ function buildAssistantTurn(
   // A run that searched more than once names each result row's query: rows
   // of parallel searches look alike otherwise.
   const searchQueries = new Map<string, string>()
+  const searchResultsByCall = new Map<string, ChatToolResultMessage>()
+  const placedSearchCalls = new Set<string>()
   for (const msg of turnMessages) {
+    if (msg.role === 'toolResult' && msg.toolName === TOOL_NAMES.webSearch) {
+      searchResultsByCall.set(msg.toolCallId, msg)
+    }
     if (msg.role !== 'assistant') continue
     for (const block of (msg as ChatAssistantMessage).content) {
       const query = (block as { arguments?: { query?: unknown } }).arguments
@@ -404,7 +407,17 @@ function buildAssistantTurn(
             codeArgument: preview.codeArgument
           })
           pendingToolCalls.push({ name: block.name, id: block.id })
-          answer.call(block.id, block.name, block.arguments)
+          if (block.name === TOOL_NAMES.webSearch) {
+            // Parallel searches can finish in either order. Place their
+            // media at the call, where other answer cards are anchored.
+            const result = searchResultsByCall.get(block.id)
+            if (result) {
+              answer.searchMedia(result)
+              placedSearchCalls.add(block.id)
+            }
+          } else {
+            answer.call(block.id, block.name, block.arguments)
+          }
         } else if (block.type === 'text' && block.text.trim()) {
           if (narrates) {
             steps.push({ type: 'narration', text: block.text })
@@ -423,7 +436,12 @@ function buildAssistantTurn(
         (tc) => tc.id === toolResult.toolCallId
       )
       if (pendingIdx >= 0) pendingToolCalls.splice(pendingIdx, 1)
-      answer.result(toolResult)
+      if (
+        toolResult.toolName !== TOOL_NAMES.webSearch ||
+        !placedSearchCalls.has(toolResult.toolCallId)
+      ) {
+        answer.result(toolResult)
+      }
 
       if (!toolResult.isError && foldsIntoTimeline(toolResult.toolName ?? '')) {
         // A folded tool's card hangs under its call's row in the timeline.

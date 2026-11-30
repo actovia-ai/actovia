@@ -77,7 +77,8 @@ vi.mock('@/hooks/use-approvals', () => ({
   useDecideApproval: () => ({ mutate: vi.fn(), isPending: false })
 }))
 
-const { default: Messages } = await import('@/components/chat/messages')
+const { default: Messages, groupIntoSegments } =
+  await import('@/components/chat/messages')
 
 ;(
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -162,6 +163,52 @@ beforeEach(() => {
 })
 
 describe('<Messages>: a turn in the order the run produced it', () => {
+  it('places search media at the calls even when parallel searches finish in reverse order', () => {
+    const imageResult = (id: string): ChatMessage =>
+      ({
+        ...result(id, 'web_search'),
+        details: [
+          {
+            media: [
+              {
+                kind: 'image',
+                url: `https://example.com/${id}.png`,
+                thumbnailUrl: `https://example.com/${id}-thumb.png`
+              }
+            ]
+          }
+        ]
+      }) as ChatMessage
+    const [_, segment] = groupIntoSegments([
+      user,
+      step('a1', [
+        text('First.'),
+        call('s1', 'web_search'),
+        call('c1', 'weather'),
+        text('Second.'),
+        call('s2', 'web_search'),
+        text('Last.')
+      ]),
+      imageResult('s2'),
+      result('c1', 'weather'),
+      imageResult('s1')
+    ])
+
+    expect(segment).toMatchObject({
+      type: 'assistantTurn',
+      turn: {
+        blocks: [
+          { kind: 'text', text: 'First.' },
+          { kind: 'media', key: 'media:s1' },
+          { kind: 'tool', key: 'c1' },
+          { kind: 'text', text: 'Second.' },
+          { kind: 'media', key: 'media:s2' },
+          { kind: 'text', text: 'Last.' }
+        ]
+      }
+    })
+  })
+
   it('draws text and cards where the model put them, above one action bar', async () => {
     await show('ready', [...SETTLED, step('a3', [text('There you go.')])])
 

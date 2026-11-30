@@ -4,6 +4,7 @@
 // the job queue or the network are mocked; the kernel is not.
 import type { AgentTool } from '@earendil-works/pi-agent-core'
 import {
+  createAssistantMessageEventStream,
   fauxAssistantMessage,
   fauxText,
   fauxToolCall
@@ -196,6 +197,62 @@ beforeEach(() => {
 })
 
 describe('POST /api/v1/chat on the faux provider', () => {
+  it('sends a final-only assistant step before the matching tool events', async () => {
+    const { getKernelModels } = await import('@main/lib/ai/kernel/models')
+    const faux = registerFauxProvider()
+    const model = faux.getModel()
+    const step = {
+      ...fauxAssistantMessage(
+        [
+          fauxText('Checking.'),
+          fauxToolCall('weather', { location: 'Oslo' }, { id: 'call_1' })
+        ],
+        { stopReason: 'toolUse' }
+      ),
+      api: model.api,
+      provider: model.provider,
+      model: model.id
+    }
+    faux.setResponses([fauxAssistantMessage([fauxText('Sunny.')])])
+    getModelFromProviderMock.mockReturnValue({ model, apiKey: 'k' })
+    const stream = createAssistantMessageEventStream()
+    stream.end(step)
+    const spy = vi
+      .spyOn(getKernelModels(), 'streamSimple')
+      .mockReturnValueOnce(stream)
+
+    try {
+      const response = await buildApp().request('/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: CHAT_ID,
+          message: {
+            id: USER_ID,
+            role: 'user',
+            content: 'weather in Oslo',
+            timestamp: 1
+          },
+          advancedTools: [],
+          protocol: 2
+        })
+      })
+      const events = sseEvents(await response.text())
+      const start = events.findIndex(
+        (event) => event.type === 'tool_call_start'
+      )
+
+      expect(start).toBeGreaterThan(0)
+      expect(events[start - 1]).toMatchObject({
+        type: 'message_update',
+        message: { role: 'assistant', runId: USER_ID, content: step.content }
+      })
+      expect(events.some((event) => event.type === 'error')).toBe(false)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   it('streams a tool run as SSE, every message stamped with the run id, and persists once', async () => {
     const faux = registerFauxProvider()
     faux.setResponses([
@@ -332,8 +389,7 @@ describe('POST /api/v1/chat on the faux provider', () => {
     vi.mocked(loadRunMemoryBlocks).mockResolvedValue(
       new Map([[OLD_RUN, '<user_memory>OLD RUN MEMORY</user_memory>']])
     )
-    // The assembled history ends with this run's own question (the route
-    // drops it and sends the prompt itself); the run before it is OLD_RUN.
+    // The assembler returns earlier runs only; the route supplies the new prompt.
     lcmState.assembled = {
       messages: [
         { role: 'user', content: 'earlier question', timestamp: 0 },
@@ -353,10 +409,10 @@ describe('POST /api/v1/chat on the faux provider', () => {
           },
           stopReason: 'stop',
           timestamp: 0
-        },
-        { role: 'user', content: 'hi', timestamp: 1 }
+        }
       ],
-      runHeads: [OLD_RUN, null, USER_ID]
+      runHeads: [OLD_RUN, null],
+      kinds: ['message', 'message']
     }
 
     const app = buildAppMemoryOn()
@@ -385,7 +441,7 @@ describe('POST /api/v1/chat on the faux provider', () => {
     expect(users[0].content[1].text).toBe('earlier question')
     expect(users[1].content[0].text).toContain('## Classical Music (topic)')
     expect(users[1].content.at(-1)?.text).toBe('hi')
-    lcmState.assembled = { messages: [], runHeads: [] }
+    lcmState.assembled = { messages: [], runHeads: [], kinds: [] }
   })
 
   // The server owns the conversation (spec 2026-10-01 §C1): a client sends

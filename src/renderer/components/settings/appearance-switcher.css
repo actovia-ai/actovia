@@ -7,6 +7,43 @@
   border: 0;
 }
 
+/* Limit the diagonal reveal to an explicit appearance selection. */
+:root[data-theme-transition]::view-transition-group(root),
+:root[data-theme-transition]::view-transition-old(root) {
+  animation: none;
+}
+
+:root[data-theme-transition]::view-transition-old(root),
+:root[data-theme-transition]::view-transition-new(root) {
+  mix-blend-mode: normal;
+}
+
+:root[data-theme-transition='dark']::view-transition-new(root) {
+  animation: theme-reveal-dark 500ms var(--ease-out) both;
+}
+
+:root[data-theme-transition='light']::view-transition-new(root) {
+  animation: theme-reveal-light 500ms var(--ease-out) both;
+}
+
+@keyframes theme-reveal-dark {
+  from {
+    clip-path: polygon(0 0, 0 0, 0 0);
+  }
+  to {
+    clip-path: polygon(0 0, 200% 0, 0 200%);
+  }
+}
+
+@keyframes theme-reveal-light {
+  from {
+    clip-path: polygon(100% 100%, 100% 100%, 100% 100%);
+  }
+  to {
+    clip-path: polygon(100% 100%, -100% 100%, 100% -100%);
+  }
+}
+
 .appearance-option {
   min-width: 0;
 

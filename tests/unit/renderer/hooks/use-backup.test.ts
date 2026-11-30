@@ -131,12 +131,14 @@ describe('backupKeys', () => {
 
 describe('useBackupStatus', () => {
   it('reads the status once and caches it at backupKeys.status', async () => {
-    getBackupStatusService.mockResolvedValue(status)
+    const pending = Promise.withResolvers<typeof status>()
+    getBackupStatusService.mockReturnValue(pending.promise)
     const { queryClient, api } = await mountHook(useBackupStatus)
     expect(api().isLoading).toBe(true)
     expect(api().data).toBeUndefined()
 
     await act(async () => {
+      pending.resolve(status)
       await vi.waitFor(() => expect(api().data).toEqual(status))
     })
 
@@ -165,12 +167,14 @@ describe('useBackupStatus', () => {
 
 describe('useBackupList', () => {
   it('reads the list once and caches it at backupKeys.list', async () => {
-    listBackupsService.mockResolvedValue(backups)
+    const pending = Promise.withResolvers<typeof backups>()
+    listBackupsService.mockReturnValue(pending.promise)
     const { queryClient, api } = await mountHook(useBackupList)
     expect(api().isLoading).toBe(true)
     expect(api().data).toBeUndefined()
 
     await act(async () => {
+      pending.resolve(backups)
       await vi.waitFor(() => expect(api().data).toEqual(backups))
     })
 

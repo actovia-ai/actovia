@@ -387,10 +387,12 @@ describe('POST /api/v1/chat', () => {
       const events = sseEvents(await response.text())
 
       expect(events.map((e) => e.type)).toEqual([
+        'message_update', // finalized assistant tool call
         'tool_call_start',
         'message_update',
         'notice',
         'tool_call_end',
+        'message_update', // finalized assistant answer
         'title', // a new chat: its title is generated in the background
         'done'
       ])
