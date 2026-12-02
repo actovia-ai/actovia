@@ -1,0 +1,14 @@
+{
+  "name": "@actovia-ai/interactive-ui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Declarative Interactive UI protocol and streaming compiler for Actovia",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./prompt": "./src/prompt.ts"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

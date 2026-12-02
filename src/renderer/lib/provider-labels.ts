@@ -9,6 +9,7 @@ import { isChatModelId } from '@actovia/shared/utils/chat-models'
 export const PROVIDER_SHORT_LABELS: Record<AiProviders, string> = {
   [AiProviders.OpenAiGpt]: 'OpenAI',
   [AiProviders.AzureOpenAi]: 'Azure',
+  [AiProviders.AmazonBedrock]: 'Amazon Bedrock',
   [AiProviders.AnthropicClaude]: 'Claude',
   [AiProviders.GoogleGemini]: 'Gemini',
   [AiProviders.XaiGrok]: 'Grok',
@@ -21,6 +22,7 @@ type ProviderKeyField = keyof NonNullable<Settings['providers']>
 const PROVIDER_KEY_FIELDS: Partial<Record<AiProviders, ProviderKeyField>> = {
   [AiProviders.OpenAiGpt]: 'openaiApiKey',
   [AiProviders.AzureOpenAi]: 'azureOpenaiApiKey',
+  [AiProviders.AmazonBedrock]: 'bedrockApiKey',
   [AiProviders.AnthropicClaude]: 'anthropicApiKey',
   [AiProviders.GoogleGemini]: 'googleGeminiApiKey',
   [AiProviders.XaiGrok]: 'xAiApiKey'

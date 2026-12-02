@@ -8,15 +8,16 @@ import {
 import { createPortal } from 'react-dom'
 
 import { HeaderSidebarTrigger } from '@/components/app/update-ready'
+import {
+  WindowDragStrip,
+  WindowToolbar
+} from '@/components/app/window-drag-region'
 import { NewGroupButton } from '@/components/philharmonic/chat/new-group-button'
 import { useSidebar } from '@/components/ui/sidebar'
-import { useIsFullscreen } from '@/hooks/use-is-full-screen'
 import { HAS_MAC_TRAFFIC_LIGHTS } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 
-/** Group configuration toolbar; empty pages retain only a transparent drag region.
- * Controls are no-drag and return to this bar when the sidebar is closed.
- */
+/** Group toolbar shared by chats and configuration pages. */
 export function PhilharmonicContentHeader({
   children,
   className,
@@ -30,26 +31,14 @@ export function PhilharmonicContentHeader({
   onCreateGroup: () => void
 }) {
   const { open } = useSidebar()
-  const isFullscreen = useIsFullscreen()
 
-  if (empty && open) {
-    return (
-      <div
-        aria-hidden
-        className="draggable absolute inset-x-0 top-0 z-10 h-6"
-      />
-    )
-  }
+  if (empty && open) return <WindowDragStrip className="z-10" />
   return (
-    <header
+    <WindowToolbar
+      reserveTrafficLights={!open}
       className={cn(
-        'draggable absolute inset-x-0 top-0 z-30 flex h-11 shrink-0 items-center gap-1 pt-0.5 pr-3 transition-[padding] duration-200 ease-out',
-        empty ? 'bg-transparent' : 'bg-card/70 backdrop-blur-xl',
-        open
-          ? 'pl-1'
-          : !HAS_MAC_TRAFFIC_LIGHTS || isFullscreen
-            ? 'pl-4'
-            : 'pl-23',
+        'absolute inset-x-0 top-0 z-30',
+        !empty && 'bg-card/70 backdrop-blur-xl',
         className
       )}
     >
@@ -60,7 +49,7 @@ export function PhilharmonicContentHeader({
         </>
       )}
       {children}
-    </header>
+    </WindowToolbar>
   )
 }
 
@@ -89,7 +78,8 @@ export function PhilharmonicSlottedHeader({
         className="relative flex min-h-0 flex-1 flex-col"
         style={
           {
-            '--philharmonic-header-inset': empty && open ? '0rem' : '2.75rem'
+            '--philharmonic-header-inset':
+              empty && open && !HAS_MAC_TRAFFIC_LIGHTS ? '0rem' : '2.75rem'
           } as CSSProperties
         }
       >

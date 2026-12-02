@@ -101,6 +101,8 @@ export const postRequestBodySchema = z
     messages: z.array(messageSchema).optional(),
     advancedTools: z.array(z.enum(AdvancedTools)),
     reasoningEffort: EffortLevelSchema.optional(),
+    // Unknown versions can still send chat messages without the UI prompt.
+    interactiveUI: z.int().positive().optional(),
     // 2: `done` carries the run and the attempt states, for the client to
     // merge, instead of the whole conversation.
     protocol: z.literal(2).optional()

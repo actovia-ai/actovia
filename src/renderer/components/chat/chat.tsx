@@ -1,3 +1,4 @@
+import { MEDIA_UI_VERSION } from '@actovia-ai/interactive-ui'
 import { QUICK_CHAT_KEY } from '@actovia/shared/constants/misc'
 import { BASE_URL } from '@actovia/shared/constants/systems'
 import {
@@ -108,6 +109,7 @@ export function Chat({
       id,
       message: messages.at(-1),
       protocol: 2,
+      interactiveUI: MEDIA_UI_VERSION,
       advancedTools: getAdvancedTools(),
       reasoningEffort: getReasoningEffort()
     }),

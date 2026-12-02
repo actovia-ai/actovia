@@ -38,7 +38,7 @@ export function SheetPanel({
       <Button
         variant="ghost"
         size="icon-sm"
-        className="absolute top-2 right-3 z-20 rounded-full"
+        className="no-drag absolute top-2 right-3 z-20 rounded-full"
         onClick={onClose}
       >
         <HugeiconsIcon icon={Cancel01Icon} />

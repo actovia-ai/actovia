@@ -1,3 +1,4 @@
+import { BedrockRegionSchema } from '@actovia/shared/schemas/settings-schema'
 import { AiProviders } from '@actovia/shared/types/ai'
 import type { Api, KnownProvider, Model } from '@earendil-works/pi-ai'
 
@@ -32,6 +33,20 @@ const SPECS: Record<Exclude<AiProviders, AiProviders.Ollama>, ProviderSpec> = {
     api: 'azure-openai-responses',
     baseUrl: (s) => s.providers?.azureOpenAiEndpoint ?? '',
     defaultModel: 'gpt-5.6'
+  },
+  [AiProviders.AmazonBedrock]: {
+    provider: 'amazon-bedrock',
+    api: 'bedrock-converse-stream',
+    baseUrl: (s) => {
+      const region =
+        BedrockRegionSchema.safeParse(s.providers?.bedrockRegion).data ||
+        'us-east-1'
+      const domain = region.startsWith('cn-')
+        ? 'amazonaws.com.cn'
+        : 'amazonaws.com'
+      return `https://bedrock-runtime.${region}.${domain}`
+    },
+    defaultModel: 'us.anthropic.claude-sonnet-4-6'
   },
   [AiProviders.AnthropicClaude]: {
     provider: 'anthropic',
@@ -76,7 +91,11 @@ export function providerBaseUrl(p: SpecProvider, setting: Settings): string {
 function fromSpec(spec: ProviderSpec): ProviderFn {
   return (setting) => {
     const baseUrl = spec.baseUrl(setting)
-    const id = setting.providerConfig?.model ?? spec.defaultModel
+    const configuredModel = setting.providerConfig?.model
+    const id =
+      spec.provider === 'amazon-bedrock'
+        ? configuredModel?.trim() || spec.defaultModel
+        : (configuredModel ?? spec.defaultModel)
     const snapshot = setting.providerConfig?.modelSnapshot ?? undefined
     return resolveModel(spec.provider, id, baseUrl, spec.api, snapshot)
   }
@@ -86,6 +105,7 @@ export const providers: Record<AiProviders, ProviderFn> = {
   [AiProviders.Ollama]: getOllama,
   [AiProviders.OpenAiGpt]: fromSpec(SPECS[AiProviders.OpenAiGpt]),
   [AiProviders.AzureOpenAi]: fromSpec(SPECS[AiProviders.AzureOpenAi]),
+  [AiProviders.AmazonBedrock]: fromSpec(SPECS[AiProviders.AmazonBedrock]),
   [AiProviders.AnthropicClaude]: fromSpec(SPECS[AiProviders.AnthropicClaude]),
   [AiProviders.GoogleGemini]: fromSpec(SPECS[AiProviders.GoogleGemini]),
   [AiProviders.XaiGrok]: fromSpec(SPECS[AiProviders.XaiGrok])

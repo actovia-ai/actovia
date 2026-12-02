@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
+const warn = vi.fn()
+vi.mock('@main/lib/logger', () => ({ logger: { warn } }))
+
 vi.mock('@main/lib/ai/philharmonic/workspace', () => ({
   groupWorkspace: async () => ({
     dir: '/tmp/group',
@@ -81,6 +84,33 @@ function fakeStream(events: unknown[]) {
 }
 
 describe('runEmployeeLoop', () => {
+  it('logs a failed tool against the employee task execution', async () => {
+    agentLoopMock.mockImplementationOnce((_messages, _context, config) => ({
+      async *[Symbol.asyncIterator]() {
+        await config.afterToolCall({
+          toolCall: { name: 'weather', id: 'tool-1' },
+          isError: true,
+          result: { content: [], details: null }
+        })
+        yield* fakeStream([])
+      }
+    }))
+    await runEmployeeLoop({
+      agent: { id: 'a', name: 'Nora' } as never,
+      instructions: 'Check weather',
+      executionId: 'execution-1',
+      conversationId: 'conversation-1',
+      emit: vi.fn()
+    })
+    expect(warn).toHaveBeenCalledWith('tools', 'Tool execution failed', {
+      runKind: 'philharmonic-employee',
+      conversationId: 'conversation-1',
+      executionId: 'execution-1',
+      toolName: 'weather',
+      toolCallId: 'tool-1'
+    })
+  })
+
   it('offers ask_pm even with a tool allowlist and stops the turn with a blocked report', async () => {
     const onBlocked = vi.fn()
     const safeTool = { name: 'read_file' }

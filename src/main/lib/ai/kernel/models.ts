@@ -6,6 +6,7 @@ import {
   type Provider
 } from '@earendil-works/pi-ai'
 import { openAICompletionsApi } from '@earendil-works/pi-ai/api/openai-completions.lazy'
+import { amazonBedrockProvider } from '@earendil-works/pi-ai/providers/amazon-bedrock'
 import { anthropicProvider } from '@earendil-works/pi-ai/providers/anthropic'
 import { azureProvider } from '@earendil-works/pi-ai/providers/azure'
 import { googleProvider } from '@earendil-works/pi-ai/providers/google'
@@ -52,6 +53,7 @@ export function getKernelModels(): MutableModels {
   models.setProvider(googleProvider())
   models.setProvider(xaiProvider())
   models.setProvider(azureProvider())
+  models.setProvider(amazonBedrockProvider())
   models.setProvider(ollamaProvider())
   return models
 }
@@ -67,11 +69,29 @@ export const streamFn: StreamFn = loggingThrows<
   ReturnType<StreamFn>
 >(
   'streamFn',
-  (model, context, options) =>
-    getKernelModels().streamSimple(
+  (model, context, options) => {
+    const streamOptions = withThinkingLevel(model, options)
+    // Explicit region wins over the shell's AWS_REGION. Pi handles ARN regions.
+    const region =
+      model.provider === 'amazon-bedrock'
+        ? /^https:\/\/bedrock-runtime\.([a-z0-9-]+)\.amazonaws\.com(?:\.cn)?\/?$/u.exec(
+            model.baseUrl
+          )?.[1]
+        : undefined
+    return getKernelModels().streamSimple(
       model,
       context,
-      withThinkingLevel(model, options)
-    ),
+      region
+        ? {
+            ...streamOptions,
+            env: {
+              ...streamOptions?.env,
+              AWS_REGION: region,
+              AWS_BEDROCK_SKIP_AUTH: '0'
+            }
+          }
+        : streamOptions
+    )
+  },
   (model) => ({ provider: model.provider, model: model.id })
 )

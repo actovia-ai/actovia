@@ -3,6 +3,8 @@ import { File01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 
 import { Markdown } from '@/components/markdown/markdown'
 import { Button } from '@/components/ui/button'
@@ -18,21 +20,67 @@ import { useDeepResearchResult } from '@/hooks/use-deep-research'
 import { useInView } from '@/hooks/use-in-view'
 import { useWorkspaceFileContent } from '@/hooks/use-workspace-files'
 
+const previewElements = [
+  'p',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'blockquote',
+  'strong',
+  'em',
+  'del',
+  'ul',
+  'ol',
+  'li',
+  'code',
+  'pre',
+  'table',
+  'thead',
+  'tbody',
+  'tr',
+  'th',
+  'td',
+  'hr',
+  'br'
+]
+
 export function ReportThumbnail({ item }: { item: LibraryItem }) {
   const ref = useRef<HTMLDivElement>(null)
   const inView = useInView(ref, '400px')
   const { data } = useWorkspaceFileContent(
     item.path ?? '',
-    inView && !!item.path
+    inView && !!item.path && !item.previewText,
+    item.chatId
   )
-  const text = item.previewText || (data?.ok ? data.content.slice(0, 1000) : '')
+  const text = inView
+    ? item.previewText || (data?.ok ? data.content.slice(0, 1000) : '')
+    : ''
+  const markdown =
+    item.kind === 'research' ||
+    (data?.ok
+      ? data.kind === 'markdown'
+      : /\.(?:md|markdown|mdx)$/iu.test(item.path ?? ''))
   return (
     <div
       ref={ref}
       className="bg-muted relative aspect-video overflow-hidden px-5 py-4"
       aria-hidden="true"
     >
-      {text ? (
+      {text && markdown ? (
+        <div className="space-y-2 text-xs leading-relaxed wrap-anywhere [&_:is(h1,h2,h3,h4,h5,h6)]:font-semibold [&_blockquote]:border-l [&_blockquote]:pl-2 [&_h1]:text-base [&_h2]:text-sm [&_ol]:list-decimal [&_ol]:pl-4 [&_td]:px-1 [&_th]:px-1 [&_ul]:list-disc [&_ul]:pl-4">
+          <ReactMarkdown
+            remarkPlugins={[remarkGfm]}
+            allowedElements={previewElements}
+            unwrapDisallowed
+            skipHtml
+          >
+            {text}
+          </ReactMarkdown>
+        </div>
+      ) : text ? (
         <p className="text-muted-foreground line-clamp-7 text-xs leading-relaxed whitespace-pre-wrap">
           {text}
         </p>

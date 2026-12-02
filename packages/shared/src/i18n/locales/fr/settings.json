@@ -308,6 +308,16 @@
         "description": "Point de terminaison API personnalisé. Laissez vide pour utiliser la valeur par défaut"
       }
     },
+    "bedrock": {
+      "region": {
+        "label": "Région AWS",
+        "description": "Utilisez la région dans laquelle votre clé d’API et votre modèle sont disponibles."
+      },
+      "model": {
+        "label": "Identifiant du modèle ou profil d’inférence",
+        "description": "Copiez l’identifiant du modèle, l’identifiant du profil d’inférence ou l’ARN depuis la console Amazon Bedrock."
+      }
+    },
     "azure": {
       "endpoint": {
         "label": "Point de terminaison",

@@ -67,6 +67,7 @@ import {
   getModelFromProvider
 } from '../utils/chat-message-util'
 import { bareImageData } from '../utils/image-data'
+import { logToolFailure } from '../utils/log-tool-failure'
 import { reflectOnReviewedTask } from './agent-memory'
 import { createEscalateToUserTool } from './agent-tools'
 import { archiveOutput, type ArchiveEntry } from './archive'
@@ -1060,7 +1061,14 @@ async function coordinate(args: RunPmArgs): Promise<void> {
             budget.before(context) ??
               groupBeforeToolCall(conversationId, workspace.dir)(context)
           ),
-        afterToolCall: async (context) => budget.after(context),
+        afterToolCall: async (context, toolSignal) => {
+          logToolFailure(
+            context,
+            { runKind: 'philharmonic-pm', conversationId, messageId },
+            toolSignal ?? signal
+          )
+          return budget.after(context)
+        },
         finishTurn: async () =>
           budget.reason ? { action: 'end' as const } : undefined,
         getSteeringMessages: async () => {

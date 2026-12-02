@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SheetPanel } from '@/components/app/sheet-panel'
+import { WindowDragRegion } from '@/components/app/window-drag-region'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useDeepResearchResult } from '@/hooks/use-deep-research'
 import { isMotionReduced } from '@/lib/reduced-motion'
@@ -171,7 +172,7 @@ export function DeepResearchProcess() {
     >
       {/* The chat panel's header: tabs on the left, the sheet's close
             button on the right (pr-12 keeps clear of it). */}
-      <div className="bg-background sticky top-0 z-10 flex h-12 shrink-0 items-center border-b pr-12 pl-3">
+      <WindowDragRegion className="bg-background sticky top-0 z-10 flex h-12 shrink-0 items-center border-b pr-12 pl-3">
         <Tabs value={tab} onValueChange={(next) => setTab(next as Tab)}>
           <TabsList>
             <TabsTrigger value={Tab.Activity}>{t('tabs.activity')}</TabsTrigger>
@@ -180,7 +181,7 @@ export function DeepResearchProcess() {
             </TabsTrigger>
           </TabsList>
         </Tabs>
-      </div>
+      </WindowDragRegion>
 
       {activeDeepResearchId && (
         // overflow-x-hidden: a long query or URL wraps, it never scrolls

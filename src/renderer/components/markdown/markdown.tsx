@@ -1,5 +1,14 @@
+import {
+  compileInteractiveUI,
+  compileMarkupUI,
+  INTERACTIVE_UI_FENCE,
+  readInteractiveUIFence
+} from '@actovia-ai/interactive-ui'
 import { useMarkdownBlocks } from '@actovia-ai/streaming-markdown/react'
-import type { WebSearchResult } from '@actovia/shared/types/web-search'
+import type {
+  WebSearchMediaResult,
+  WebSearchResult
+} from '@actovia/shared/types/web-search'
 import { entityTitle } from '@actovia/shared/utils/entity-link'
 import {
   Tick02Icon,
@@ -10,7 +19,7 @@ import { HugeiconsIcon } from '@hugeicons/react'
 
 import 'katex/dist/katex.min.css'
 import { useTheme } from 'next-themes'
-import { memo, useMemo } from 'react'
+import { createContext, memo, useContext, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import ReactMarkdown from 'react-markdown'
 import SyntaxHighlighter from 'react-syntax-highlighter'
@@ -28,6 +37,7 @@ import {
 import { isDiffBlock } from '@/lib/unified-diff'
 import { cn } from '@/lib/utils'
 
+import { ErrorBoundary } from '../app/card-error-boundary'
 import {
   EntityLink,
   markdownUrlTransform
@@ -37,6 +47,8 @@ import {
   InteractiveFence,
   MarkdownSourceContext
 } from '../chat/interactive/interactive-fence'
+import { InteractiveMarkupView } from '../chat/interactive/interactive-markup-view'
+import { InteractiveUIView } from '../chat/interactive/interactive-ui-view'
 import { CodeDiff } from './code-diff'
 import { xcodeDark, xcodeLight } from './code-themes'
 import { languageName } from './language-names'
@@ -56,6 +68,20 @@ import { WorkspacePathCode } from './workspace-path-code'
 const themes = {
   light: { codeTheme: xcodeLight },
   dark: { codeTheme: xcodeDark }
+}
+
+const InteractiveUIContext = createContext<{
+  legacyFences: boolean
+  mode?: 'streaming' | 'settled'
+  thumbnails: ReadonlySet<string> | null
+  media: ReadonlyMap<string, WebSearchMediaResult>
+}>({ legacyFences: true, thumbnails: null, media: new Map() })
+
+function healInteractiveUITail(block: string): string {
+  // Prose repair could change a tag or remove a JSON Lines record separator.
+  return readInteractiveUIFence(block.trimStart())
+    ? block
+    : healStreamingTail(block)
 }
 
 // 13px in the app's mono stack (`font-mono`: SF Mono on a Mac), close enough
@@ -127,7 +153,9 @@ function useTextsAbove(blocks: string[]): string[] {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- ReactMarkdown component overrides use broad prop types
-function Pre({ className, children, node, interactive = true, ...rest }: any) {
+function Pre({ className, children, node, ...rest }: any) {
+  const ui = useContext(InteractiveUIContext)
+  const text = useContext(MarkdownSourceContext)
   // A diff owns a file header and a scrollable pre. Do not nest its figure
   // inside the ordinary code fence's pre, or apply prose rules to its rows.
   const diff = node?.children?.some(
@@ -150,10 +178,55 @@ function Pre({ className, children, node, interactive = true, ...rest }: any) {
       {children}
     </pre>
   )
+  if (
+    ui.mode &&
+    text &&
+    node?.children?.[0]?.properties?.className?.includes(
+      `language-${INTERACTIVE_UI_FENCE}`
+    )
+  ) {
+    const start = node.position?.start?.offset
+    const end = node.position?.end?.offset
+    if (
+      typeof start === 'number' &&
+      typeof end === 'number' &&
+      (start === 0 || text.src[start - 1] === '\n')
+    ) {
+      const fence = readInteractiveUIFence(text.src.slice(start, end))
+      if (fence) {
+        const streaming = ui.mode === 'streaming' && !fence.closed
+        if (fence.closed || streaming) {
+          if (fence.body.trimStart().startsWith('<')) {
+            const document = compileMarkupUI(fence.body, fence.closed)
+            if (document) {
+              return (
+                <ErrorBoundary scope="interactive-ui" fallback={pre}>
+                  <InteractiveMarkupView document={document} media={ui.media} />
+                </ErrorBoundary>
+              )
+            }
+          } else {
+            const document = compileInteractiveUI(fence.body, fence.closed)
+            if (document) {
+              return (
+                <ErrorBoundary scope="interactive-ui" fallback={pre}>
+                  <InteractiveUIView
+                    document={document}
+                    thumbnails={ui.thumbnails}
+                  />
+                </ErrorBoundary>
+              )
+            }
+          }
+        }
+        if (streaming) return null
+      }
+    }
+  }
   // A reply's block — a questionnaire, a confirmation, steps or a chart: the
   // control, or this code when it is not the turn's block (see
   // interactive-fence.tsx).
-  const fence = interactive ? fenceOf(node) : null
+  const fence = ui.legacyFences ? fenceOf(node) : null
   return fence ? (
     <InteractiveFence
       kind={fence.kind}
@@ -171,11 +244,15 @@ export function Markdown({
   src,
   webSearchResults,
   interactive = true,
+  interactiveUI,
+  interactiveUISources,
   className
 }: {
   src: string
   webSearchResults?: WebSearchResult[]
   interactive?: boolean
+  interactiveUI?: 'streaming' | 'settled'
+  interactiveUISources?: WebSearchResult[]
   className?: string
 }) {
   const { t } = useTranslation('common')
@@ -189,7 +266,12 @@ export function Markdown({
 
   // History renders whole; a streaming reply block by block, its last block
   // healed (see `@actovia-ai/streaming-markdown/react`).
-  const blocks = useMarkdownBlocks(src, splitMarkdownBlocks, healStreamingTail)
+  const blocks = useMarkdownBlocks(
+    src,
+    splitMarkdownBlocks,
+    interactiveUI ? healInteractiveUITail : healStreamingTail,
+    interactiveUI === 'streaming'
+  )
   const befores = useTextsAbove(blocks)
 
   const rankMap = useMemo(() => {
@@ -209,6 +291,20 @@ export function Markdown({
     () => searchThumbnailUrls(webSearchResults),
     [webSearchResults]
   )
+  const ui = useMemo(() => {
+    const media = new Map<string, WebSearchMediaResult>()
+    for (const source of interactiveUISources ?? []) {
+      for (const item of source.media ?? []) {
+        if (item.mediaRef) media.set(item.mediaRef, item)
+      }
+    }
+    return {
+      legacyFences: interactive,
+      mode: interactiveUI,
+      thumbnails: searchThumbnailUrls(interactiveUISources),
+      media
+    }
+  }, [interactive, interactiveUI, interactiveUISources])
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- ReactMarkdown component overrides use broad prop types
   const components: Record<string, any> = useMemo(
@@ -291,9 +387,7 @@ export function Markdown({
           </WorkspacePathCode>
         )
       },
-      pre: (props: React.ComponentProps<typeof Pre>) => (
-        <Pre {...props} interactive={interactive} />
-      ),
+      pre: Pre,
       // eslint-disable-next-line @typescript-eslint/no-unused-vars, @typescript-eslint/no-explicit-any
       li({ className, node, children, ...rest }: any) {
         return (
@@ -418,27 +512,29 @@ export function Markdown({
       //   return null
       // }
     }),
-    [copied, handleCopy, codeTheme, t, interactive]
+    [copied, handleCopy, codeTheme, t]
   )
 
   return (
     <WebSearchRankMapContext.Provider value={rankMap}>
       <AllowedImageUrlsContext.Provider value={allowedUrls}>
         <SearchThumbnailUrlsContext.Provider value={thumbnailUrls}>
-          <section className={cn('markdown max-w-none', className)}>
-            {/* Blocks are only ever appended or grown in place — never reordered
+          <InteractiveUIContext.Provider value={ui}>
+            <section className={cn('markdown max-w-none', className)}>
+              {/* Blocks are only ever appended or grown in place — never reordered
               — so the index is their identity. They render as fragments: the DOM
               under .markdown is the same flat run of elements as before. */}
-            {blocks.map((block, i) => (
-              <MarkdownBlock
-                // eslint-disable-next-line react/no-array-index-key -- see above
-                key={i}
-                src={block}
-                before={befores[i]}
-                components={components}
-              />
-            ))}
-          </section>
+              {blocks.map((block, i) => (
+                <MarkdownBlock
+                  // eslint-disable-next-line react/no-array-index-key -- see above
+                  key={i}
+                  src={block}
+                  before={befores[i]}
+                  components={components}
+                />
+              ))}
+            </section>
+          </InteractiveUIContext.Provider>
         </SearchThumbnailUrlsContext.Provider>
       </AllowedImageUrlsContext.Provider>
     </WebSearchRankMapContext.Provider>
@@ -451,5 +547,7 @@ export default memo(
     prevProps.src === nextProps.src &&
     prevProps.webSearchResults === nextProps.webSearchResults &&
     prevProps.interactive === nextProps.interactive &&
+    prevProps.interactiveUI === nextProps.interactiveUI &&
+    prevProps.interactiveUISources === nextProps.interactiveUISources &&
     prevProps.className === nextProps.className
 )

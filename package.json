@@ -55,6 +55,7 @@
   "dependencies": {
     "@actovia-ai/agent-guard": "workspace:*",
     "@actovia-ai/brave-search": "workspace:*",
+    "@actovia-ai/interactive-ui": "workspace:*",
     "@actovia-ai/logger": "workspace:*",
     "@actovia-ai/secret-detect": "workspace:*",
     "@actovia-ai/streaming-markdown": "workspace:*",

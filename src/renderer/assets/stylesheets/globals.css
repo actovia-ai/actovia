@@ -31,6 +31,8 @@
   --color-primary-ink: var(--primary-ink);
   --color-selected: var(--selected);
   --color-primary-foreground: var(--primary-foreground);
+  --color-composer-action: var(--composer-action);
+  --color-composer-action-foreground: var(--composer-action-foreground);
   --color-bubble: var(--bubble);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -102,7 +104,7 @@
 
 :root {
   --chat-measure: 44rem;
-  --chat-body-size: 0.875rem;
+  --chat-body-size: 0.9375rem;
   --diff-added: oklch(0.46 0.13 155);
   --diff-removed: var(--destructive);
   --diff-added-background: color-mix(
@@ -124,6 +126,8 @@
   --popover-foreground: oklch(0.145 0 0);
   --primary: oklch(0.205 0 0);
   --primary-foreground: oklch(0.985 0 0);
+  --composer-action: var(--primary);
+  --composer-action-foreground: var(--primary-foreground);
   --primary-ink: oklch(0.205 0 0);
   --selected: oklch(0.97 0 0);
   --search-hit-background: color-mix(in oklab, var(--primary) 28%, transparent);
@@ -219,6 +223,7 @@
 
 [data-tone='emerald'] {
   --primary: #6cb362;
+  --composer-action: #4b9141;
   --primary-ink: #2c7322;
   --primary-foreground: oklch(0.145 0 0);
   --bubble: #eaf4e9;
@@ -255,6 +260,7 @@
 
 [data-tone='rose'] {
   --primary: #e17ead;
+  --composer-action: #be618e;
   --primary-ink: #a04371;
   --primary-foreground: oklch(0.145 0 0);
   --bubble: #fbedf4;
@@ -267,6 +273,7 @@
 
 [data-tone='orange'] {
   --primary: #de8344;
+  --composer-action: #b96d35;
   --primary-ink: #9e4d00;
   --primary-foreground: oklch(0.145 0 0);
   --bubble: #faeee5;
@@ -279,6 +286,7 @@
 
 [data-tone='yellow'] {
   --primary: #edc859;
+  --composer-action: #a38725;
   --primary-ink: #826700;
   --primary-foreground: oklch(0.145 0 0);
   --bubble: #fcf7e8;
@@ -361,6 +369,12 @@
   --selected: color-mix(in oklab, #f3d16e 20%, var(--background));
 }
 
+/* Composer icons stay white on chromatic tones. The brighter tones define a
+   deeper button fill to keep the icon visible without changing the palette. */
+:root[data-tone]:not([data-tone='neutral']) {
+  --composer-action-foreground: #ffffff;
+}
+
 /* ── Where the tone stops ────────────────────────────────────────────────────
  * The tone colours a conversation, not the app around it (owner, 2026-10-09:
  * as Chat, whose chrome has no fill of the tone). `data-tone-scope="neutral"`
@@ -374,6 +388,8 @@
   --toned-primary-ink: var(--primary-ink);
   --toned-selected: var(--selected);
   --toned-primary-foreground: var(--primary-foreground);
+  --toned-composer-action: var(--composer-action);
+  --toned-composer-action-foreground: var(--composer-action-foreground);
   --toned-bubble: var(--bubble);
   --toned-accent: var(--accent);
   --toned-accent-foreground: var(--accent-foreground);
@@ -386,6 +402,8 @@
 
 /* The neutral tone's values: `:root`'s and `.dark`'s, above. */
 [data-tone-scope='neutral'] {
+  --composer-action: var(--primary);
+  --composer-action-foreground: var(--primary-foreground);
   --primary: oklch(0.205 0 0);
   --primary-ink: oklch(0.205 0 0);
   --selected: oklch(0.97 0 0);
@@ -416,6 +434,8 @@
 }
 
 [data-tone-scope='tone'] {
+  --composer-action: var(--toned-composer-action);
+  --composer-action-foreground: var(--toned-composer-action-foreground);
   --primary: var(--toned-primary);
   --primary-ink: var(--toned-primary-ink);
   --selected: var(--toned-selected);
@@ -494,16 +514,33 @@
     @apply [scrollbar-width:none];
   }
 
-  .draggable {
+  [data-window-drag] {
     -webkit-app-region: drag;
     app-region: drag;
-    -moz-user-select: none;
     @apply select-none;
   }
 
+  [data-window-drag]
+    :where(
+      button,
+      a[href],
+      input,
+      textarea,
+      select,
+      summary,
+      [contenteditable='true'],
+      [role='button'],
+      [role='tab'],
+      [role='menuitem'],
+      [data-window-control]
+    ),
   .no-drag {
     -webkit-app-region: no-drag;
     app-region: no-drag;
+  }
+
+  [data-window-drag] :where(input, textarea, [contenteditable='true']) {
+    user-select: text;
   }
 
   /* ── Markdown typography (replaces @tailwindcss/typography) ───────────────

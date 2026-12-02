@@ -35,7 +35,7 @@ const FILLS = {
 
 const palettes = [
   { name: 'neutral, light', tokens: block(':root') },
-  { name: 'neutral, dark', tokens: block('.dark') },
+  { name: 'neutral, dark', tokens: { ...block(':root'), ...block('.dark') } },
   ...Object.keys(FILLS).flatMap((tone) => [
     {
       name: `${tone}, light`,
@@ -43,7 +43,12 @@ const palettes = [
     },
     {
       name: `${tone}, dark`,
-      tokens: { ...block('.dark'), ...block(`.dark[data-tone='${tone}']`) }
+      tokens: {
+        ...block(':root'),
+        ...block(`[data-tone='${tone}']`),
+        ...block('.dark'),
+        ...block(`.dark[data-tone='${tone}']`)
+      }
     }
   ])
 ]
@@ -117,6 +122,24 @@ describe('colour tones', () => {
           contrastOf(tokens['--primary-foreground'], tokens['--primary'])
         ).toBeGreaterThanOrEqual(4.5)
       }
+    }
+  )
+
+  it.each(palettes)(
+    '$name: composer glyphs have at least 3:1 icon contrast',
+    ({ name, tokens }) => {
+      const colored = !name.startsWith('neutral')
+      const fill =
+        tokens['--composer-action'] === 'var(--primary)'
+          ? tokens['--primary']
+          : tokens['--composer-action']
+      const glyph = colored
+        ? block(":root[data-tone]:not([data-tone='neutral'])")[
+            '--composer-action-foreground'
+          ]
+        : tokens['--primary-foreground']
+      if (colored) expect(glyph).toBe('#ffffff')
+      expect(contrastOf(glyph, fill)).toBeGreaterThanOrEqual(3)
     }
   )
 
@@ -276,9 +299,11 @@ describe('where the tone stops', () => {
       expect(value, name).toBe(block(':root')[name])
     }
     for (const [name, value] of Object.entries(neutralDark)) {
-      expect(value, name).toBe(block('.dark')[name])
+      expect(value, name).toBe(block('.dark')[name] ?? block(':root')[name])
     }
-    expect(Object.keys(neutralDark)).toEqual(Object.keys(neutralLight))
+    expect(Object.keys(neutralDark)).toEqual(
+      Object.keys(neutralLight).filter((name) => name in block('.dark'))
+    )
   })
 
   it('resets every accent a tone sets, and brings each one back', () => {

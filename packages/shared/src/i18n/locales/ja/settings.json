@@ -308,6 +308,16 @@
         "description": "カスタムAPIエンドポイント。デフォルトを使う場合は空欄のままにしてください"
       }
     },
+    "bedrock": {
+      "region": {
+        "label": "AWS リージョン",
+        "description": "API キーとモデルが利用できるリージョンを指定してください。"
+      },
+      "model": {
+        "label": "モデル ID または推論プロファイル",
+        "description": "Amazon Bedrock コンソールからモデル ID、推論プロファイル ID、または ARN をコピーしてください。"
+      }
+    },
     "azure": {
       "endpoint": {
         "label": "エンドポイント",

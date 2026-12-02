@@ -11,6 +11,7 @@ import { I18nProvider } from '@/components/app/i18n-provider'
 import { MotionProvider } from '@/components/app/motion-provider'
 import { ThemeProvider } from '@/components/app/theme-provider'
 import { ToneBridge } from '@/components/app/tone-bridge'
+import { WindowDragStrip } from '@/components/app/window-drag-region'
 import { LockScreen } from '@/components/lock/lock-screen'
 import { WebTerminalGate } from '@/components/web-terminal/gate'
 import { useLock } from '@/hooks/use-lock'
@@ -53,7 +54,7 @@ installQuickChatBridge()
 function DesktopRoot() {
   const { status, refresh, locked } = useLock()
 
-  if (status === null) return null
+  if (status === null) return <WindowDragStrip />
   if (locked) return <LockScreen status={status} onUnlocked={refresh} />
   return <RouterProvider router={router} />
 }

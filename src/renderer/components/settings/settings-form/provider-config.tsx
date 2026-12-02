@@ -5,7 +5,8 @@ import {
   MicrosoftAzureAi,
   GoogleGeminiIcon,
   OllamaIcon,
-  GrokIcon
+  GrokIcon,
+  AwsBedrockIcon
 } from '@dev.icons/react'
 import { OpenaiIcon } from '@dev.icons/react/mono'
 import { ReactNode } from 'react'
@@ -32,6 +33,11 @@ export const PROVIDER_LABELS: Record<
     label: 'Azure',
     value: 'azure',
     icon: <MicrosoftAzureAi />
+  },
+  [AiProviders.AmazonBedrock]: {
+    label: 'Bedrock',
+    value: 'bedrock',
+    icon: <AwsBedrockIcon />
   },
   [AiProviders.AnthropicClaude]: {
     label: 'Claude',

@@ -91,12 +91,20 @@ export const ModelCatalogSchema = z.record(
 )
 export type ModelCatalog = z.infer<typeof ModelCatalogSchema>
 
+export const BedrockRegionSchema = z
+  .string()
+  .trim()
+  .regex(/^(?:[a-z]{2}(?:-[a-z]+)+-\d+)?$/u)
+  .nullish()
+
 export const ProvidersSchema = z.object({
   openaiApiKey: z.string().nullish(),
   openaiBaseUrl: optionalUrl,
   azureOpenaiApiKey: z.string().nullish(),
   azureOpenAiEndpoint: optionalUrl,
   azureOpenAiApiVersion: z.string().nullish(),
+  bedrockApiKey: z.string().nullish(),
+  bedrockRegion: BedrockRegionSchema,
   anthropicApiKey: z.string().nullish(),
   anthropicBaseUrl: optionalUrl,
   googleGeminiApiKey: z.string().nullish(),

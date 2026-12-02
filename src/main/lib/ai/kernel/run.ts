@@ -26,6 +26,7 @@ import {
   isEmptyAssistantTurn
 } from '../../server/routes/chat-errors'
 import { withBareImages } from '../utils/image-data'
+import { logToolFailure } from '../utils/log-tool-failure'
 import { declinedReason, refusedReason, sensitiveTarget } from './approval'
 import type { KernelEvent } from './events'
 import { dropBrokenRuns, withUsage } from './invariant'
@@ -195,6 +196,13 @@ export async function* runAgent(input: RunInput): AsyncIterable<KernelEvent> {
   const ids = () => ({ chatId: input.chatId, runId })
   const agent = new Agent({
     ...options,
+    afterToolCall: async (context, signal) => {
+      logToolFailure(
+        context,
+        { runKind: 'chat', ...ids() },
+        signal ?? input.signal
+      )
+    },
     convertToLlm:
       options.convertToLlm &&
       loggingThrows('convertToLlm', options.convertToLlm, ids),

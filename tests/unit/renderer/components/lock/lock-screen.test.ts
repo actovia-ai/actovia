@@ -7,6 +7,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 const t = (key: string, opts?: Record<string, unknown>) =>
   opts ? `${key}(${Object.values(opts).join(',')})` : key
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t }) }))
+// These cases exercise the Touch ID button. The PIN component schedules
+// browser input events after mount, beyond this suite's DOM lifetime.
+vi.mock('@/components/lock/pin-input', () => ({ PinInput: () => null }))
 
 const unlockWithTouchId = vi.fn()
 vi.mock('@/lib/lock-ipc', () => ({

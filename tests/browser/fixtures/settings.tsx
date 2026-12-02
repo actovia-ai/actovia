@@ -12,6 +12,7 @@ import { ArtifactCard } from '@/components/calling-tools/artifact/artifact-card'
 import { WorkspaceFilePreview } from '@/components/calling-tools/workspace-file/workspace-file-preview'
 import ChatComposer from '@/components/chat/composer/composer'
 import { LibraryPreview } from '@/components/library/library-preview'
+import { ReportThumbnail } from '@/components/library/report-preview'
 import { Composer as GroupComposer } from '@/components/philharmonic/chat/composer'
 import { GroupEmojiPicker } from '@/components/philharmonic/chat/group-emoji-picker'
 import { GroupMessageBubble } from '@/components/philharmonic/chat/group-message-bubble'
@@ -27,6 +28,7 @@ import { i18n, i18nReady } from '@/lib/i18n'
 import type { AgentData } from '@/stores/philharmonic'
 
 import { ApprovalsExample } from './approvals'
+import { InteractiveUIExample } from './interactive-ui'
 import { ReadingExample } from './reading'
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false } }
@@ -129,6 +131,7 @@ function ColorToneExample() {
               The accent stays in the conversation. Cards and page backgrounds
               stay neutral.
             </div>
+            <ChatComposer chatId="color-tone" sendMessage={() => {}} />
           </div>
         </main>
       </SidebarProvider>
@@ -161,6 +164,8 @@ void i18nReady.then(() =>
                   <ApprovalsExample client={client} />
                 ) : location.search.includes('reading') ? (
                   <ReadingExample />
+                ) : location.search.includes('interactive-ui') ? (
+                  <InteractiveUIExample />
                 ) : location.search.includes('computer-use') ? (
                   <ComputerUseExample />
                 ) : location.search.includes('iteration') ? (
@@ -176,6 +181,22 @@ void i18nReady.then(() =>
                     open
                     onOpenChange={() => {}}
                   />
+                ) : location.search.includes('library-markdown') ? (
+                  <div className="w-72">
+                    <ReportThumbnail
+                      item={{
+                        kind: 'workspace-file',
+                        chatId: 'fixture-chat',
+                        path: 'notes.md',
+                        artifactId: 'notes',
+                        title: 'Notes',
+                        chatTitle: 'Fixture',
+                        runId: 'fixture-run',
+                        toolCallId: '',
+                        createdAt: ''
+                      }}
+                    />
+                  </div>
                 ) : location.search.includes('library') ? (
                   <LibraryPreview
                     chatId="fixture"

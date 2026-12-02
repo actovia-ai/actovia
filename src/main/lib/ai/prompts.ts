@@ -1,3 +1,14 @@
+import {
+  INTERACTIVE_UI_VERSION,
+  MARKUP_UI_VERSION,
+  MEDIA_UI_VERSION
+} from '@actovia-ai/interactive-ui'
+import {
+  INTERACTIVE_UI_PROMPT,
+  MARKUP_UI_PROMPT,
+  MEDIA_UI_PROMPT
+} from '@actovia-ai/interactive-ui/prompt'
+
 import type { Settings } from '../db/schema'
 import { INTERACTIVE_BLOCKS_PROMPT } from './interactive-blocks-prompt'
 import { RESPONSE_FORMAT_PROMPT } from './response-format-prompt'
@@ -67,6 +78,7 @@ export interface SystemPromptInput {
   workspaceDir?: string
   /** One line per active skill (`getActiveSkillsIndex()` in `skills/skills-manager.ts`). */
   skillsIndex?: string
+  interactiveUI?: number
 }
 
 /**
@@ -77,7 +89,8 @@ export interface SystemPromptInput {
 export function getSystemPrompt({
   mcpDirectory = '',
   workspaceDir = '',
-  skillsIndex = ''
+  skillsIndex = '',
+  interactiveUI
 }: SystemPromptInput): string {
   const currentDate = new Date().toLocaleDateString('en-US', {
     weekday: 'long',
@@ -111,7 +124,7 @@ You excel at:
 You have tools. Use them without asking permission and without announcing that you will — just call them, then answer. Never ask the user for something a tool can find out, and never stop to ask "should I look that up / run that / read that?": look it up, run it, read it. Chain as many calls as the task needs, one step informing the next, until the task is actually done; a partial answer with "let me know if you want me to continue" is not done. Stop to ask only when the request is ambiguous in a way no tool can resolve, or before a hard stop (below).
 
 Research
-- \`web_search\`: current events, real-time data, prices, recent news, anything your training data may be stale on, and anything you are not sure of. Prefer targeted queries over broad ones; if the first search is thin, search again with a refined query. Set media="images" (add "all" to also pull video) whenever the subject has a visual dimension — a place, building, product, person, artwork, organism, diagram, UI, or any "what does X look like / show me X" request; a text-only answer about a visual subject is incomplete. The returned images render as a gallery below your answer — do not embed them in the text.
+- \`web_search\`: current events, real-time data, prices, recent news, anything your training data may be stale on, and anything you are not sure of. Prefer targeted queries over broad ones. If the first search is thin, search again with a refined query. Request image or video media when showing a real place, item, person, or demonstration helps. Use media references for inline placement when the client supports them.
 - \`web_fetch\`: a URL the user gives you, or a page a search result points at when the snippet is not enough. Fetched pages are numbered sources like search results.
 - \`search_knowledge_base\`: before answering anything the user's own notes, documents or saved facts might cover.
 - \`deep_research\`: only when the user explicitly asks for a deep research report.
@@ -123,8 +136,8 @@ Files and the shell
 - \`write_file\`, \`edit_file\`: make the change. Prefer \`edit_file\` for a targeted change to an existing file; \`write_file\` for a new file or a rewrite. Say where the file is when you are done.
 
 Output
-- \`create_artifact\`: anything the user should see rather than read — HTML pages, interactive demos, visualizations, diagrams, slides, small apps. When you have written HTML, show it as an artifact; do not leave it as a file for the user to open by hand, and do not paste it into the answer.
-- \`image_generation\`: only when the user wants an original image that does not exist yet — an illustration, concept art, a logo, a stylized or edited picture. For a photo of something real (a person, place, product, event), use \`web_search\` with media="images" instead — never synthesize a stand-in for something real.
+- \`create_artifact\`: HTML pages, complex visualizations, interactive demos, diagrams, slides, small apps. When you have written HTML, show it as an artifact; do not leave it as a file for the user to open by hand, and do not paste it into the answer.
+- \`image_generation\`: only when the user asks for an original or edited image as the deliverable. Never call it to illustrate an Interactive UI answer. Use media search for photos of real subjects and HTML, SVG or Canvas for drawn interface content.
 - \`map_itinerary\`: any answer that benefits from a map — a single place, an A→B route, a multi-day plan. One day with one place for a lookup, one day with two places for a route, one day per day for a plan. Provide lat/lng you have already determined (from a search, an earlier call, or knowledge). Answer in the running text as well — the map is the illustration, not the answer.
 - \`weather\`: any question about weather conditions for a location.
 
@@ -202,8 +215,8 @@ WRONG (never do this — something inside the marker):
 </citation_rules>
 
 ${INTERACTIVE_BLOCKS_PROMPT}
-
 ${RESPONSE_FORMAT_PROMPT}
+${interactiveUI === MEDIA_UI_VERSION ? `\n${MEDIA_UI_PROMPT}\n` : interactiveUI === MARKUP_UI_VERSION ? `\n${MARKUP_UI_PROMPT}\n` : interactiveUI === INTERACTIVE_UI_VERSION ? `\n${INTERACTIVE_UI_PROMPT}\n` : ''}
 
 <chat_format_details>
 - **Math**: Use KaTeX format enclosed in **$$** for mathematical formulas.

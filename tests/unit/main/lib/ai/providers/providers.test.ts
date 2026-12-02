@@ -1,7 +1,14 @@
 import { AiProviders } from '@actovia/shared/types/ai'
+import {
+  BedrockRuntimeClient,
+  ConverseStreamCommand
+} from '@aws-sdk/client-bedrock-runtime'
+import { normalizeContext } from '@earendil-works/pi-ai'
+import { streamFn } from '@main/lib/ai/kernel/models'
 import { providers } from '@main/lib/ai/providers'
+import { getApiKeyFromSetting } from '@main/lib/ai/utils/model-util'
 import type { Settings } from '@main/lib/db/schema'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 const settings = (over: Partial<Settings> = {}): Settings =>
   ({ id: 's', ...over }) as unknown as Settings
@@ -11,6 +18,12 @@ describe('providers table', () => {
     const cases: [AiProviders, string, string, string][] = [
       [AiProviders.OpenAiGpt, 'openai', 'gpt-5.6', 'openai-responses'],
       [AiProviders.AzureOpenAi, 'azure', 'gpt-5.6', 'azure-openai-responses'],
+      [
+        AiProviders.AmazonBedrock,
+        'amazon-bedrock',
+        'us.anthropic.claude-sonnet-4-6',
+        'bedrock-converse-stream'
+      ],
       [
         AiProviders.AnthropicClaude,
         'anthropic',
@@ -61,6 +74,64 @@ describe('providers table', () => {
     expect(providers[AiProviders.XaiGrok](settings()).baseUrl).toBe(
       'https://api.x.ai/v1'
     )
+  })
+
+  it('streams a Bedrock model with its saved key and configured region', async () => {
+    const config = settings({
+      providers: {
+        bedrockRegion: 'eu-central-1',
+        bedrockApiKey: 'fixture-key'
+      },
+      providerConfig: {
+        provider: AiProviders.AmazonBedrock,
+        model: 'eu.anthropic.claude-sonnet-4-6'
+      }
+    })
+    const model = providers[AiProviders.AmazonBedrock](config)
+    expect(model.baseUrl).toBe(
+      'https://bedrock-runtime.eu-central-1.amazonaws.com'
+    )
+    const send = vi
+      .spyOn(BedrockRuntimeClient.prototype, 'send')
+      .mockImplementation(async function (this: BedrockRuntimeClient, command) {
+        expect(command).toBeInstanceOf(ConverseStreamCommand)
+        expect((command as ConverseStreamCommand).input.modelId).toBe(model.id)
+        expect(await this.config.region()).toBe('eu-central-1')
+        expect(await this.config.token?.()).toEqual({ token: 'fixture-key' })
+        return {
+          $metadata: { httpStatusCode: 200 },
+          stream: [
+            { messageStart: { role: 'assistant' } },
+            {
+              contentBlockDelta: {
+                contentBlockIndex: 0,
+                delta: { text: 'Bedrock reply' }
+              }
+            },
+            { contentBlockStop: { contentBlockIndex: 0 } },
+            { messageStop: { stopReason: 'end_turn' } }
+          ]
+        }
+      })
+    try {
+      const stream = await streamFn(
+        model,
+        normalizeContext({
+          messages: [{ role: 'user', content: 'Hello', timestamp: 0 }]
+        }),
+        {
+          apiKey: getApiKeyFromSetting(config),
+          env: { AWS_REGION: 'us-west-2' }
+        }
+      )
+      expect(await stream.result()).toMatchObject({
+        stopReason: 'stop',
+        content: [{ type: 'text', text: 'Bedrock reply' }]
+      })
+      expect(send).toHaveBeenCalledOnce()
+    } finally {
+      send.mockRestore()
+    }
   })
 
   it('ollama builds a hand-rolled model from the typed id', () => {

@@ -22,13 +22,17 @@ export function useComposerCommands({
   const prefix = text.slice(0, caret)
   const active = /^\/[a-z]*$/iu.test(prefix)
   const query = prefix.slice(1).toLocaleLowerCase()
-  return useComposerSuggestions({
-    active,
-    options: commands.filter((command) =>
+  const exact = commands.find((command) => command.id === query)
+  const matches = commands.filter(
+    (command) =>
+      command !== exact &&
       `${command.id} ${command.label} ${command.description}`
         .toLocaleLowerCase()
         .includes(query)
-    ),
+  )
+  return useComposerSuggestions({
+    active,
+    options: exact ? [exact, ...matches] : matches,
     onSelect: (command) => onCommand(command.id)
   })
 }

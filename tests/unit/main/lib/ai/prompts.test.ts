@@ -10,6 +10,41 @@ const MCP_TOOLS = new Set<string>([
 ])
 
 describe('getSystemPrompt', () => {
+  it('advertises Interactive UI only for a client that supports it', () => {
+    expect(getSystemPrompt({})).not.toContain('<interactive_ui>')
+    const prompt = getSystemPrompt({ interactiveUI: 1 })
+    expect(prompt).toContain('```actovia-ui')
+    expect(prompt).toContain('<interactive_blocks>')
+    expect(prompt).toContain('create_artifact')
+    expect(getSystemPrompt({ interactiveUI: 4 })).not.toContain(
+      '<interactive_ui>'
+    )
+  })
+
+  it('overrides the table default for a central numeric comparison on v2 clients', () => {
+    const chat = getSystemPrompt({ interactiveUI: 2 })
+    const ui = chat.indexOf('<interactive_ui>')
+    expect(ui).toBeGreaterThan(chat.indexOf('</response_format>'))
+    expect(chat.slice(ui)).toContain(
+      'take precedence over the default Markdown table guidance'
+    )
+    expect(chat.slice(ui)).toContain(
+      '<BarChart label="Download size" suffix=" GB">'
+    )
+    expect(chat.slice(ui)).toContain(
+      'Choose zero, one or several useful visual blocks'
+    )
+    expect(chat.slice(ui)).not.toContain('<Media ref=')
+  })
+
+  it('gives v3 clients media and drawn geometry without using image generation', () => {
+    const chat = getSystemPrompt({ interactiveUI: 3 })
+    expect(chat).toContain('<UI version="3">')
+    expect(chat).toContain('<Media ref=')
+    expect(chat).toContain('<Path d=')
+    expect(chat).toContain('Never call image_generation for Interactive UI')
+  })
+
   it('shares human-facing Markdown defaults with the PM, separately from Chat citations and interactive blocks', () => {
     const chat = getSystemPrompt({})
     expect(chat).toContain(RESPONSE_FORMAT_PROMPT)

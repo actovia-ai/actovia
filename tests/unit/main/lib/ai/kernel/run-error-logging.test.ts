@@ -18,8 +18,9 @@ vi.mock('electron', () => ({
 }))
 
 const error = vi.fn()
+const warn = vi.fn()
 vi.mock('@main/lib/logger', () => ({
-  logger: { error, warn: vi.fn(), info: vi.fn(), debug: vi.fn() }
+  logger: { error, warn, info: vi.fn(), debug: vi.fn() }
 }))
 
 // What each of the kernel's own steps throws, when a test says so.
@@ -115,9 +116,55 @@ const kernelErrors = () =>
 
 beforeEach(() => {
   error.mockClear()
+  warn.mockClear()
   delete thrownBy.listener
   delete thrownBy.invariant
   delete thrownBy.approval
+})
+
+describe('runAgent — tool diagnostics', () => {
+  it('correlates an executed tool failure without copying its private payload into logs', async () => {
+    const faux = registerFauxProvider()
+    faux.setResponses([
+      fauxAssistantMessage([
+        fauxToolCall(
+          'weather',
+          { location: 'private address' },
+          { id: 'weather-call' }
+        )
+      ]),
+      fauxAssistantMessage([fauxText('Weather is unavailable')])
+    ])
+    const run = input(faux.getModel())
+    run.tools = [
+      {
+        ...weather,
+        execute: async () => {
+          throw new Error('private upstream response')
+        }
+      }
+    ]
+
+    const events = await collect(runAgent(run))
+    const failure = events.find((event) => event.type === 'tool_end')
+    expect(failure).toMatchObject({
+      message: {
+        isError: true,
+        content: [{ type: 'text', text: 'private upstream response' }]
+      }
+    })
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      'tools',
+      'Tool execution failed',
+      {
+        runKind: 'chat',
+        chatId: CHAT_ID,
+        runId: RUN_ID,
+        toolName: 'weather',
+        toolCallId: 'weather-call'
+      }
+    )
+  })
 })
 
 describe('runAgent — a throw inside the kernel', () => {

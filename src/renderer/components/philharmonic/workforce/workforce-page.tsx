@@ -472,7 +472,7 @@ export function WorkforcePage() {
       {/* The page's title and actions sit in the content header's bar, as a
           chat's title does — one bar, not a second header under it. */}
       <PhilharmonicHeaderSlot>
-        <div className="no-drag flex min-w-0 items-baseline gap-2 pl-2">
+        <div className="flex min-w-0 items-baseline gap-2 pl-2">
           <h1 className="truncate text-sm font-medium">
             {t('philharmonic:workforce.header.title')}
           </h1>
@@ -487,7 +487,7 @@ export function WorkforcePage() {
           </p>
         </div>
         <div className="min-w-0 flex-1" />
-        <div className="no-drag flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5">
           <Button
             variant="ghost"
             size="sm"

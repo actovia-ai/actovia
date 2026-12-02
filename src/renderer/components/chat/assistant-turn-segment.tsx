@@ -67,12 +67,14 @@ function TurnBlockView({
   chatId,
   runId,
   citationResults,
+  ownSources,
   isStreaming
 }: {
   block: TurnBlock
   chatId: string
   runId: string
   citationResults?: WebSearchResult[]
+  ownSources?: WebSearchResult[]
   isStreaming: boolean
 }) {
   const content = turnBlockContent({
@@ -80,6 +82,7 @@ function TurnBlockView({
     chatId,
     runId,
     citationResults,
+    ownSources,
     isStreaming
   })
   // A block keeps its distance from the one above it: text ends without a
@@ -93,12 +96,14 @@ function turnBlockContent({
   chatId,
   runId,
   citationResults,
+  ownSources,
   isStreaming
 }: {
   block: TurnBlock
   chatId: string
   runId: string
   citationResults?: WebSearchResult[]
+  ownSources?: WebSearchResult[]
   isStreaming: boolean
 }) {
   if (block.kind === 'text') {
@@ -114,6 +119,8 @@ function turnBlockContent({
         <Markdown
           src={block.text}
           webSearchResults={citationResults}
+          interactiveUI={isStreaming ? 'streaming' : 'settled'}
+          interactiveUISources={ownSources}
           className="text-chat"
         />
       </ErrorBoundary>
@@ -264,6 +271,7 @@ export const AssistantTurnSegment = memo(
                     chatId={chatId}
                     runId={turn.runId}
                     citationResults={citationResults}
+                    ownSources={ownSources}
                     isStreaming={isStreaming}
                   />
                 </TurnTextAboveContext.Provider>

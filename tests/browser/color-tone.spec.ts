@@ -28,6 +28,9 @@ for (const theme of ['light', 'dark']) {
     const active = page.getByTestId(TEST_IDS.settings.navItem).first()
     const idle = page.getByTestId(TEST_IDS.settings.navItem).nth(1)
     const link = page.getByRole('button', { name: 'Learn more', exact: true })
+    const dictate = page.getByRole('button', { name: 'Dictate', exact: true })
+    const send = page.getByRole('button', { name: 'Send', exact: true })
+    const draft = page.getByTestId(TEST_IDS.composer.textarea)
     await expect(card).toBeVisible()
     const surfaces = () =>
       page.evaluate(() => {
@@ -61,9 +64,17 @@ for (const theme of ['light', 'dark']) {
     const neutralSidebar = await sidebarPalette()
     let neutralHover = ''
     let neutralSelection = ''
+    const neutralGlyph =
+      theme === 'light' ? 'oklch(0.985 0 0)' : 'oklch(0.205 0 0)'
     for (const tone of tones) {
       await page.getByTestId(`${TEST_IDS.settings.colorTone}-${tone}`).click()
       await expect(page.locator('html')).toHaveAttribute('data-tone', tone)
+      const glyphColor =
+        tone === 'neutral' ? neutralGlyph : 'rgb(255, 255, 255)'
+      await expect(dictate.locator('svg')).toHaveCSS('color', glyphColor)
+      await draft.fill('A draft')
+      await expect(send.locator('svg')).toHaveCSS('color', glyphColor)
+      await draft.clear()
       expect(await surfaces()).toEqual(baseline)
       expect(await sidebarPalette()).toEqual(neutralSidebar)
       if (theme === 'dark' && tone !== 'neutral') {

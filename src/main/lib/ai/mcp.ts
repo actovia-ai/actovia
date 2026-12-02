@@ -5,6 +5,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+import { McpError } from '@modelcontextprotocol/sdk/types.js'
 import { Type } from 'typebox'
 
 import {
@@ -13,6 +14,7 @@ import {
 } from '../db/philharmonic-queries'
 import type { McpServer } from '../db/schema'
 import { logger } from '../logger'
+import { stackFramesOf } from '../logger/record'
 import { mcpDecryptFailures } from '../secrets/at-rest'
 import { normalizeMcpServer } from './mcp-normalize'
 import { connectionAuthProvider, isRemoteMcpServer } from './mcp-oauth/flow'
@@ -30,6 +32,16 @@ interface CachedMcp {
 const mcpCache = new Map<string, CachedMcp>()
 const CACHE_TTL_MS = 5 * 60 * 1000 // 5 minutes
 
+/** Upstream error text can include request headers, URLs and response bodies. */
+function mcpErrorFields(error: unknown) {
+  return {
+    reason:
+      error instanceof UnauthorizedError ? 'unauthorized' : 'request_failed',
+    rpcCode: error instanceof McpError ? error.code : undefined,
+    'exception.stacktrace': stackFramesOf(error)
+  }
+}
+
 /** Close and remove a single server from cache. */
 export async function invalidateMcpCache(serverName: string) {
   const cached = mcpCache.get(serverName)
@@ -37,7 +49,7 @@ export async function invalidateMcpCache(serverName: string) {
     cached.client.close().catch((err) => {
       logger.warn('mcp', 'Failed to close MCP client', {
         server: serverName,
-        error: err
+        ...mcpErrorFields(err)
       })
     })
     mcpCache.delete(serverName)
@@ -50,7 +62,7 @@ export async function invalidateAllMcpCache() {
     cached.client.close().catch((err) => {
       logger.warn('mcp', 'Failed to close MCP client', {
         server: name,
-        error: err
+        ...mcpErrorFields(err)
       })
     })
   }
@@ -177,12 +189,15 @@ async function connectMcpServer(server: McpServer): Promise<McpTools> {
   const toolsResult = await (async () => {
     try {
       await client.connect(transport)
+      const tools = await client.listTools()
       logger.info('mcp', 'MCP server registered', {
         name: server.name,
-        transport: server.transportType ?? 'stdio'
+        transport: normalized.transportType ?? 'stdio',
+        toolCount: tools.tools.length
       })
-      return await client.listTools()
+      return tools
     } catch (error) {
+      await client.close().catch(() => {})
       if (authProvider && error instanceof UnauthorizedError) {
         await markMcpOAuthRequired(normalized.id)
       }
@@ -201,25 +216,37 @@ async function connectMcpServer(server: McpServer): Promise<McpTools> {
       description: mcpTool.description ?? '',
       parameters: schema,
       execute: async (
-        _toolCallId: string,
-        params: unknown
+        toolCallId: string,
+        params: unknown,
+        signal?: AbortSignal
       ): Promise<AgentToolResult<unknown>> => {
         const validatedParams = validateToolArgs(
           mcpTool.name,
           params as Record<string, unknown>,
           mcpTool.inputSchema as Record<string, unknown> | undefined
         )
+        const call = { server: server.name, tool: mcpTool.name, toolCallId }
         const result = await client
           .callTool({
             name: mcpTool.name,
             arguments: validatedParams
           })
           .catch(async (error: unknown) => {
+            if (!signal?.aborted) {
+              logger.warn('mcp', 'MCP tool request failed', {
+                ...call,
+                ...mcpErrorFields(error)
+              })
+            }
             if (authProvider && error instanceof UnauthorizedError) {
               await markMcpOAuthRequired(normalized.id)
             }
             throw error
           })
+
+        if (result.isError && !signal?.aborted) {
+          logger.warn('mcp', 'MCP tool returned an error', call)
+        }
 
         const content = result.content as Array<{
           type: string
@@ -246,7 +273,8 @@ async function connectMcpServer(server: McpServer): Promise<McpTools> {
             piContent.length > 0
               ? piContent
               : [{ type: 'text' as const, text: JSON.stringify(result) }],
-          details: result
+          details: result,
+          ...(result.isError === true ? { isError: true } : {})
         }
       }
     }
@@ -279,7 +307,7 @@ export async function getMcpTools(): Promise<McpTools[]> {
     if (r.status === 'rejected') {
       logger.error('mcp', 'Failed to connect MCP server', {
         server: active[i].name,
-        error: r.reason
+        ...mcpErrorFields(r.reason)
       })
     }
   })
@@ -308,7 +336,7 @@ export async function getMcpToolsByNames(names: string[]): Promise<McpTools[]> {
     if (r.status === 'rejected') {
       logger.error('mcp', 'Failed to connect MCP server', {
         server: active[i].name,
-        error: r.reason
+        ...mcpErrorFields(r.reason)
       })
     }
   })

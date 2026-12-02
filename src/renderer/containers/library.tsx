@@ -56,7 +56,7 @@ export function Library() {
       className="relative min-h-0 flex-1 overflow-y-auto"
       data-testid={TEST_IDS.library.page}
     >
-      <div className="mx-auto w-full max-w-5xl px-8 pt-6 pb-12">
+      <div className="mx-auto w-full max-w-5xl px-8 pt-[max(1.5rem,var(--window-drag-inset,0rem))] pb-12">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl font-medium tracking-tight">

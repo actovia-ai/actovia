@@ -1,0 +1,222 @@
+import { TEST_IDS } from '@actovia/shared/constants/test-ids'
+import { expect, test } from '@playwright/test'
+
+for (const theme of ['light', 'dark']) {
+  test(`Interactive UI streams, keeps local state and fits the chat in ${theme}`, async ({
+    page
+  }, testInfo) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.addInitScript(
+      (value) => localStorage.setItem('vite-ui-theme', value),
+      theme
+    )
+    await page.setViewportSize({ width: 1150, height: 900 })
+    const requestedImages: string[] = []
+    await page.route('https://illustrations.example.test/**', async (route) => {
+      requestedImages.push(new URL(route.request().url()).pathname)
+      await route.fulfill({
+        contentType: 'image/png',
+        body: Buffer.from(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jV/0AAAAASUVORK5CYII=',
+          'base64'
+        )
+      })
+    })
+    await page.goto('/__test/settings?interactive-ui')
+    const blocks = page.getByTestId(TEST_IDS.chat.interactiveUi.block)
+    const choice = page.getByTestId(TEST_IDS.chat.interactiveUi.choice)
+    await expect(blocks).toHaveCount(1)
+    await expect(blocks.first().getByText('Ueno')).toBeVisible()
+    await expect(
+      blocks.first().getByRole('link', { name: 'Transit Guide' })
+    ).toBeVisible()
+    await expect(page.getByRole('meter')).toHaveCount(0)
+    await expect(page.locator('pre')).toHaveCount(0)
+    const express = choice.getByRole('button', { name: 'Express' })
+    await express.press('Enter')
+    await expect(express).toHaveAttribute('aria-pressed', 'true')
+    await expect(choice.getByRole('status')).toContainText('Correct.')
+
+    const advance = page.getByRole('button', { name: 'Advance stream' })
+    await advance.click()
+    await expect(
+      page.getByRole('meter', { name: 'Connection convenience' })
+    ).toHaveAttribute('value', '8.5')
+    await expect(choice.getByRole('status')).toContainText('Correct.')
+    await expect(blocks.first().getByText('45 min')).toBeVisible()
+    await expect(blocks.first().getByText('Check the last train')).toBeVisible()
+    await expect(page.locator('pre')).toHaveCount(0)
+    await advance.click()
+    await expect(blocks).toHaveCount(2)
+    await expect(blocks.nth(1).getByText('Asakusa')).toBeVisible()
+    await expect(blocks.nth(1).locator('img')).toHaveCount(0)
+    await expect(page.locator('pre')).toContainText('Unknown protocol')
+    await expect(choice.getByRole('status')).toContainText('Correct.')
+    expect(requestedImages).toEqual(['/ueno.png'])
+
+    await blocks.first().screenshot({
+      path: testInfo.outputPath(`interactive-ui-${theme}.png`),
+      animations: 'disabled'
+    })
+    await page.setViewportSize({ width: 320, height: 1000 })
+    await expect
+      .poll(() =>
+        page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
+      )
+      .toBe(true)
+    await blocks.first().screenshot({
+      path: testInfo.outputPath(`interactive-ui-${theme}-narrow.png`),
+      animations: 'disabled'
+    })
+    expect(errors).toEqual([])
+  })
+}
+
+test('composable UI updates a calculator and preserves inputs as charts arrive', async ({
+  page
+}, testInfo) => {
+  await page.addInitScript(() => localStorage.setItem('vite-ui-theme', 'light'))
+  await page.goto('/__test/settings?interactive-ui')
+  const advance = page.getByRole('button', { name: 'Advance stream' })
+  for (let i = 0; i < 3; i++) await advance.click()
+  const input = page.getByRole('slider', { name: 'Monthly input' })
+  await expect(input).toHaveAttribute('aria-valuetext', '160M')
+  await expect(page.getByText('$95.84', { exact: true })).toBeVisible()
+  await input.press('ArrowRight')
+  await expect(input).toHaveAttribute('aria-valuetext', '170M')
+  await expect(page.getByText('$98.08', { exact: true })).toBeVisible()
+  await advance.click()
+  await expect(input).toHaveAttribute('aria-valuetext', '170M')
+  await expect(page.getByText('$98.08', { exact: true })).toBeVisible()
+  const bar = page.getByRole('figure', { name: 'Tokens per second' })
+  await expect(bar.getByText('2,200 t/s')).toBeVisible()
+  await expect(
+    page.getByRole('figure', { name: 'Three samples' })
+  ).toBeVisible()
+  await expect(
+    page.getByRole('img', { name: 'Core connects to renderers' })
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Reset', exact: true }).click()
+  await expect(page.getByText('$95.84', { exact: true })).toBeVisible()
+  const canvas = page.locator('[data-interactive="interactive-ui"]').last()
+  await canvas.screenshot({
+    path: testInfo.outputPath('interactive-markup.png')
+  })
+  await page.setViewportSize({ width: 320, height: 1000 })
+  await expect
+    .poll(() => canvas.evaluate((node) => node.scrollWidth <= node.clientWidth))
+    .toBe(true)
+  await canvas.screenshot({
+    path: testInfo.outputPath('interactive-markup-narrow.png')
+  })
+})
+
+test('combines search media and inline SVG in flexible layouts', async ({
+  page
+}, testInfo) => {
+  const requests: string[] = []
+  await page.route('https://illustrations.example.test/**', async (route) => {
+    requests.push(new URL(route.request().url()).pathname)
+    await route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="110"><rect width="160" height="110" fill="#708a94"/><circle cx="80" cy="55" r="24" fill="#ffffff"/></svg>'
+    })
+  })
+  await page.setViewportSize({ width: 970, height: 900 })
+  await page.goto('/__test/settings?interactive-ui')
+  const advance = page.getByRole('button', { name: 'Advance stream' })
+  for (let i = 0; i < 5; i++) await advance.click()
+  const diagram = page.getByRole('img', { name: 'Platform directions' })
+  await expect(diagram.locator('path')).toHaveAttribute(
+    'd',
+    'M 10 10 L 60 10 L 60 40'
+  )
+  const labelBounds = diagram.locator('foreignObject')
+  await expect(labelBounds).toContainText('Platform 4')
+  await expect(labelBounds).toHaveAttribute('x', '42')
+  await expect(labelBounds).toHaveAttribute('width', '96')
+  const picture = page.getByRole('img', { name: 'Station entrance' })
+  await expect(picture).toHaveAttribute(
+    'src',
+    'https://illustrations.example.test/station.png'
+  )
+  const videoRow = page
+    .locator('[data-ui-layout="row"]')
+    .filter({ hasText: 'See the transfer on foot' })
+  const preview = videoRow.getByRole('link', { name: 'Station walking tour' })
+  await expect(preview).toHaveAttribute(
+    'href',
+    'https://video.example.test/watch'
+  )
+  await expect(preview).toHaveText('3:15')
+  await preview.focus()
+  await expect(preview).toBeFocused()
+  await expect(
+    page.getByText('Station walking tour', { exact: true })
+  ).toHaveCount(1)
+  await expect(
+    page.getByText('Transit Guide Video', { exact: true })
+  ).toHaveCount(1)
+  await expect.poll(() => requests).toContain('/video.png')
+  await expect(
+    page.getByRole('img', { name: 'Image from an earlier run' })
+  ).toHaveCount(0)
+  expect(requests).not.toContain('/prior-run.png')
+  await page
+    .locator('[data-interactive="interactive-ui"]')
+    .screenshot({ path: testInfo.outputPath('interactive-ui-media.png') })
+  await page.setViewportSize({ width: 320, height: 920 })
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
+    )
+    .toBe(true)
+})
+
+test('a grammar quiz grades only after submit and can be retried', async ({
+  page
+}, testInfo) => {
+  await page.addInitScript(() => localStorage.setItem('vite-ui-theme', 'dark'))
+  await page.setViewportSize({ width: 390, height: 850 })
+  await page.goto('/__test/settings?interactive-ui')
+  const advance = page.getByRole('button', { name: 'Advance stream' })
+  for (let i = 0; i < 6; i++) await advance.click()
+  const quiz = page.getByRole('form', { name: '自動詞と他動詞' })
+  const submit = quiz.getByRole('button', { name: '提交答案' })
+  await expect(
+    quiz.getByRole('group', { name: '1. 我打开了灯。', exact: true })
+  ).toBeVisible()
+  const explanation = quiz.getByText('门自己打开，用自动词「開く」，主语用が。')
+  await expect(submit).toBeDisabled()
+  await expect(explanation).toHaveCount(0)
+  const firstOption = quiz.getByRole('radio', { name: '電気がつきました。' })
+  const secondOption = quiz.getByRole('radio', { name: '電気をつけました。' })
+  await expect(firstOption).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(firstOption).toBeEnabled()
+  const defaultBorder = await firstOption.evaluate(
+    (input) => getComputedStyle(input).borderColor
+  )
+  await firstOption.press('ArrowRight')
+  await expect(secondOption).toBeChecked()
+  await expect(secondOption).toHaveCSS('outline-style', 'solid')
+  expect(
+    await secondOption.evaluate(
+      (input) => getComputedStyle(input, '::before').backgroundColor
+    )
+  ).not.toBe('rgba(0, 0, 0, 0)')
+  await quiz.screenshot({ path: testInfo.outputPath('quiz-dark.png') })
+  await expect(submit).toBeDisabled()
+  await quiz.getByRole('radio', { name: 'ドアを開けました。' }).check()
+  await expect(quiz.getByText('已完成 2/2')).toBeVisible()
+  await submit.click()
+  await expect(firstOption).toBeDisabled()
+  await expect(firstOption).not.toHaveCSS('border-color', defaultBorder)
+  await expect(quiz.getByRole('status')).toHaveText('答对 1/2')
+  await expect(explanation).toBeVisible()
+  await expect(quiz.getByText('再看看', { exact: true })).toBeVisible()
+  await quiz.getByRole('button', { name: '再练一次' }).click()
+  await expect(quiz.locator('input:checked')).toHaveCount(0)
+  await expect(quiz.getByRole('status')).toBeEmpty()
+  await expect(submit).toBeDisabled()
+})

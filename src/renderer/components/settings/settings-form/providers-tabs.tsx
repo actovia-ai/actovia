@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 import { SettingsSection } from '../settings-row'
 import { PROVIDER_LABELS, ProviderConfig } from './provider-config'
+import { AmazonBedrock } from './providers/amazon-bedrock'
 import { AnthropicClaude } from './providers/anthropic-claude'
 import { AzureOpenAi } from './providers/azure-openai'
 import { GoogleGemini } from './providers/google-gemini'
@@ -17,6 +18,11 @@ import { XaiGrok } from './providers/xai-grok'
 const PROVIDER_TABS = [
   { value: 'openai', provider: AiProviders.OpenAiGpt, Component: OpenAiGpt },
   { value: 'azure', provider: AiProviders.AzureOpenAi, Component: AzureOpenAi },
+  {
+    value: 'bedrock',
+    provider: AiProviders.AmazonBedrock,
+    Component: AmazonBedrock
+  },
   {
     value: 'claude',
     provider: AiProviders.AnthropicClaude,
@@ -41,6 +47,7 @@ type ProviderTab = (typeof PROVIDER_TABS)[number]['value']
 const PROVIDER_TO_TAB: Record<AiProviders, ProviderTab> = {
   [AiProviders.OpenAiGpt]: 'openai',
   [AiProviders.AzureOpenAi]: 'azure',
+  [AiProviders.AmazonBedrock]: 'bedrock',
   [AiProviders.AnthropicClaude]: 'claude',
   [AiProviders.GoogleGemini]: 'gemini',
   [AiProviders.XaiGrok]: 'grok',
@@ -75,7 +82,7 @@ export function ProvidersTabs({ form }: { form: UseFormReturnType }) {
           <p className="text-muted-foreground px-1 text-sm">
             {t('providers.keys.description')}
           </p>
-          <TabsList className="w-full">
+          <TabsList className="w-full justify-start overflow-x-auto">
             {PROVIDER_TABS.map((tab) => (
               <TabsTrigger key={tab.value} value={tab.value}>
                 {PROVIDER_LABELS[tab.provider].label}

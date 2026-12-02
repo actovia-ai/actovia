@@ -365,6 +365,10 @@ export const TEST_IDS = {
       entityLink: 'chat.rich-blocks.entity-link',
       entityPanel: 'chat.rich-blocks.entity-panel'
     },
+    interactiveUi: {
+      block: 'chat.interactive-ui.block',
+      choice: 'chat.interactive-ui.choice'
+    },
     /** The chat header (chat/header/): the history arrows, the title group, the panel toggle. */
     header: {
       back: 'chat.header.back',

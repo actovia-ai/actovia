@@ -308,6 +308,16 @@
         "description": "사용자 지정 API 엔드포인트. 비워 두면 기본값을 사용합니다"
       }
     },
+    "bedrock": {
+      "region": {
+        "label": "AWS 리전",
+        "description": "API 키와 모델을 사용할 수 있는 리전을 입력하세요."
+      },
+      "model": {
+        "label": "모델 ID 또는 추론 프로파일",
+        "description": "Amazon Bedrock 콘솔에서 모델 ID, 추론 프로파일 ID 또는 ARN을 복사하세요."
+      }
+    },
     "azure": {
       "endpoint": {
         "label": "엔드포인트",

@@ -308,6 +308,16 @@
         "description": "Benutzerdefinierter API-Endpunkt. Für Standard leer lassen"
       }
     },
+    "bedrock": {
+      "region": {
+        "label": "AWS-Region",
+        "description": "Verwenden Sie die Region, in der Ihr API-Schlüssel und Ihr Modell verfügbar sind."
+      },
+      "model": {
+        "label": "Modell-ID oder Inferenzprofil",
+        "description": "Kopieren Sie die Modell-ID, die Inferenzprofil-ID oder den ARN aus der Amazon-Bedrock-Konsole."
+      }
+    },
     "azure": {
       "endpoint": {
         "label": "Endpunkt",

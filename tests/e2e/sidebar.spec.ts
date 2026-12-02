@@ -5,6 +5,47 @@ import { TEST_IDS } from '../../packages/shared/src/constants/test-ids'
 import { electronTest as test, expect } from '../fixtures/electron'
 
 test.describe('Sidebar', () => {
+  test('the macOS drag region follows the toolbar and leaves its controls interactive', async ({
+    mainWindow
+  }) => {
+    test.skip(process.platform !== 'darwin', 'Only macOS hides its title bar')
+
+    const sidebarToggle = mainWindow.locator(
+      '#chat-sidebar [data-slot="sidebar-trigger"]'
+    )
+    const contentToggle = mainWindow.locator(
+      '#chat-content [data-slot="sidebar-trigger"]'
+    )
+    const strip = mainWindow.locator(
+      '#chat-content [data-window-drag][aria-hidden]'
+    )
+
+    await expect(strip).toHaveCSS('app-region', 'drag')
+    await expect(sidebarToggle).toHaveCSS('app-region', 'no-drag')
+    await sidebarToggle.click()
+    await expect(contentToggle).toHaveCSS('app-region', 'no-drag')
+    await expect(contentToggle.locator('xpath=ancestor::header')).toHaveCSS(
+      'app-region',
+      'drag'
+    )
+    await contentToggle.click()
+    await expect(strip).toHaveCSS('app-region', 'drag')
+
+    await mainWindow.getByTestId(TEST_IDS.chatLayout.library).click()
+    await expect(mainWindow.getByTestId(TEST_IDS.library.page)).toBeVisible()
+    await expect(strip).toHaveCSS('app-region', 'drag')
+    await mainWindow.evaluate(() => {
+      location.hash = '/settings'
+    })
+    await expect(mainWindow.locator('main [data-window-drag]')).toHaveCSS(
+      'app-region',
+      'drag'
+    )
+    const search = mainWindow.getByPlaceholder('Search settings…')
+    await search.fill('model')
+    await expect(search).toHaveValue('model')
+  })
+
   test('sidebar is visible on launch', async ({ mainWindow }) => {
     // shadcn's <Sidebar /> tags its root with data-slot="sidebar" rather than
     // rendering a <nav> / <aside>; match that first, fall back to the older

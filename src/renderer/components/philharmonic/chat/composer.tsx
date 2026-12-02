@@ -384,8 +384,9 @@ export function Composer({
               )}
               {(!busy || hasDraft) && (
                 <Button
+                  variant="composer"
                   size="icon"
-                  className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-full"
+                  className="rounded-full"
                   onClick={() => void submit()}
                   disabled={!canSend}
                   aria-label={t('chat.composer.sendAria')}

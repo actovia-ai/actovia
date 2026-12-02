@@ -1,3 +1,4 @@
+import { MARKUP_UI_VERSION, MEDIA_UI_VERSION } from '@actovia-ai/interactive-ui'
 import { ErrorCode } from '@actovia/shared/constants/error-codes'
 import { SETTING_DEFAULTS } from '@actovia/shared/constants/setting-defaults'
 import { TOOL_NAMES } from '@actovia/shared/constants/tool-names'
@@ -43,6 +44,7 @@ import {
   getTextFromMessage
 } from '../../ai/utils/chat-message-util'
 import { withFittedImages } from '../../ai/utils/image-fit'
+import { countInteractiveUIOutput } from '../../ai/utils/interactive-ui-output'
 import {
   chooseAttempt,
   getChatAttempts,
@@ -240,12 +242,19 @@ chat.get('/:id', async (c) => {
 })
 
 chat.post('/', async (c) => {
-  const { id, message, messages, advancedTools, reasoningEffort, protocol } =
-    validateSchema(
-      postRequestBodySchema,
-      await c.req.json(),
-      'Invalid request body'
-    )
+  const {
+    id,
+    message,
+    messages,
+    advancedTools,
+    reasoningEffort,
+    protocol,
+    interactiveUI
+  } = validateSchema(
+    postRequestBodySchema,
+    await c.req.json(),
+    'Invalid request body'
+  )
   bindTraceAttributes({ chatId: id })
   // The chat answers with its own model (`chat.provider` / `chat.model`);
   // one older than those columns, or a new one, with the default.
@@ -464,9 +473,12 @@ chat.post('/', async (c) => {
   })
   const personalityPrompt = buildPersonalityPrompt(setting)
   const skillsIndex = await getActiveSkillsIndex()
+  const interactiveUICapability =
+    isDeepResearch || c.get('scheduled') ? undefined : interactiveUI
   logger.info('chat', 'skill injection', {
     deepResearch: isDeepResearch,
-    skills: skillsIndex ? skillsIndex.split('\n').length : 0
+    skills: skillsIndex ? skillsIndex.split('\n').length : 0,
+    interactiveUICapability: interactiveUICapability ?? null
   })
   const directory = mcpDirectory(mcpTools)
   const systemContent = isDeepResearch
@@ -474,7 +486,8 @@ chat.post('/', async (c) => {
     : getSystemPrompt({
         mcpDirectory: directory,
         workspaceDir: getChatWorkspaceDir(id),
-        skillsIndex
+        skillsIndex,
+        interactiveUI: interactiveUICapability
       }) + personalityPrompt
 
   // What fills this request, part by part (ISSUE-235): the recorder scales
@@ -613,6 +626,19 @@ chat.post('/', async (c) => {
               break
             }
             case 'run_end':
+              if (
+                interactiveUICapability === MARKUP_UI_VERSION ||
+                interactiveUICapability === MEDIA_UI_VERSION
+              ) {
+                const { valid, invalid } = countInteractiveUIOutput(
+                  event.messages
+                )
+                logger.info('chat', 'Interactive UI output', {
+                  runId: userMessage.id,
+                  valid,
+                  invalid
+                })
+              }
               if (titlePromise) {
                 const title = await titlePromise
                 sse.send({ type: 'title', title })

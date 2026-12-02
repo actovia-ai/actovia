@@ -12,6 +12,7 @@ export const PROVIDER_API_KEY_LABELS: Record<AiProviders, string> = {
   [AiProviders.GoogleGemini]: 'Google Gemini API Key',
   [AiProviders.XaiGrok]: 'xAI API Key',
   [AiProviders.AzureOpenAi]: 'Azure OpenAI API Key',
+  [AiProviders.AmazonBedrock]: 'Amazon Bedrock API Key',
   [AiProviders.Ollama]: 'Ollama'
 }
 
@@ -30,6 +31,8 @@ export function getApiKeyFromSetting(setting: Settings): string {
       return setting.providers?.xAiApiKey ?? ''
     case AiProviders.AzureOpenAi:
       return setting.providers?.azureOpenaiApiKey ?? ''
+    case AiProviders.AmazonBedrock:
+      return setting.providers?.bedrockApiKey ?? ''
     case AiProviders.Ollama:
       return 'ollama'
     default:

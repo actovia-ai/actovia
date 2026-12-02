@@ -1,6 +1,7 @@
 import { ErrorCode } from '@actovia/shared/constants/error-codes'
 import { ValidationError } from '@actovia/shared/errors/app-error'
 import {
+  BedrockRegionSchema,
   BrowserUseSchema,
   PhilharmonicSettingsSchema
 } from '@actovia/shared/schemas/settings-schema'
@@ -53,6 +54,14 @@ settingsRouter.post('/', async (c) => {
     await c.req.json(),
     'Invalid setting configuration'
   )
+
+  if (payload.providers?.bedrockRegion !== undefined) {
+    payload.providers.bedrockRegion = validateSchema(
+      BedrockRegionSchema,
+      payload.providers.bedrockRegion,
+      'Invalid Amazon Bedrock region'
+    )
+  }
 
   // `agents.cliPaths` names a binary Actovia executes and `agents.projectsDir`
   // where it works: only the Actovia window may change them, never a paired
@@ -131,6 +140,14 @@ settingsRouter.post('/models', async (c) => {
     'Invalid model-list request'
   )
 
+  const listFn = listModelsByProvider[provider]
+  if (!listFn || provider === AiProviders.AmazonBedrock) {
+    throw new ValidationError(
+      ErrorCode.VALIDATION_FAILED,
+      'Live model listing is not available for this provider'
+    )
+  }
+
   // The Settings page posts what its key field holds — the mask it was given,
   // unless the user typed a new key. A mask stands for the stored key, but only
   // toward the stored destination: otherwise any caller could post a mask with
@@ -160,13 +177,6 @@ settingsRouter.post('/models', async (c) => {
     effectiveBaseUrl = storedBaseUrl
   }
 
-  const listFn = listModelsByProvider[provider]
-  if (!listFn) {
-    throw new ValidationError(
-      ErrorCode.VALIDATION_FAILED,
-      'Live model listing is not available for this provider'
-    )
-  }
   if (provider !== AiProviders.Ollama && !apiKey) {
     throw new ValidationError(
       ErrorCode.VALIDATION_FAILED,

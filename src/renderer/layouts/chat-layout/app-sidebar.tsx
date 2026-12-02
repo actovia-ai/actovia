@@ -11,6 +11,7 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router'
 
+import { WindowToolbar } from '@/components/app/window-drag-region'
 import { WorkspaceSwitcher } from '@/components/app/workspace-switcher'
 import { HistoryArrows } from '@/components/chat/header/history-arrows'
 import {
@@ -23,10 +24,7 @@ import {
   SidebarMenuItem,
   SidebarTrigger
 } from '@/components/ui/sidebar'
-import { useIsFullscreen } from '@/hooks/use-is-full-screen'
 import { MOD_KEY } from '@/hooks/use-keyboard-shortcuts'
-import { HAS_MAC_TRAFFIC_LIGHTS } from '@/lib/platform'
-import { cn } from '@/lib/utils'
 import { isSearchChatsVisibleAtom } from '@/stores/chat'
 
 import { NavFooter } from './nav-footer'
@@ -34,32 +32,21 @@ import { NavHistories } from './nav-histories'
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { t } = useTranslation('chat')
-  const isFullscreen = useIsFullscreen()
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const setIsSearchChatsVisible = useSetAtom(isSearchChatsVisibleAtom)
 
   return (
     <Sidebar collapsible="none" className="h-full w-full" {...props}>
-      <SidebarHeader className="draggable pt-2.25">
-        {/* The title bar's row: the sidebar toggle to the right of the traffic
-            lights, where Notes and ChatGPT keep it, and the history arrows
-            beside it (as Claude's) — at the same spot they take in the content
-            header once the sidebar is away, so nothing jumps; in fullscreen
-            the lights are gone and they move to the edge. */}
-        <div
-          className={cn(
-            'flex h-7 items-center gap-1 transition-[padding] duration-200 ease-out',
-            !HAS_MAC_TRAFFIC_LIGHTS || isFullscreen ? 'pl-2' : 'pl-21'
-          )}
-        >
-          <SidebarTrigger className="no-drag" />
+      <SidebarHeader className="pt-0">
+        <WindowToolbar reserveTrafficLights className="-mx-2">
+          <SidebarTrigger />
           <HistoryArrows />
-        </div>
+        </WindowToolbar>
         <div className="flex items-center px-1">
           <WorkspaceSwitcher />
         </div>
-        <SidebarMenu className="no-drag gap-0.5">
+        <SidebarMenu className="gap-0.5">
           <SidebarMenuItem>
             <SidebarMenuButton
               data-testid={TEST_IDS.chatLayout.newChat}

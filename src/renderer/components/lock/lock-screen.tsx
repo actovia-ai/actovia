@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { OdyMark } from '@/components/app/ody-mark'
+import { WindowDragStrip } from '@/components/app/window-drag-region'
 import { Button } from '@/components/ui/button'
 import {
   getRecentLockNotifications,
@@ -79,7 +80,7 @@ export function LockScreen({
   return (
     <div className="bg-background text-foreground fixed inset-0 z-[100] flex flex-col items-center justify-center gap-10">
       {/* Frameless-window drag strip: the window can be moved while locked. */}
-      <div className="draggable absolute inset-x-0 top-0 h-16" />
+      <WindowDragStrip />
       <div className="flex flex-col items-center text-center">
         <OdyMark className="mb-6 size-10 opacity-90" />
         <div className="text-5xl font-extralight tabular-nums">
@@ -114,7 +115,7 @@ export function LockScreen({
           size="sm"
           data-testid={TEST_IDS.lock.touchIdButton}
           onClick={tryTouchId}
-          className="no-drag text-muted-foreground"
+          className="text-muted-foreground"
         >
           <HugeiconsIcon icon={FingerPrintIcon} size={18} />{' '}
           {t('screen.unlockWithTouchId')}

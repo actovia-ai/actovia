@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto'
+
 import { TOOL_NAMES } from '@actovia/shared/constants/tool-names'
 import type { WebSearchResult } from '@actovia/shared/types/web-search'
 import type { AgentTool } from '@earendil-works/pi-agent-core'
@@ -107,20 +109,33 @@ export const webSearch = (
           }
         }
 
-        for (const result of details) {
-          webSources.set(result.link, result)
-        }
+        const mediaPrefix = randomBytes(5).toString('hex')
+        let mediaIndex = 0
+        const sources = details.map((result) => {
+          const source = result.media?.length
+            ? {
+                ...result,
+                media: result.media.map((item) => ({
+                  ...item,
+                  mediaRef: `m-${mediaPrefix}-${++mediaIndex}`
+                }))
+              }
+            : result
+          webSources.set(source.link, source)
+          return source
+        })
 
         // Format results as structured text so the LLM knows each source's citation index.
         // IMPORTANT: you MUST cite every factual sentence using 【N-source】 where N is the source number below.
         const formatted =
           `IMPORTANT: cite every factual sentence with 【N-source】 where N is the source number — exactly that, nothing else inside the brackets. Sources of earlier searches in this conversation keep their numbers and stay citable.\n\n` +
-          details
+          sources
             .map((r) => {
               const text = `[${r.rank}] ${r.title}\nURL: ${r.link}\n${r.content}`
               if (!r.media || r.media.length === 0) return text
               const mediaLines = r.media.map((m, i) => {
                 const attrs = [
+                  m.mediaRef ? `mediaRef: ${m.mediaRef}` : '',
                   m.thumbnailUrl ? `thumbnail: ${m.thumbnailUrl}` : '',
                   m.source ? `source: ${m.source}` : '',
                   m.creator ? `creator: ${m.creator}` : '',
@@ -132,13 +147,13 @@ export const webSearch = (
                   .join('\n  ')
                 return `${i + 1}. ${m.kind.toUpperCase()}: ${m.title}\n  url: ${m.url}\n  sourceUrl: ${m.sourceUrl}${attrs ? `\n  ${attrs}` : ''}`
               })
-              return `${text}\n\nMedia results for visual/artifact use:\n${mediaLines.join('\n')}`
+              return `${text}\n\nMedia results for Interactive UI and artifacts:\n${mediaLines.join('\n')}`
             })
             .join('\n\n---\n\n')
 
         return {
           content: [{ type: 'text' as const, text: formatted }],
-          details
+          details: sources
         }
       }
 

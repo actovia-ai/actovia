@@ -48,6 +48,8 @@ function providerConfigured(setting: Settings, provider: AiProviders): boolean {
       )
     case AiProviders.AnthropicClaude:
       return Boolean(setting.providers?.anthropicApiKey)
+    case AiProviders.AmazonBedrock:
+      return Boolean(setting.providers?.bedrockApiKey)
     case AiProviders.GoogleGemini:
       return Boolean(setting.providers?.googleGeminiApiKey)
     case AiProviders.XaiGrok:

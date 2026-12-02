@@ -12,6 +12,7 @@ import { AiProviders } from '@actovia/shared/types/ai'
 export const SETTINGS_SECRET_PATHS = [
   'providers.openaiApiKey',
   'providers.azureOpenaiApiKey',
+  'providers.bedrockApiKey',
   'providers.anthropicApiKey',
   'providers.googleGeminiApiKey',
   'providers.xAiApiKey',
@@ -73,6 +74,7 @@ export const PROVIDER_KEY_FIELD: Record<
 > = {
   [AiProviders.OpenAiGpt]: 'openaiApiKey',
   [AiProviders.AzureOpenAi]: 'azureOpenaiApiKey',
+  [AiProviders.AmazonBedrock]: 'bedrockApiKey',
   [AiProviders.AnthropicClaude]: 'anthropicApiKey',
   [AiProviders.GoogleGemini]: 'googleGeminiApiKey',
   [AiProviders.XaiGrok]: 'xAiApiKey'
@@ -85,7 +87,7 @@ export const PROVIDER_KEY_FIELD: Record<
  * this one (`routes/settings.ts`, `POST /models`).
  */
 export const PROVIDER_BASE_URL: Record<
-  Exclude<AiProviders, AiProviders.Ollama>,
+  Exclude<AiProviders, AiProviders.Ollama | AiProviders.AmazonBedrock>,
   { field: string; fallback: string | null }
 > = {
   [AiProviders.OpenAiGpt]: {
@@ -120,7 +122,7 @@ export const SECRET_DESTINATIONS: Partial<
 > = {
   ...Object.fromEntries(
     (
-      Object.keys(PROVIDER_KEY_FIELD) as Array<keyof typeof PROVIDER_KEY_FIELD>
+      Object.keys(PROVIDER_BASE_URL) as Array<keyof typeof PROVIDER_BASE_URL>
     ).map((p) => [
       `providers.${PROVIDER_KEY_FIELD[p]}`,
       {

@@ -42,6 +42,7 @@ import { fetchPinned } from '../../net/pinned-fetch'
 // what is Actovia's — the guard on its own API, the PDF parser — is here.
 
 type LoadedDocument = ReadDocument
+type WebFetchTrace = { toolCallId: string; hostname?: string }
 
 const JINA_TIMEOUT_MS = 10_000
 const RETRYABLE_READ_ERRORS = new Set(['ECONNRESET', 'EAI_AGAIN'])
@@ -58,12 +59,17 @@ function requestFailureCode(error: unknown): string {
   return error instanceof Error ? error.name : 'unknown'
 }
 
-async function fetchDocumentHop(url: URL, signal?: AbortSignal) {
+async function fetchDocumentHop(
+  url: URL,
+  signal?: AbortSignal,
+  trace?: WebFetchTrace
+) {
   for (let attempt = 0; ; attempt++) {
     try {
       const response = await fetchPinned(url, { signal })
-      if (response.status >= 400) {
+      if (response.status >= 400 && !signal?.aborted) {
         logger.warn('web-fetch', 'Direct reader returned an HTTP error', {
+          ...trace,
           status: response.status
         })
       }
@@ -72,7 +78,10 @@ async function fetchDocumentHop(url: URL, signal?: AbortSignal) {
       if (signal?.aborted || error instanceof LocalApiTargetError) throw error
       const code = requestFailureCode(error)
       if (attempt === 0 && RETRYABLE_READ_ERRORS.has(code)) continue
-      logger.warn('web-fetch', 'Direct reader request failed', { code })
+      logger.warn('web-fetch', 'Direct reader request failed', {
+        ...trace,
+        code
+      })
       throw error
     }
   }
@@ -94,11 +103,12 @@ async function parsePdf(blob: Blob) {
  */
 export function loadDocumentBuiltin(
   link: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  trace?: WebFetchTrace
 ): Promise<LoadedDocument | null> {
   return readDirect(link, {
     signal,
-    fetchHop: fetchDocumentHop,
+    fetchHop: (url, hopSignal) => fetchDocumentHop(url, hopSignal, trace),
     guard: assertNotActoviaApi,
     isRefusal: (error) => error instanceof LocalApiTargetError,
     parsePdf
@@ -113,23 +123,29 @@ export function loadDocumentBuiltin(
  */
 export async function loadDocument(
   link: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  trace?: WebFetchTrace
 ): Promise<LoadedDocument | null> {
-  const document = await loadDocumentWithJina(link, signal)
+  const document = await loadDocumentWithJina(link, signal, trace)
   if (document || signal?.aborted) return document
-  return loadDocumentBuiltin(link, signal)
+  return loadDocumentBuiltin(link, signal, trace)
 }
 
 /** Jina Reader loader */
-export async function loadDocumentWithJina(link: string, signal?: AbortSignal) {
+export async function loadDocumentWithJina(
+  link: string,
+  signal?: AbortSignal,
+  trace?: WebFetchTrace
+) {
   const timeout = AbortSignal.timeout(JINA_TIMEOUT_MS)
   const document = await readWithJina(link, {
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     fetch: async (...args) => {
       try {
         const response = await fetch(...args)
-        if (!response.ok) {
+        if (!response.ok && !signal?.aborted) {
           logger.warn('web-fetch', 'Jina Reader returned an HTTP error', {
+            ...trace,
             status: response.status
           })
         }
@@ -137,6 +153,7 @@ export async function loadDocumentWithJina(link: string, signal?: AbortSignal) {
       } catch (error) {
         if (!signal?.aborted && !timeout.aborted) {
           logger.warn('web-fetch', 'Jina Reader request failed', {
+            ...trace,
             code: requestFailureCode(error)
           })
         }
@@ -145,7 +162,10 @@ export async function loadDocumentWithJina(link: string, signal?: AbortSignal) {
     }
   })
   if (!document && timeout.aborted && !signal?.aborted) {
-    logger.warn('web-fetch', 'Jina Reader request failed', { code: 'timeout' })
+    logger.warn('web-fetch', 'Jina Reader request failed', {
+      ...trace,
+      code: 'timeout'
+    })
   }
   return document
 }

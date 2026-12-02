@@ -1,6 +1,7 @@
 import { createHashRouter } from 'react-router'
 
 import { RouteErrorBoundary } from '@/components/app/error-boundary'
+import { WindowDragStrip } from '@/components/app/window-drag-region'
 import { ChatDetail } from '@/containers/chat-detail'
 import { Home } from '@/containers/home'
 import { Library } from '@/containers/library'
@@ -11,7 +12,7 @@ import { Layout as ChatLayout } from '@/layouts/chat-layout'
 // the default landing route — doesn't pay for their dependencies on cold start.
 // HydrateFallback is required when the user lands directly on one of these
 // hash routes; without it React Router warns and renders nothing.
-const LazyRouteFallback = () => null
+const LazyRouteFallback = WindowDragStrip
 
 export const router = createHashRouter([
   {

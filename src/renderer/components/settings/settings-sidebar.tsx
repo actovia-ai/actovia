@@ -1,4 +1,3 @@
-import { IS_WEB_CLIENT } from '@actovia/shared/constants/systems'
 import { TEST_IDS } from '@actovia/shared/constants/test-ids'
 import { ArrowLeft02Icon, SearchIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
@@ -6,6 +5,7 @@ import { ComponentProps, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
+import { WindowDragStrip } from '@/components/app/window-drag-region'
 import { Button } from '@/components/ui/button'
 import {
   Sidebar,
@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/sidebar'
 import { useIsFullscreen } from '@/hooks/use-is-full-screen'
 import { useSettingsTab } from '@/hooks/use-settings-tab'
+import { HAS_MAC_TRAFFIC_LIGHTS } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 
 import { InputGroup, InputGroupInput, InputGroupAddon } from '../ui/input-group'
@@ -30,6 +31,7 @@ export function SettingsSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
   const [query, setQuery] = useState('')
   const navigate = useNavigate()
   const isFullscreen = useIsFullscreen()
+  const reserveTrafficLights = HAS_MAC_TRAFFIC_LIGHTS && !isFullscreen
 
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -54,20 +56,21 @@ export function SettingsSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
     <Sidebar {...props} collapsible="none" className="select-none">
       <SidebarHeader
         className={cn(
-          'draggable shrink-0',
-          IS_WEB_CLIENT || isFullscreen ? 'pt-2' : 'pt-11'
+          'relative shrink-0',
+          reserveTrafficLights ? 'pt-11' : 'pt-2'
         )}
       >
+        {reserveTrafficLights && <WindowDragStrip />}
         <Button
           variant="ghost"
           onClick={() => navigate(-1)}
-          className="no-drag justify-start"
+          className="justify-start"
         >
           <HugeiconsIcon icon={ArrowLeft02Icon} />
           {t('common.backToApp')}
         </Button>
 
-        <InputGroup className="no-drag">
+        <InputGroup>
           <InputGroupInput
             value={query}
             onChange={(e) => setQuery(e.target.value)}

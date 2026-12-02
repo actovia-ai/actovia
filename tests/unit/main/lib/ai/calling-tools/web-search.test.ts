@@ -72,6 +72,40 @@ describe('webSearch tool', () => {
     })
   })
 
+  it('exposes an opaque media reference that matches the stored result', async () => {
+    const link = 'https://example.com/photo'
+    const source: WebSearchResult = {
+      ...result(1, link),
+      media: [
+        {
+          kind: 'image',
+          title: 'Example image',
+          url: 'https://example.com/file.png',
+          sourceUrl: link
+        }
+      ]
+    }
+    mockedFetchWebSearch.mockResolvedValue([source])
+    const tool = webSearch(settings)
+    const first = await tool.execute('first', {
+      query: 'first',
+      media: 'images'
+    })
+    const second = await tool.execute('second', {
+      query: 'second',
+      media: 'images'
+    })
+    const firstRef = (first.details as WebSearchResult[])[0].media?.[0].mediaRef
+    const secondRef = (second.details as WebSearchResult[])[0].media?.[0]
+      .mediaRef
+    expect(firstRef).toMatch(/^m-[a-f0-9]{10}-1$/u)
+    expect(secondRef).not.toBe(firstRef)
+    expect(first.content[0]).toMatchObject({
+      type: 'text',
+      text: expect.stringContaining(`mediaRef: ${firstRef}`)
+    })
+  })
+
   it('keeps source ranks unique across searches in one tool binding', async () => {
     const sourceSizesAtCall: number[] = []
     mockedFetchWebSearch.mockImplementation(({ webSources }) => {

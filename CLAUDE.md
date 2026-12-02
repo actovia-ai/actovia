@@ -963,6 +963,22 @@ the card's frame and 400 px height, the newest lines of the code at its
 foot), and the result swaps the real card in at the same place. Gemini sends
 a call's arguments whole, so there the draft stays empty until the end.
 
+**Interactive UI** (ISSUE-302). `packages/interactive-ui` owns the versioned
+`actovia-ui` fence, component registry, streaming compiler and model prompts.
+Desktop and Web advertise `interactiveUI: 3`. The markup compiler maps a bounded
+HTML-like grammar into a platform-neutral tree. Layout nodes compose with
+metrics, sliders, charts, diagram primitives, and current-run search media.
+The host attaches opaque media references to tool results, then resolves
+those references to search thumbnails and source or watch links. Drawn
+visuals use native SVG or the existing Artifact sandbox. Numeric bindings belong to
+one fence and expressions support arithmetic over those values. The React
+renderer uses app styling, native controls and the existing citation badges.
+Pi carries the markup in assistant text, so message storage and ordering also
+cover streaming and reload. Completed tags render as they arrive. A malformed
+settled fence or render error shows the original source as code. The host can
+still prompt v1 or v2 clients with their compatible format. Complex applications
+use `create_artifact` and its sandbox.
+
 **MCP toolbox** (`calling-tools/mcp-toolbox.ts`): MCP servers are not bound
 tool by tool (providers cap the tools array — OpenAI at 128 — and one server
 can exceed it alone). Two tools stand in for all of them: `list_mcp_tools({
@@ -1015,7 +1031,8 @@ outside the workspace, `sudo`, system-wide installs, `git push`, anything sent
 or paid on the user's behalf). Every built-in is explained by its wire name
 (`tests/unit/main/lib/ai/prompts.test.ts` holds that — a new tool must be
 added there), grouped research / files & shell / output / memory / computer;
-HTML and anything visual goes through `create_artifact`. `<workspace>`,
+HTML and complex visuals go through `create_artifact`. Lightweight presentation
+can use Interactive UI when the client advertises support. `<workspace>`,
 `<skills>` and `<mcp_servers>` render only when given; citations live under
 `<citation_rules>`.
 
@@ -2477,6 +2494,14 @@ Main process:
   thrown inside pi's own code (a provider's request builder) never reaches
   the logger as an Error — pi catches it and keeps its message; what the
   kernel's own functions throw is logged first (`kernel/log-throws.ts`)
+- Chat, Philharmonic PM and Actovia employee runs record executed tool
+  failures in Logger under `tools`. The record carries the tool call ID and
+  the chat, message or execution ID. The post-execution hook excludes approval
+  blocks and cancellations. MCP request errors and Web Fetch's Jina and
+  direct reader errors share the tool call ID. MCP's protocol `isError`
+  reaches the agent as a tool error.
+  Tool arguments, results and upstream error messages stay out of the
+  common failure record.
 - `src/main/lib/automation/runtime.ts` — thin native CLI adapters for upstream
   `agent-desktop` (1.1.0) and `agent-browser` (0.41.2), shipped via asarUnpack.
   `calling-tools/computer-use.ts` limits desktop actions to allowlisted running
@@ -2771,9 +2796,11 @@ Built-in Prompts catalogue is generated from source by
 `scripts/export-built-in-prompts.mjs`, using `scripts/built-in-prompts.json`;
 run the exporter and its `--check` mode when changing a documented prompt.
 
-Chat layout: only `/chat/:id` has the material toolbar, overlaid on the transcript. The inherited `--chat-header-inset` supplies its 44px clearance inside the message scroll area so messages can pass behind the blur. Home, Library and Scheduled use an invisible top drag region while the sidebar is open; closing it restores the navigation controls in a transparent bar.
+Window chrome lives in `components/app/window-drag-region.tsx`. `WindowToolbar` shares the top row's layout and macOS traffic-light spacing. `WindowDragRegion` makes that surface draggable on macOS and leaves nested interactive elements clickable. Add `data-window-control` for a custom hit target. Use `WindowDragStrip` for blank top rows. Windows and Linux use their native title bars.
 
-Philharmonic follows the same header rules: Group chat and Workforce toolbars overlay scrollable content with frosted material, without gradient strips. Dashboard and the no-group page have no header while the sidebar is open, retaining a transparent drag region. The pinned group plan stays below its 44px toolbar; configuration scroll padding uses `--philharmonic-header-inset` when navigation controls are needed.
+Chat layout: `/chat/:id` overlays its material toolbar on the transcript. The inherited `--chat-header-inset` provides clearance inside the message scroll area. Home, Library and Scheduled use the transparent strip with the sidebar open. Library and Scheduled respect `--window-drag-inset` so their content starts below the strip. Closing the sidebar brings the navigation controls to the content toolbar.
+
+Philharmonic follows the same header rules. Group chat and Workforce toolbars overlay scrollable content with frosted material. Dashboard and the no-group page use the transparent drag strip on macOS while the sidebar is open. The pinned group plan stays below its 44px toolbar. Configuration scroll padding uses `--philharmonic-header-inset` for the toolbar or the strip.
 
 ### Group controls (ISSUE-367)
 

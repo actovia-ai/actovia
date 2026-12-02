@@ -19,7 +19,7 @@
     "slug": "chat",
     "title": "Chat",
     "description": "Chat identity, tools, personalization, interactive blocks and conversation titles.",
-    "introduction": "The main prompt inserts the shared [response formatting](/docs/prompts/writing) and interactive-block sections below. It also adds the current date and conditional MCP, workspace and skills directories. Personalization is appended separately. User-written custom prompts are not built-in prompts and are not reproduced here.",
+    "introduction": "The main prompt inserts the shared [response formatting](/docs/prompts/writing) and interactive-block sections below. Compatible clients can also request Interactive UI. The main prompt adds the current date and conditional MCP, workspace and skills directories. Personalization is appended separately. User-written custom prompts are not built-in prompts and are not reproduced here.",
     "entries": [
       {
         "title": "Chat system prompt",
@@ -48,6 +48,27 @@
         "name": "ASK_EXAMPLE",
         "description": "The static examples and fence delimiter used by the interactive prompt.",
         "mode": "examples"
+      },
+      {
+        "title": "Interactive UI",
+        "file": "packages/interactive-ui/src/prompt.ts",
+        "name": "buildMarkupPrompt",
+        "description": "The HTML-like format for composable layouts, local numeric bindings, charts, and diagrams.",
+        "mode": "return"
+      },
+      {
+        "title": "Interactive UI media, diagrams, and quizzes",
+        "file": "packages/interactive-ui/src/prompt.ts",
+        "name": "MEDIA_UI_EXTENSIONS",
+        "description": "The v3 additions for search media, SVG paths and labeled shapes, and locally graded quizzes.",
+        "mode": "text"
+      },
+      {
+        "title": "Interactive UI v1",
+        "file": "packages/interactive-ui/src/prompt.ts",
+        "name": "INTERACTIVE_UI_PROMPT",
+        "description": "The versioned JSON Lines format for native presentation components and local choice feedback in the answer.",
+        "mode": "text"
       },
       {
         "title": "Conversation title",

@@ -32,8 +32,8 @@ test('Group commands, versioned brief editing and staff mentions', async ({
   await expect(input).toBeVisible()
   await input.fill('/brief')
   await expect(
-    mainWindow.getByTestId(TEST_IDS.philharmonicControls.menu)
-  ).toBeVisible()
+    mainWindow.getByRole('option', { selected: true })
+  ).toContainText('/brief')
   await input.press('Enter')
   const brief = mainWindow.getByTestId(
     TEST_IDS.philharmonicControls.briefDialog

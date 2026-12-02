@@ -3,6 +3,7 @@ import type { WebSearchResult } from '@actovia/shared/types/web-search'
 import type { AgentTool } from '@earendil-works/pi-agent-core'
 import { Type } from 'typebox'
 
+import { logger } from '../../logger'
 import {
   assertNotActoviaApi,
   LocalApiTargetError
@@ -54,7 +55,7 @@ export const webFetch = (
     'Do not use this for web search — use web_search instead. ' +
     'The result is numbered [N]; cite facts drawn from it with 【N-source】, same as web_search results.',
   parameters: webFetchSchema,
-  execute: async (_toolCallId, { url }, signal) => {
+  execute: async (toolCallId, { url }, signal) => {
     if (signal?.aborted) throw new Error('Aborted')
 
     let parsed: URL | null = null
@@ -78,9 +79,13 @@ export const webFetch = (
       // handling produce the usual "failed to fetch" error below.
     }
 
-    const result = await loadDocument(url, signal)
+    const trace = { toolCallId, hostname: parsed?.hostname }
+    const result = await loadDocument(url, signal, trace)
 
     if (!result) {
+      if (!signal?.aborted) {
+        logger.warn('web-fetch', 'Failed to fetch or parse URL', trace)
+      }
       throw new Error(`Failed to fetch or parse URL: ${url}`)
     }
 

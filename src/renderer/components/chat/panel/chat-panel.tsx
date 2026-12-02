@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 
 import { SheetPanel } from '@/components/app/sheet-panel'
+import { WindowDragRegion } from '@/components/app/window-drag-region'
 import { WorkspaceFilePreview } from '@/components/calling-tools/workspace-file/workspace-file-preview'
 import { SourceFavicon } from '@/components/markdown/source-favicon'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -83,7 +84,7 @@ export function ChatPanel() {
       onClose={() => setPanel({ ...panel, open: false })}
       data-testid={TEST_IDS.chat.panel.root}
     >
-      <div className="bg-background sticky top-0 z-10 flex h-12 shrink-0 items-center border-b pr-12 pl-3">
+      <WindowDragRegion className="bg-background sticky top-0 z-10 flex h-12 shrink-0 items-center border-b pr-12 pl-3">
         <Tabs
           value={
             panel.section === 'tools' || panel.section === 'sources'
@@ -115,7 +116,7 @@ export function ChatPanel() {
             ))}
           </TabsList>
         </Tabs>
-      </div>
+      </WindowDragRegion>
 
       {panel.open && (
         <div ref={bodyRef} className="bg-background flex-1 overflow-y-auto p-3">

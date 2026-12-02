@@ -33,9 +33,9 @@ export function createWindow(): void {
           visualEffectState: 'active' as const
         }
       : {}),
-    ...(process.platform !== 'darwin'
-      ? { icon: getResourcePath('icon.png') }
-      : {}),
+    ...(process.platform === 'darwin'
+      ? {}
+      : { icon: getResourcePath('icon.png') }),
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),
       sandbox: true,

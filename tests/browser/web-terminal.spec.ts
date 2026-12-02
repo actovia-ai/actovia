@@ -267,6 +267,34 @@ test('web Library thumbnail renders fetched artifact code', async ({
   ).toBeVisible()
 })
 
+test('web Library renders the Markdown in a fetched workspace thumbnail', async ({
+  page,
+  context
+}) => {
+  await authenticator(context, page)
+  await pair(page, 'Markdown Library browser')
+  await page.route('**/api/v1/workspace/fixture-chat/file?**', (route) =>
+    route.fulfill({
+      json: {
+        path: 'notes.md',
+        name: 'notes.md',
+        kind: 'markdown',
+        size: 10,
+        modifiedAt: 0,
+        content:
+          '# Field notes\n\nA **small preview** with a [reference](https://example.test/).\n\n- First item\n\n<script>window.previewRan = true</script>'
+      }
+    })
+  )
+  await page.goto('/__test/settings?library-markdown')
+  const heading = page.locator('h1', { hasText: 'Field notes' })
+  await expect(heading).toBeVisible()
+  const thumbnail = heading.locator('xpath=../..')
+  await expect(thumbnail.locator('strong')).toHaveText('small preview')
+  await expect(thumbnail.locator('li')).toHaveText('First item')
+  await expect(thumbnail.locator('a, script')).toHaveCount(0)
+})
+
 test('pairing and setup remain usable in narrow and dark browser windows', async ({
   page
 }, testInfo) => {

@@ -21,8 +21,7 @@ import { ModelChip } from './model-chip'
  * history arrows: on the left, on a chat page, the title with a dot while a
  * reply is on its way, the model chip, the context ring and the `▾` menu; on the right the
  * panel toggle. A left-and-right bar, as Claude's (owner, 2026-10-08), not a
- * centred title. The header is the window's drag region,
- * so every control here is `no-drag`.
+ * centred title. The surrounding toolbar owns window dragging.
  */
 export function ChatHeader() {
   const { id } = useParams<{ id: string }>()
@@ -48,7 +47,7 @@ function TitleGroup({ id }: { id: string }) {
   const replying = status === 'submitted' || status === 'streaming'
 
   return (
-    <div className="no-drag flex max-w-lg min-w-0 items-center gap-2 pl-2">
+    <div className="flex max-w-lg min-w-0 items-center gap-2 pl-2">
       <h1
         className="truncate text-sm font-medium"
         title={title}

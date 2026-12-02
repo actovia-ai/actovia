@@ -114,7 +114,7 @@ export function ScheduleTab({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="mx-auto flex w-full max-w-3xl items-start justify-between gap-4 px-6 pt-6 pb-3">
+      <div className="mx-auto flex w-full max-w-3xl items-start justify-between gap-4 px-6 pt-[max(1.5rem,var(--window-drag-inset,0rem))] pb-3">
         <div>
           <h1 className="text-2xl font-medium tracking-tight">
             {t('schedule.page.title')}

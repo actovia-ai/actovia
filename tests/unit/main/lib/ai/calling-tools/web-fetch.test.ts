@@ -3,11 +3,16 @@ import { webFetch } from '@main/lib/ai/calling-tools/web-fetch'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const loadDocument = vi.fn()
+const warn = vi.hoisted(() => vi.fn())
+vi.mock('@main/lib/logger', () => ({ logger: { warn } }))
 vi.mock('@main/lib/ai/utils/web-search-util', () => ({
   loadDocument: (...a: unknown[]) => loadDocument(...a)
 }))
 
-afterEach(() => loadDocument.mockReset())
+afterEach(() => {
+  loadDocument.mockReset()
+  warn.mockClear()
+})
 
 describe('webFetch', () => {
   it('registers the page in the shared rank map and prefixes a [N] header', async () => {
@@ -76,11 +81,16 @@ describe('webFetch', () => {
     expect(out.details).toEqual({ url: 'https://a.com', length: 2 })
   })
 
-  it('throws when the fetch fails', async () => {
+  it('logs the final failure with a call ID and hostname, then throws', async () => {
     loadDocument.mockResolvedValue(null)
     await expect(
-      webFetch().execute('c1', { url: 'https://a.com' })
+      webFetch().execute('c1', { url: 'https://a.com/article?token=private' })
     ).rejects.toThrow('Failed to fetch')
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      'web-fetch',
+      'Failed to fetch or parse URL',
+      { toolCallId: 'c1', hostname: 'a.com' }
+    )
   })
 
   it.each(['file:///etc/passwd', 'data:text/html,<b>x</b>', 'ftp://a.com/f'])(
@@ -119,7 +129,8 @@ describe('webFetch', () => {
       expect(text).toContain('a local dev server')
       expect(loadDocument).toHaveBeenCalledWith(
         'http://127.0.0.1:3000/x',
-        undefined
+        undefined,
+        { toolCallId: 'c1', hostname: '127.0.0.1' }
       )
     })
   })

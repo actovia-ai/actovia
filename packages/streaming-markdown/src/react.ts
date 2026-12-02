@@ -11,15 +11,17 @@ import {
  * history — stays a single block: splitting costs a parse of its own and only
  * pays for itself when there are frames to skip. The first time `src` differs
  * from what this instance mounted with, it is streaming, and from then on it
- * is split (incrementally) and its last block passed through `heal`.
+ * is split (incrementally) and its last block passed through `heal`. A caller
+ * that already knows the first frame is streaming can split it immediately.
  */
 export function useMarkdownBlocks(
   src: string,
   split: BlockSplitter,
-  heal: (block: string) => string = (block) => block
+  heal: (block: string) => string = (block) => block,
+  initiallyStreaming = false
 ): string[] {
   const [mountedWith] = useState(src)
-  const [streams, setStreams] = useState(false)
+  const [streams, setStreams] = useState(initiallyStreaming)
   if (!streams && src !== mountedWith) setStreams(true)
 
   // A memo table for the splitter, nothing more: what it returns depends on

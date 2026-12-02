@@ -308,6 +308,16 @@
         "description": "Endpoint de API personalizado. Deixe vazio para usar o padrão"
       }
     },
+    "bedrock": {
+      "region": {
+        "label": "Região da AWS",
+        "description": "Use a região em que sua chave de API e seu modelo estão disponíveis."
+      },
+      "model": {
+        "label": "ID do modelo ou perfil de inferência",
+        "description": "Copie o ID do modelo, o ID do perfil de inferência ou o ARN do console do Amazon Bedrock."
+      }
+    },
     "azure": {
       "endpoint": {
         "label": "Endpoint",

@@ -328,14 +328,15 @@ describe('loadDocument — fallback and transient failures', () => {
   it('logs HTTP failures from each loader and does not retry them', async () => {
     fetchMock.mockResolvedValueOnce(htmlResponse(429, {}))
     pinnedMock.mockResolvedValueOnce(htmlResponse(403, {}))
+    const trace = { toolCallId: 'fetch-1', hostname: 'public.example' }
 
     await expect(
-      loadDocument('https://public.example/article')
+      loadDocument('https://public.example/article', undefined, trace)
     ).resolves.toBeNull()
     expect(pinnedMock).toHaveBeenCalledTimes(1)
     expect(warn.mock.calls.map((call) => call[2])).toEqual([
-      { status: 429 },
-      { status: 403 }
+      { ...trace, status: 429 },
+      { ...trace, status: 403 }
     ])
   })
 })

@@ -27,6 +27,7 @@ import {
 } from '../skills/skills-manager'
 import { bindCallingTools } from '../utils/chat-message-util'
 import { resolveEmployeeModel } from '../utils/employee-model'
+import { logToolFailure } from '../utils/log-tool-failure'
 import { createAskPmTool } from './agent-tools'
 import { loopBudget } from './loop-budget'
 import { modelRouter } from './model-router'
@@ -269,7 +270,14 @@ export async function runEmployeeLoop(
               reason: 'Task paused while waiting for the PM.'
             })
           : (budget.before(context) ?? guard(context)),
-      afterToolCall: async (context) => budget.after(context),
+      afterToolCall: async (context, toolSignal) => {
+        logToolFailure(
+          context,
+          { runKind: 'philharmonic-employee', conversationId, executionId },
+          toolSignal ?? signal
+        )
+        return budget.after(context)
+      },
       finishTurn: async () =>
         blockedQuestion || budget.reason
           ? { action: 'end' as const }

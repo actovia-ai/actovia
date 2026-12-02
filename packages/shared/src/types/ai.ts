@@ -3,6 +3,7 @@ import type { AgentTool } from '@earendil-works/pi-agent-core'
 export enum AiProviders {
   OpenAiGpt = 'OpenAI GPT',
   AzureOpenAi = 'Azure OpenAI',
+  AmazonBedrock = 'Amazon Bedrock',
   AnthropicClaude = 'Anthropic Claude',
   GoogleGemini = 'Google Gemini',
   XaiGrok = 'xAI Grok',

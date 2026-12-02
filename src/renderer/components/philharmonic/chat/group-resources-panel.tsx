@@ -9,6 +9,7 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { useTranslation } from 'react-i18next'
 
 import { SheetPanel } from '@/components/app/sheet-panel'
+import { WindowDragRegion } from '@/components/app/window-drag-region'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from '@/components/ui/toast'
@@ -71,7 +72,7 @@ export function GroupResourcesPanel({
       onClose={onClose}
       data-testid={TEST_IDS.philharmonic.resourcesPanel}
     >
-      <div className="flex h-12 shrink-0 items-center border-b pr-12 pl-3">
+      <WindowDragRegion className="flex h-12 shrink-0 items-center border-b pr-12 pl-3">
         <Tabs
           value={section}
           onValueChange={(value) => onSectionChange(value as GroupPanelSection)}
@@ -92,7 +93,7 @@ export function GroupResourcesPanel({
             ))}
           </TabsList>
         </Tabs>
-      </div>
+      </WindowDragRegion>
       {open &&
         (section === 'monitor' ? (
           <div className="min-h-0 flex-1 overflow-y-auto">

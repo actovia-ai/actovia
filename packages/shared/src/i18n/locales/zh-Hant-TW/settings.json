@@ -308,6 +308,16 @@
         "description": "自訂 API 端點，留空則使用預設值"
       }
     },
+    "bedrock": {
+      "region": {
+        "label": "AWS 區域",
+        "description": "請使用 API 金鑰和模型可用的區域。"
+      },
+      "model": {
+        "label": "模型 ID 或推論設定檔",
+        "description": "從 Amazon Bedrock 主控台複製模型 ID、推論設定檔 ID 或 ARN。"
+      }
+    },
     "azure": {
       "endpoint": {
         "label": "端點",

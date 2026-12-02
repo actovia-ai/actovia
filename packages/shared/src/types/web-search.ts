@@ -1,6 +1,8 @@
 export type WebSearchMediaKind = 'image' | 'video'
 
 export interface WebSearchMediaResult {
+  /** Opaque reference advertised to the model for inline Interactive UI. */
+  mediaRef?: string
   kind: WebSearchMediaKind
   title: string
   url: string

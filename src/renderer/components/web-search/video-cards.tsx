@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 
 import { LazyLoadImage } from '@/components/markdown/lazy-load-image'
 import { SourceFavicon } from '@/components/markdown/source-favicon'
+import { cn } from '@/lib/utils'
 
 import type { GalleryVideo } from './collect-gallery-videos'
 
@@ -16,41 +17,63 @@ function formatViews(n: number): string {
 }
 
 export function VideoCards({ videos }: { videos: GalleryVideo[] }) {
-  const { t } = useTranslation('webSearch')
   if (videos.length === 0) return null
 
   return (
     <div className="scroll-fade-x no-scrollbar my-4 flex gap-3 overflow-x-auto">
       {videos.map((video) => (
-        <a
-          key={video.url}
-          href={video.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          data-testid={TEST_IDS.video.card}
-          className="group/video w-52 shrink-0"
-        >
-          <div className="relative aspect-video overflow-hidden rounded-xl">
-            <LazyLoadImage
-              src={video.thumbnailUrl}
-              alt={video.title}
-              className="size-full"
+        <VideoCard key={video.url} video={video} className="w-52 shrink-0" />
+      ))}
+    </div>
+  )
+}
+
+export function VideoCard({
+  video,
+  className,
+  thumbnailOnly = false
+}: {
+  video: Omit<GalleryVideo, 'thumbnailUrl'> & { thumbnailUrl?: string }
+  className?: string
+  thumbnailOnly?: boolean
+}) {
+  const { t } = useTranslation('webSearch')
+  return (
+    <a
+      href={video.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={thumbnailOnly ? video.title : undefined}
+      title={thumbnailOnly ? video.title : undefined}
+      data-testid={TEST_IDS.video.card}
+      className={cn('group/video block min-w-0', className)}
+    >
+      <div className="bg-muted relative aspect-video overflow-hidden rounded-xl">
+        {video.thumbnailUrl && (
+          <LazyLoadImage
+            src={video.thumbnailUrl}
+            alt=""
+            referrerPolicy="no-referrer"
+            className="size-full"
+          />
+        )}
+        <div className="absolute inset-0 flex items-center justify-center">
+          <span className="flex size-9 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm transition-transform duration-150 ease-out group-hover/video:scale-105">
+            <HugeiconsIcon
+              icon={PlayIcon}
+              size={16}
+              className="translate-x-px fill-current"
             />
-            <div className="absolute inset-0 flex items-center justify-center">
-              <span className="flex size-9 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm transition-transform duration-150 ease-out group-hover/video:scale-105">
-                <HugeiconsIcon
-                  icon={PlayIcon}
-                  size={16}
-                  className="translate-x-px fill-current"
-                />
-              </span>
-            </div>
-            {video.duration && (
-              <span className="text-2xs absolute right-2 bottom-2 rounded-full bg-black/45 px-1.5 py-0.5 font-medium text-white tabular-nums backdrop-blur-sm">
-                {video.duration}
-              </span>
-            )}
-          </div>
+          </span>
+        </div>
+        {video.duration && (
+          <span className="text-2xs absolute right-2 bottom-2 rounded-full bg-black/45 px-1.5 py-0.5 font-medium text-white tabular-nums backdrop-blur-sm">
+            {video.duration}
+          </span>
+        )}
+      </div>
+      {!thumbnailOnly && (
+        <>
           <div className="mt-2 line-clamp-2 text-sm leading-snug font-medium">
             {video.title}
           </div>
@@ -59,14 +82,14 @@ export function VideoCards({ videos }: { videos: GalleryVideo[] }) {
             {(video.creator || video.source) && (
               <span className="truncate">{video.creator || video.source}</span>
             )}
-            {video.views != null && video.views > 0 && (
+            {video.views !== undefined && video.views > 0 && (
               <span className="shrink-0">
                 · {t('videoCard.views', { count: formatViews(video.views) })}
               </span>
             )}
           </div>
-        </a>
-      ))}
-    </div>
+        </>
+      )}
+    </a>
   )
 }

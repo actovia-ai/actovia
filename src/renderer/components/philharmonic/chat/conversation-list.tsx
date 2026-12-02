@@ -13,6 +13,7 @@ import { differenceInCalendarDays, isToday, isYesterday } from 'date-fns'
 import { useMemo, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 
+import { WindowToolbar } from '@/components/app/window-drag-region'
 import { WorkspaceSwitcher } from '@/components/app/workspace-switcher'
 import { PhilharmonicEmptyState } from '@/components/philharmonic/empty-state'
 import {
@@ -56,12 +57,10 @@ import {
 } from '@/components/ui/sidebar'
 import { toast } from '@/components/ui/toast'
 import { useClipboard } from '@/hooks/use-clipboard'
-import { useIsFullscreen } from '@/hooks/use-is-full-screen'
 import { NavFooter } from '@/layouts/chat-layout/nav-footer'
 import { makeFormatters } from '@/lib/format'
 import { i18n } from '@/lib/i18n'
 import { plainText } from '@/lib/plain-text'
-import { HAS_MAC_TRAFFIC_LIGHTS } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 import type { AgentData, ConversationData } from '@/stores/philharmonic'
 
@@ -185,7 +184,6 @@ export function ConversationList({
     if (title && title !== before) void onRename(renaming.id, title)
   }
   const [query, setQuery] = useState('')
-  const isFullscreen = useIsFullscreen()
 
   const filtered = useMemo(() => {
     if (!query.trim()) return conversations
@@ -200,26 +198,16 @@ export function ConversationList({
 
   return (
     <Sidebar collapsible="none" className="h-full w-full">
-      <SidebarHeader className="draggable pt-2.25">
-        {/* The title bar's row, as Chat's sidebar has it: the sidebar toggle
-            to the right of the traffic lights and, where Chat has its history
-            arrows, New group — the spot they take in the content header once
-            the sidebar is away, so nothing jumps; in fullscreen the lights
-            are gone and they move to the edge. */}
-        <div
-          className={cn(
-            'flex h-7 items-center gap-1 transition-[padding] duration-200 ease-out',
-            !HAS_MAC_TRAFFIC_LIGHTS || isFullscreen ? 'pl-2' : 'pl-21'
-          )}
-        >
-          <SidebarTrigger className="no-drag" />
+      <SidebarHeader className="pt-0">
+        <WindowToolbar reserveTrafficLights className="-mx-2">
+          <SidebarTrigger />
           <NewGroupButton onCreate={onCreate} />
-        </div>
+        </WindowToolbar>
         <div className="flex items-center px-1">
           <WorkspaceSwitcher />
         </div>
 
-        <div className="no-drag px-1">
+        <div className="px-1">
           <InputGroup>
             <InputGroupInput
               value={query}

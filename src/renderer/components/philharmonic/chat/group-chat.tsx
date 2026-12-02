@@ -3,15 +3,12 @@ import { isSameDay, isToday, isYesterday } from 'date-fns'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { HeaderSidebarTrigger } from '@/components/app/update-ready'
 import { MessageSpinner } from '@/components/chat/message-spinner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { useSidebar } from '@/components/ui/sidebar'
-import { useIsFullscreen } from '@/hooks/use-is-full-screen'
+import { PhilharmonicContentHeader } from '@/layouts/philharmonic-layout/philharmonic-content-header'
 import { i18n } from '@/lib/i18n'
 import { ROW_ENTER } from '@/lib/motion'
-import { HAS_MAC_TRAFFIC_LIGHTS } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 import {
   interruptConversation,
@@ -33,7 +30,6 @@ import { GroupMessageBubble } from './group-message-bubble'
 import type { GroupPanelSection } from './group-resources-panel'
 import { GroupResourcesPanel } from './group-resources-panel'
 import { mergeGroupMessages, type BubbleWithDate } from './merge-group-messages'
-import { NewGroupButton } from './new-group-button'
 import { PlanCard } from './plan-card'
 import { PmAvatar } from './pm-avatar'
 
@@ -93,8 +89,6 @@ export function GroupChat({
 }) {
   const { t } = useTranslation('philharmonic')
   const conversationId = conversation.id
-  const { open: sidebarOpen } = useSidebar()
-  const isFullscreen = useIsFullscreen()
   const {
     bubbles,
     askUser,
@@ -155,22 +149,7 @@ export function GroupChat({
     <div className="flex h-full min-w-0">
       <div className="relative flex min-w-0 flex-1 flex-col">
         {/* The transcript scrolls behind the toolbar's frosted material. */}
-        <header
-          className={cn(
-            'draggable bg-card/70 absolute inset-x-0 top-0 z-30 flex h-11 shrink-0 items-center gap-1 pt-0.5 pr-3 backdrop-blur-xl transition-[padding] duration-200 ease-out',
-            sidebarOpen
-              ? 'pl-1'
-              : !HAS_MAC_TRAFFIC_LIGHTS || isFullscreen
-                ? 'pl-4'
-                : 'pl-23'
-          )}
-        >
-          {!sidebarOpen && (
-            <>
-              <HeaderSidebarTrigger />
-              <NewGroupButton onCreate={onCreateGroup} />
-            </>
-          )}
+        <PhilharmonicContentHeader onCreateGroup={onCreateGroup}>
           {/* Grok's bar (ISSUE-272): the group's avatar and its name, nothing
             under it; who is in it is the button at the right end. */}
           <div className="flex min-w-0 flex-1 items-center gap-2 pl-2">
@@ -200,7 +179,7 @@ export function GroupChat({
             data-testid={TEST_IDS.philharmonic.membersToggle}
             onClick={() => openPanel('monitor')}
             className={cn(
-              'no-drag text-muted-foreground hover:text-foreground h-8 shrink-0 gap-1.5 rounded-full px-1.5',
+              'text-muted-foreground hover:text-foreground h-8 shrink-0 gap-1.5 rounded-full px-1.5',
               panelOpen &&
                 panelSection === 'monitor' &&
                 'bg-accent text-foreground'
@@ -223,7 +202,7 @@ export function GroupChat({
             )}
             <span className="text-xs tabular-nums">{memberCount}</span>
           </Button>
-        </header>
+        </PhilharmonicContentHeader>
 
         {/* As Chat's: the composer floats over the transcript, which scrolls its
           full height behind it and fades into the pane's colour above it.

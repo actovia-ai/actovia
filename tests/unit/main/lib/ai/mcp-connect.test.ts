@@ -31,7 +31,8 @@ const transports = vi.hoisted(() => ({
 }))
 const client = vi.hoisted(() => ({
   connect: vi.fn(async () => {}),
-  listTools: vi.fn(async () => ({ tools: [] })),
+  listTools: vi.fn(),
+  callTool: vi.fn(),
   close: vi.fn(async () => {})
 }))
 vi.mock('@modelcontextprotocol/sdk/client/stdio.js', () => ({
@@ -51,6 +52,7 @@ vi.mock('@modelcontextprotocol/sdk/client/index.js', () => ({
     return {
       connect: (...args: unknown[]) => client.connect(...args),
       listTools: (...args: unknown[]) => client.listTools(...args),
+      callTool: (...args: unknown[]) => client.callTool(...args),
       close: (...args: unknown[]) => client.close(...args)
     }
   })
@@ -105,6 +107,7 @@ beforeEach(async () => {
   for (const t of Object.values(transports)) t.mockClear()
   client.connect.mockReset().mockResolvedValue(undefined)
   client.listTools.mockReset().mockResolvedValue({ tools: [] })
+  client.callTool.mockReset()
   client.close.mockReset().mockResolvedValue(undefined)
   oauthStore.hasMcpOAuthTokens.mockReset().mockResolvedValue(false)
   oauthStore.markMcpOAuthRequired.mockReset().mockResolvedValue(undefined)
@@ -317,5 +320,52 @@ describe('getMcpTools picks the native transport and never spawns npx', () => {
     await mcp.getMcpTools()
     expect(transports.stdio).toHaveBeenCalledTimes(1)
     expect(transports.http).not.toHaveBeenCalled()
+  })
+})
+
+describe('MCP tool failure logs', () => {
+  async function connectTool() {
+    rows.list = [read(stored({ name: 'example', command: 'test' }))]
+    client.listTools.mockResolvedValue({
+      tools: [{ name: 'lookup', inputSchema: { type: 'object' } }]
+    })
+    const [server] = await mcp.getMcpTools()
+    return server.tools[0]
+  }
+
+  const call = { server: 'example', tool: 'lookup', toolCallId: 'call-1' }
+
+  it('logs an RPC failure without logging the exception or input', async () => {
+    const tool = await connectTool()
+    const error = new Error('sensitive upstream message')
+    client.callTool.mockRejectedValueOnce(error)
+    await expect(tool.execute('call-1', { query: 'private' })).rejects.toBe(
+      error
+    )
+    expect(logged.warn).toHaveBeenCalledExactlyOnceWith(
+      'mcp',
+      'MCP tool request failed',
+      expect.objectContaining({ ...call, reason: 'request_failed' })
+    )
+    expect(JSON.stringify(logged.warn.mock.calls)).not.toContain('private')
+    expect(JSON.stringify(logged.warn.mock.calls)).not.toContain(error.message)
+  })
+
+  it('logs a reported tool error without logging or altering its result', async () => {
+    const tool = await connectTool()
+    const result = {
+      isError: true,
+      content: [{ type: 'text', text: 'private error result' }]
+    }
+    client.callTool.mockResolvedValueOnce(result)
+    await expect(tool.execute('call-1', {})).resolves.toMatchObject({
+      details: result,
+      isError: true
+    })
+    expect(logged.warn).toHaveBeenCalledExactlyOnceWith(
+      'mcp',
+      'MCP tool returned an error',
+      call
+    )
   })
 })
