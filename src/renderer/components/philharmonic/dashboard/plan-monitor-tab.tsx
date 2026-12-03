@@ -107,7 +107,7 @@ function PlanRow({
           className="bg-muted h-1.5 min-w-0 flex-1 overflow-hidden rounded-full"
         >
           <div
-            className="bg-primary h-full rounded-full"
+            className="bg-primary-ink h-full rounded-full"
             style={{ width: `${progress.percent}%` }}
           />
         </div>

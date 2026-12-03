@@ -212,6 +212,16 @@
     "dev": "Dev"
   },
   "personality": {
+    "interactiveUI": {
+      "label": "Interactive UI",
+      "description": "응답에 시각적 또는 상호작용 요소를 포함하는 빈도를 조절합니다.",
+      "options": {
+        "auto": "자동",
+        "more": "더 자주",
+        "less": "덜 자주",
+        "off": "끄기"
+      }
+    },
     "sections": {
       "style": "스타일",
       "instructions": "지침",

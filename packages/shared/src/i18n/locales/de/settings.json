@@ -212,6 +212,16 @@
     "dev": "Dev"
   },
   "personality": {
+    "interactiveUI": {
+      "label": "Interactive UI",
+      "description": "Wie oft Antworten visuelle oder interaktive Blöcke enthalten.",
+      "options": {
+        "auto": "Automatisch",
+        "more": "Öfter",
+        "less": "Seltener",
+        "off": "Aus"
+      }
+    },
     "sections": {
       "style": "Stil",
       "instructions": "Anweisungen",

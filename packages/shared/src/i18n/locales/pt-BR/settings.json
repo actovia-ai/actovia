@@ -212,6 +212,16 @@
     "dev": "Dev"
   },
   "personality": {
+    "interactiveUI": {
+      "label": "Interactive UI",
+      "description": "Frequência de blocos visuais ou interativos nas respostas.",
+      "options": {
+        "auto": "Automático",
+        "more": "Mais",
+        "less": "Menos",
+        "off": "Desativado"
+      }
+    },
     "sections": {
       "style": "Estilo",
       "instructions": "Instruções",

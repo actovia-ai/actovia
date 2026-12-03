@@ -181,6 +181,7 @@ export const TEST_IDS = {
     themeMode: 'settings.theme-mode',
     colorTone: 'settings.color-tone',
     languageSelect: 'settings.language-select',
+    interactiveUiIntensity: 'settings.interactive-ui-intensity',
     /** One per page in the Settings sidebar; `data-tab` is its `SettingsLabel`. */
     navItem: 'settings.nav-item'
   },

@@ -61,7 +61,15 @@ export function InteractiveMarkupMedia({
   )
   if (!image) return null
   return href ? (
-    <a className={frame} href={href} target="_blank" rel="noopener noreferrer">
+    <a
+      className={cn(
+        frame,
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+      )}
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
       {image}
     </a>
   ) : (

@@ -384,7 +384,6 @@ export function Composer({
               )}
               {(!busy || hasDraft) && (
                 <Button
-                  variant="composer"
                   size="icon"
                   className="rounded-full"
                   onClick={() => void submit()}

@@ -112,17 +112,19 @@ vi.mock('@main/lib/media/store', () => ({
 }))
 
 const { default: chat } = await import('@main/lib/server/routes/chat')
+const { getSystemPrompt } = await import('@main/lib/ai/prompts')
 const { saveMessages, searchChats } = await import('@main/lib/db/queries')
 const saveMessagesMock = vi.mocked(saveMessages)
 
 const FAKE_MODEL = { id: 'fake-model', cost: { input: 1, output: 2 } }
 const CHAT_ID = '11111111-1111-4111-8111-111111111111'
 
-function buildApp() {
+function buildApp(interactiveUIIntensity?: 'auto' | 'more' | 'less' | 'off') {
   const app = new Hono()
   app.use('*', async (c, next) => {
     c.set('settings', {
       id: 'settings-1',
+      interactiveUIIntensity,
       memory: { lcmEnabled: true, autoCapture: true, useInChat: true }
     } as never)
     await next()
@@ -182,8 +184,11 @@ function sseEvents(body: string): Array<{ type: string }> {
     .map((frame) => JSON.parse(frame.slice(6)))
 }
 
-function postChat(body: Record<string, unknown>) {
-  const app = buildApp()
+function postChat(
+  body: Record<string, unknown>,
+  interactiveUIIntensity?: Parameters<typeof buildApp>[0]
+) {
+  const app = buildApp(interactiveUIIntensity)
   return app.request('/', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -204,6 +209,18 @@ describe('POST /api/v1/chat', () => {
       apiKey: 'test-key'
     })
     runAgentMock.mockReturnValue(successfulRun())
+  })
+
+  it('passes the saved Interactive UI preference with the client capability', async () => {
+    const response = await postChat({ interactiveUI: 3 }, 'less')
+    await response.text()
+
+    expect(getSystemPrompt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        interactiveUI: 3,
+        interactiveUIIntensity: 'less'
+      })
+    )
   })
 
   it('passes reasoningEffort through to the kernel as the reasoning level', async () => {

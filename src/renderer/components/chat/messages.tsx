@@ -268,7 +268,7 @@ type CardBlock = Exclude<TurnBlock, { kind: 'text' | 'media' }>
 function createBlocks() {
   const blocks: TurnBlock[] = []
   const cards = new Map<string, CardBlock>()
-  // Media urls the run's searches have shown so far.
+  // Legacy gallery URLs the run's searches have shown so far.
   const shown: string[] = []
   let texts = 0
 
@@ -408,8 +408,8 @@ function buildAssistantTurn(
           })
           pendingToolCalls.push({ name: block.name, id: block.id })
           if (block.name === TOOL_NAMES.webSearch) {
-            // Parallel searches can finish in either order. Place their
-            // media at the call, where other answer cards are anchored.
+            // Parallel searches can finish in either order. Anchor historical
+            // media without Interactive UI references at its original call.
             const result = searchResultsByCall.get(block.id)
             if (result) {
               answer.searchMedia(result)

@@ -8,6 +8,7 @@ import {
   MARKUP_UI_PROMPT,
   MEDIA_UI_PROMPT
 } from '@actovia-ai/interactive-ui/prompt'
+import type { InteractiveUIIntensity } from '@actovia/shared/schemas/settings-schema'
 
 import type { Settings } from '../db/schema'
 import { INTERACTIVE_BLOCKS_PROMPT } from './interactive-blocks-prompt'
@@ -79,6 +80,38 @@ export interface SystemPromptInput {
   /** One line per active skill (`getActiveSkillsIndex()` in `skills/skills-manager.ts`). */
   skillsIndex?: string
   interactiveUI?: number
+  interactiveUIIntensity?: InteractiveUIIntensity
+}
+
+const INTERACTIVE_UI_PROTOCOLS = new Map([
+  [INTERACTIVE_UI_VERSION, INTERACTIVE_UI_PROMPT],
+  [MARKUP_UI_VERSION, MARKUP_UI_PROMPT],
+  [MEDIA_UI_VERSION, MEDIA_UI_PROMPT]
+])
+
+const INTERACTIVE_UI_PREFERENCES: Record<InteractiveUIIntensity, string> = {
+  auto: 'Choose zero, one, or several blocks based on what helps the reader understand or act. Keep straightforward answers in prose or Markdown.',
+  more: 'Look for distinct opportunities throughout the answer to visualize comparisons, explain relationships, place relevant search media, or offer useful controls. When several fit, give them separate blocks beside the relevant prose. Use plain text when a block adds no value.',
+  less: 'Start with prose or Markdown. Use Interactive UI when the user asks for a suitable visual or interaction, or when it offers a clear advantage over text. Keep each block focused.',
+  off: 'Interactive UI is off for this reply. Do not emit actovia-ui fences, even if requested. Use prose, Markdown, and citations or links to the sources for requested media.'
+}
+
+function buildInteractiveUIPrompt(
+  version: number | undefined,
+  intensity: InteractiveUIIntensity
+): string {
+  const protocol = INTERACTIVE_UI_PROTOCOLS.get(version ?? 0)
+  if (!protocol) return ''
+
+  const preference = INTERACTIVE_UI_PREFERENCES[intensity]
+  if (intensity === 'off') {
+    return `\n<interactive_ui_preference>\n${preference}\n</interactive_ui_preference>\n`
+  }
+
+  return `\n${protocol}\n<interactive_ui_preference>
+${preference}
+These preferences guide default presentation. Follow the user's explicit format and scope, including requests for a plain-text reply or for a specific number of blocks.
+</interactive_ui_preference>\n`
 }
 
 /**
@@ -90,7 +123,8 @@ export function getSystemPrompt({
   mcpDirectory = '',
   workspaceDir = '',
   skillsIndex = '',
-  interactiveUI
+  interactiveUI,
+  interactiveUIIntensity = 'auto'
 }: SystemPromptInput): string {
   const currentDate = new Date().toLocaleDateString('en-US', {
     weekday: 'long',
@@ -216,7 +250,7 @@ WRONG (never do this — something inside the marker):
 
 ${INTERACTIVE_BLOCKS_PROMPT}
 ${RESPONSE_FORMAT_PROMPT}
-${interactiveUI === MEDIA_UI_VERSION ? `\n${MEDIA_UI_PROMPT}\n` : interactiveUI === MARKUP_UI_VERSION ? `\n${MARKUP_UI_PROMPT}\n` : interactiveUI === INTERACTIVE_UI_VERSION ? `\n${INTERACTIVE_UI_PROMPT}\n` : ''}
+${buildInteractiveUIPrompt(interactiveUI, interactiveUIIntensity)}
 
 <chat_format_details>
 - **Math**: Use KaTeX format enclosed in **$$** for mathematical formulas.

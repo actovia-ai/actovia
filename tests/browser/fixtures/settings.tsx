@@ -11,12 +11,14 @@ import { ThemeProvider } from '@/components/app/theme-provider'
 import { ArtifactCard } from '@/components/calling-tools/artifact/artifact-card'
 import { WorkspaceFilePreview } from '@/components/calling-tools/workspace-file/workspace-file-preview'
 import ChatComposer from '@/components/chat/composer/composer'
+import { UserBubble } from '@/components/chat/user-bubble'
 import { LibraryPreview } from '@/components/library/library-preview'
 import { ReportThumbnail } from '@/components/library/report-preview'
 import { Composer as GroupComposer } from '@/components/philharmonic/chat/composer'
 import { GroupEmojiPicker } from '@/components/philharmonic/chat/group-emoji-picker'
 import { GroupMessageBubble } from '@/components/philharmonic/chat/group-message-bubble'
 import { MonitorCharts } from '@/components/philharmonic/dashboard/monitor-charts'
+import { SettingsForm } from '@/components/settings/settings-form'
 import { ComputerUse } from '@/components/settings/settings-form/computer-use'
 import { General } from '@/components/settings/settings-form/generals'
 import { PhilharmonicSettings } from '@/components/settings/settings-form/philharmonic'
@@ -127,9 +129,25 @@ function ColorToneExample() {
               <Button variant="outline">Cancel</Button>
               <Button variant="link">Learn more</Button>
             </div>
-            <div className="bg-bubble ml-auto max-w-md rounded-2xl px-4 py-3 text-sm">
-              The accent stays in the conversation. Cards and page backgrounds
-              stay neutral.
+            <div className="flex justify-end">
+              <UserBubble
+                text={
+                  '> A quoted note\n\nCheck these notes against the [theme guide](https://ui.shadcn.com/docs/theming).'
+                }
+              />
+            </div>
+            <div data-tone-scope="neutral">
+              <div data-tone-scope="tone">
+                <GroupMessageBubble
+                  bubble={{
+                    messageId: 'color-tone-group',
+                    role: 'user',
+                    text: 'Check the same notes with the group.'
+                  }}
+                  agentsById={{}}
+                  teamsById={{}}
+                />
+              </div>
             </div>
             <ChatComposer chatId="color-tone" sendMessage={() => {}} />
           </div>
@@ -166,6 +184,10 @@ void i18nReady.then(() =>
                   <ReadingExample />
                 ) : location.search.includes('interactive-ui') ? (
                   <InteractiveUIExample />
+                ) : location.search.includes('tab=personality') ? (
+                  <BrowserRouter>
+                    <SettingsForm />
+                  </BrowserRouter>
                 ) : location.search.includes('computer-use') ? (
                   <ComputerUseExample />
                 ) : location.search.includes('iteration') ? (

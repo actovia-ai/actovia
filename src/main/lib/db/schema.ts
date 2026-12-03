@@ -6,6 +6,7 @@ import {
   ComputerUseSchema,
   GoogleCloudSchema,
   ImageSchema,
+  type InteractiveUIIntensity,
   KeyboardShortcutsSchema,
   KnowledgeBaseSchema,
   MemorySchema,
@@ -210,6 +211,9 @@ export const settings = pgTable('settings', {
   lastBackupAt: timestamp('lastBackupAt'),
   memory: jsonb('memory').$type<z.infer<typeof MemorySchema>>(),
   personality: jsonb('personality').$type<z.infer<typeof PersonalitySchema>>(),
+  interactiveUIIntensity: text('interactiveUIIntensity')
+    .$type<InteractiveUIIntensity>()
+    .default('auto'),
   keyboardShortcuts:
     jsonb('keyboardShortcuts').$type<z.infer<typeof KeyboardShortcutsSchema>>(),
   // Settings → General → Color tone (`ColorToneSchema` in settings-schema.ts).

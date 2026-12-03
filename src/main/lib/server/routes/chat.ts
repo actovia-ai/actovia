@@ -475,6 +475,7 @@ chat.post('/', async (c) => {
   const skillsIndex = await getActiveSkillsIndex()
   const interactiveUICapability =
     isDeepResearch || c.get('scheduled') ? undefined : interactiveUI
+  const interactiveUIIntensity = setting.interactiveUIIntensity ?? 'auto'
   logger.info('chat', 'skill injection', {
     deepResearch: isDeepResearch,
     skills: skillsIndex ? skillsIndex.split('\n').length : 0,
@@ -487,7 +488,8 @@ chat.post('/', async (c) => {
         mcpDirectory: directory,
         workspaceDir: getChatWorkspaceDir(id),
         skillsIndex,
-        interactiveUI: interactiveUICapability
+        interactiveUI: interactiveUICapability,
+        interactiveUIIntensity
       }) + personalityPrompt
 
   // What fills this request, part by part (ISSUE-235): the recorder scales
@@ -635,6 +637,7 @@ chat.post('/', async (c) => {
                 )
                 logger.info('chat', 'Interactive UI output', {
                   runId: userMessage.id,
+                  intensity: interactiveUIIntensity,
                   valid,
                   invalid
                 })

@@ -28,11 +28,10 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-primary-ink: var(--primary-ink);
   --color-selected: var(--selected);
   --color-primary-foreground: var(--primary-foreground);
-  --color-composer-action: var(--composer-action);
-  --color-composer-action-foreground: var(--composer-action-foreground);
   --color-bubble: var(--bubble);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -126,16 +125,26 @@
   --popover-foreground: oklch(0.145 0 0);
   --primary: oklch(0.205 0 0);
   --primary-foreground: oklch(0.985 0 0);
-  --composer-action: var(--primary);
-  --composer-action-foreground: var(--primary-foreground);
+  --primary-hover: color-mix(in oklab, var(--primary) 85%, var(--background));
   --primary-ink: oklch(0.205 0 0);
   --selected: oklch(0.97 0 0);
   --search-hit-background: color-mix(in oklab, var(--primary) 28%, transparent);
   /* The user's message. */
   --bubble: oklch(0.97 0 0);
+  --bubble-muted-foreground: color-mix(
+    in oklab,
+    var(--muted-foreground) 72%,
+    var(--foreground)
+  );
   /* Neutral's dot in Settings → Color tone: a tone's block overrides
      --primary, so the picker cannot read neutral's from there. */
   --tone-neutral: oklch(0.205 0 0);
+  --tone-emerald: oklch(0.508 0.118 165.612);
+  --tone-blue: oklch(0.488 0.243 264.376);
+  --tone-violet: oklch(0.491 0.27 292.581);
+  --tone-rose: oklch(0.514 0.222 16.935);
+  --tone-orange: oklch(0.553 0.195 38.402);
+  --tone-yellow: oklch(0.554 0.135 66.442);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
@@ -187,6 +196,12 @@
   --primary-foreground: oklch(0.205 0 0);
   --bubble: oklch(0.269 0 0);
   --tone-neutral: oklch(0.922 0 0);
+  --tone-emerald: oklch(0.432 0.095 166.913);
+  --tone-blue: oklch(0.424 0.199 265.638);
+  --tone-violet: oklch(0.432 0.232 292.759);
+  --tone-rose: oklch(0.455 0.188 13.697);
+  --tone-orange: oklch(0.47 0.157 37.304);
+  --tone-yellow: oklch(0.476 0.114 61.907);
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
@@ -215,164 +230,80 @@
 }
 
 /* ── Colour tones (Settings → General → Color tone) ─────────────────────────
- * A functional accent over the same neutral light/dark surfaces. The fills
- * match iOS ColorTone.fill; text uses a readable ink, as ColorTone.ink does.
- * Page, card, popover, secondary, muted, borders, ordinary hovers and charts
- * inherit the base theme. Only explicit selected states use --selected.
- * --bubble retains the quiet wash in the user's message. */
+ * Action fills use the shadcn Create Nova themes over the neutral base
+ * (https://ui.shadcn.com/create). Yellow uses deeper shades of its own ramp
+ * so all coloured actions can pair with white text and icons. Primary ink
+ * stays legible on unfilled surfaces and also drives selection and focus.
+ * Structural surfaces and chart series retain their neutral palettes. */
 
 [data-tone='emerald'] {
-  --primary: #6cb362;
-  --composer-action: #4b9141;
-  --primary-ink: #2c7322;
-  --primary-foreground: oklch(0.145 0 0);
-  --bubble: #eaf4e9;
-  --ring: #3b8131;
-  --sidebar-primary: #6cb362;
-  --sidebar-primary-foreground: oklch(0.145 0 0);
-  --sidebar-ring: #3b8131;
-  --selected: color-mix(in oklab, #6cb362 12%, var(--background));
-}
-
-[data-tone='blue'] {
-  --primary: #5480f0;
-  --primary-ink: #3359c5;
-  --primary-foreground: oklch(0.985 0 0);
-  --bubble: #e7edfd;
-  --ring: #426bd9;
-  --sidebar-primary: #5480f0;
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-ring: #426bd9;
-  --selected: color-mix(in oklab, #5480f0 12%, var(--background));
-}
-
-[data-tone='violet'] {
-  --primary: #8553e7;
-  --primary-ink: #713bcf;
-  --primary-foreground: oklch(0.985 0 0);
-  --bubble: #eee7fc;
-  --ring: #8452e6;
-  --sidebar-primary: #8553e7;
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-ring: #8452e6;
-  --selected: color-mix(in oklab, #8553e7 12%, var(--background));
-}
-
-[data-tone='rose'] {
-  --primary: #e17ead;
-  --composer-action: #be618e;
-  --primary-ink: #a04371;
-  --primary-foreground: oklch(0.145 0 0);
-  --bubble: #fbedf4;
-  --ring: #b05280;
-  --sidebar-primary: #e17ead;
-  --sidebar-primary-foreground: oklch(0.145 0 0);
-  --sidebar-ring: #b05280;
-  --selected: color-mix(in oklab, #e17ead 12%, var(--background));
-}
-
-[data-tone='orange'] {
-  --primary: #de8344;
-  --composer-action: #b96d35;
-  --primary-ink: #9e4d00;
-  --primary-foreground: oklch(0.145 0 0);
-  --bubble: #faeee5;
-  --ring: #b15a11;
-  --sidebar-primary: #de8344;
-  --sidebar-primary-foreground: oklch(0.145 0 0);
-  --sidebar-ring: #b15a11;
-  --selected: color-mix(in oklab, #de8344 12%, var(--background));
-}
-
-[data-tone='yellow'] {
-  --primary: #edc859;
-  --composer-action: #a38725;
-  --primary-ink: #826700;
-  --primary-foreground: oklch(0.145 0 0);
-  --bubble: #fcf7e8;
-  --ring: #8b6e00;
-  --sidebar-primary: #edc859;
-  --sidebar-primary-foreground: oklch(0.145 0 0);
-  --sidebar-ring: #8b6e00;
-  --selected: color-mix(in oklab, #edc859 12%, var(--background));
+  --primary: var(--tone-emerald);
+  --primary-ink: oklch(0.432 0.095 166.913);
 }
 
 .dark[data-tone='emerald'] {
-  --primary: #79ba6f;
-  --primary-ink: #8ed084;
-  --primary-foreground: oklch(0.985 0 0);
-  --bubble: #1b2918;
-  --ring: #79ba6f;
-  --sidebar-primary: #79ba6f;
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-ring: #79ba6f;
-  --selected: color-mix(in oklab, #79ba6f 20%, var(--background));
+  --primary-ink: oklch(0.696 0.17 162.48);
+}
+
+[data-tone='blue'] {
+  --primary: var(--tone-blue);
+  --primary-ink: oklch(0.424 0.199 265.638);
 }
 
 .dark[data-tone='blue'] {
-  --primary: #5f89f1;
-  --primary-ink: #90b2ff;
-  --primary-foreground: oklch(0.985 0 0);
-  --bubble: #151e35;
-  --ring: #5f89f1;
-  --sidebar-primary: #5f89f1;
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-ring: #5f89f1;
-  --selected: color-mix(in oklab, #5f89f1 20%, var(--background));
+  --primary-ink: oklch(0.707 0.165 254.624);
+}
+
+[data-tone='violet'] {
+  --primary: var(--tone-violet);
+  --primary-ink: oklch(0.432 0.232 292.759);
 }
 
 .dark[data-tone='violet'] {
-  --primary: #8b60e7;
-  --primary-ink: #b49bff;
-  --primary-foreground: oklch(0.985 0 0);
-  --bubble: #1f1533;
-  --ring: #9c73fc;
-  --sidebar-primary: #8b60e7;
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-ring: #9c73fc;
-  --selected: color-mix(in oklab, #8b60e7 20%, var(--background));
+  --primary-ink: oklch(0.702 0.183 293.541);
+}
+
+[data-tone='rose'] {
+  --primary: var(--tone-rose);
+  --primary-ink: oklch(0.455 0.188 13.697);
 }
 
 .dark[data-tone='rose'] {
-  --primary: #e589b4;
-  --primary-ink: #ffa0cc;
-  --primary-foreground: oklch(0.985 0 0);
-  --bubble: #321e28;
-  --ring: #e589b4;
-  --sidebar-primary: #e589b4;
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-ring: #e589b4;
-  --selected: color-mix(in oklab, #e589b4 20%, var(--background));
+  --primary-ink: oklch(0.712 0.194 13.428);
+}
+
+[data-tone='orange'] {
+  --primary: var(--tone-orange);
+  --primary-ink: oklch(0.47 0.157 37.304);
 }
 
 .dark[data-tone='orange'] {
-  --primary: #e28d55;
-  --primary-ink: #fea76f;
-  --primary-foreground: oklch(0.985 0 0);
-  --bubble: #321f13;
-  --ring: #e28d55;
-  --sidebar-primary: #e28d55;
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-ring: #e28d55;
-  --selected: color-mix(in oklab, #e28d55 20%, var(--background));
+  --primary-ink: oklch(0.75 0.183 55.934);
+}
+
+[data-tone='yellow'] {
+  --primary: var(--tone-yellow);
+  --primary-ink: oklch(0.421 0.095 57.708);
 }
 
 .dark[data-tone='yellow'] {
-  --primary: #f3d16e;
-  --primary-ink: #f3d16e;
-  --primary-foreground: oklch(0.985 0 0);
-  --bubble: #352e18;
-  --ring: #f3d16e;
-  --sidebar-primary: #f3d16e;
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-ring: #f3d16e;
-  --selected: color-mix(in oklab, #f3d16e 20%, var(--background));
+  --primary-ink: oklch(0.852 0.199 91.936);
 }
 
-/* Composer icons stay white on chromatic tones. The brighter tones define a
-   deeper button fill to keep the icon visible without changing the palette. */
 :root[data-tone]:not([data-tone='neutral']) {
-  --composer-action-foreground: #ffffff;
+  --primary-foreground: #ffffff;
+  --primary-hover: color-mix(in oklab, var(--primary) 88%, var(--foreground));
+  --ring: var(--primary-ink);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-ring: var(--ring);
+  --bubble: color-mix(in oklab, var(--primary) 23%, var(--background));
+  --selected: color-mix(in oklab, var(--primary-ink) 11%, var(--background));
+}
+
+:root.dark[data-tone]:not([data-tone='neutral']) {
+  --bubble: color-mix(in oklab, var(--primary-ink) 30%, var(--background));
+  --selected: color-mix(in oklab, var(--primary-ink) 18%, var(--background));
 }
 
 /* ── Where the tone stops ────────────────────────────────────────────────────
@@ -388,8 +319,7 @@
   --toned-primary-ink: var(--primary-ink);
   --toned-selected: var(--selected);
   --toned-primary-foreground: var(--primary-foreground);
-  --toned-composer-action: var(--composer-action);
-  --toned-composer-action-foreground: var(--composer-action-foreground);
+  --toned-primary-hover: var(--primary-hover);
   --toned-bubble: var(--bubble);
   --toned-accent: var(--accent);
   --toned-accent-foreground: var(--accent-foreground);
@@ -402,8 +332,7 @@
 
 /* The neutral tone's values: `:root`'s and `.dark`'s, above. */
 [data-tone-scope='neutral'] {
-  --composer-action: var(--primary);
-  --composer-action-foreground: var(--primary-foreground);
+  --primary-hover: color-mix(in oklab, var(--primary) 85%, var(--background));
   --primary: oklch(0.205 0 0);
   --primary-ink: oklch(0.205 0 0);
   --selected: oklch(0.97 0 0);
@@ -434,8 +363,7 @@
 }
 
 [data-tone-scope='tone'] {
-  --composer-action: var(--toned-composer-action);
-  --composer-action-foreground: var(--toned-composer-action-foreground);
+  --primary-hover: var(--toned-primary-hover);
   --primary: var(--toned-primary);
   --primary-ink: var(--toned-primary-ink);
   --selected: var(--toned-selected);
@@ -497,6 +425,44 @@
   }
   .app-shell body:has(#boot-splash) {
     @apply bg-transparent;
+  }
+
+  /* Treat desktop navigation and controls like native chrome. Scope this to
+     UI elements so a click on the surrounding canvas can still clear a selection. */
+  :where([data-actovia-client='desktop'])
+    :where(
+      button,
+      label,
+      select,
+      summary,
+      [role='button'],
+      [role='menu'],
+      [role='option'],
+      [role='switch'],
+      [role='tab'],
+      [data-slot='sidebar'],
+      [data-slot='breadcrumb'],
+      [data-slot='navigation-menu-list'],
+      [data-slot='field-label'],
+      [data-slot='input-group-text'],
+      [data-slot='tooltip-content'],
+      [data-slot='dialog-title'],
+      [data-slot='alert-dialog-title'],
+      [data-slot='sheet-title'],
+      [data-slot='drawer-title'],
+      [data-ui-label]
+    ) {
+    user-select: none;
+  }
+
+  :where([data-actovia-client='desktop'])
+    :where(
+      input,
+      textarea,
+      [contenteditable='true'],
+      [contenteditable='plaintext-only']
+    ) {
+    user-select: text;
   }
 }
 

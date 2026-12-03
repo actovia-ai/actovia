@@ -212,6 +212,16 @@
     "dev": "Dev"
   },
   "personality": {
+    "interactiveUI": {
+      "label": "Interactive UI",
+      "description": "How often replies include visual or interactive blocks.",
+      "options": {
+        "auto": "Auto",
+        "more": "More",
+        "less": "Less",
+        "off": "Off"
+      }
+    },
     "sections": {
       "style": "Style",
       "instructions": "Instructions",

@@ -152,7 +152,14 @@ const frames = [
   finished + '\n\n' + markup,
   finished + '\n\n' + markup + markupEnd,
   mixed,
-  quiz
+  quiz,
+  [
+    'Both options fit the budget.',
+    mixed,
+    'Try the grammar check next.',
+    quiz
+  ].join('\n\n'),
+  'A short answer in plain text.'
 ]
 
 export function InteractiveUIExample() {

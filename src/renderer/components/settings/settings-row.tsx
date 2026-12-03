@@ -32,7 +32,10 @@ export function SettingsSection({
   return (
     <section className="flex flex-col gap-2">
       {title && (
-        <h2 className="text-muted-foreground px-1 text-xs font-medium tracking-wide uppercase">
+        <h2
+          className="text-muted-foreground px-1 text-xs font-medium tracking-wide uppercase"
+          data-ui-label=""
+        >
           {title}
         </h2>
       )}
@@ -52,6 +55,7 @@ export function SettingsSection({
 interface SettingsRowProps {
   label: string
   description?: string
+  controlId?: string
   children: React.ReactNode
   error?: RHFFieldError
   /**
@@ -75,11 +79,14 @@ interface SettingsRowProps {
 export function SettingsRow({
   label,
   description,
+  controlId,
   children,
   error,
   warning,
   layout = 'horizontal'
 }: SettingsRowProps) {
+  const descriptionId = controlId ? `${controlId}-description` : undefined
+
   return (
     <div
       className={cn(
@@ -92,8 +99,12 @@ export function SettingsRow({
     >
       {layout === 'vertical' ? (
         <>
-          <FieldLabel>{label}</FieldLabel>
-          {description && <FieldDescription>{description}</FieldDescription>}
+          <FieldLabel htmlFor={controlId}>{label}</FieldLabel>
+          {description && (
+            <FieldDescription id={descriptionId}>
+              {description}
+            </FieldDescription>
+          )}
           {/* One box for the control and what comes and goes under it: the
               description's spacing is positional (nth-last-2), so a paste
               that drops a SecretInput's sr-only label, or an error showing
@@ -111,8 +122,12 @@ export function SettingsRow({
       ) : (
         <>
           <div className="flex max-w-[80%] flex-col gap-1">
-            <FieldLabel>{label}</FieldLabel>
-            {description && <FieldDescription>{description}</FieldDescription>}
+            <FieldLabel htmlFor={controlId}>{label}</FieldLabel>
+            {description && (
+              <FieldDescription id={descriptionId}>
+                {description}
+              </FieldDescription>
+            )}
             {error && (
               <p className="text-destructive text-xs">{error.message}</p>
             )}

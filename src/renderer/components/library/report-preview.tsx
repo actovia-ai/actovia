@@ -66,11 +66,11 @@ export function ReportThumbnail({ item }: { item: LibraryItem }) {
   return (
     <div
       ref={ref}
-      className="bg-muted relative aspect-video overflow-hidden px-5 py-4"
+      className="bg-muted relative aspect-video overflow-hidden"
       aria-hidden="true"
     >
       {text && markdown ? (
-        <div className="space-y-2 text-xs leading-relaxed wrap-anywhere [&_:is(h1,h2,h3,h4,h5,h6)]:font-semibold [&_blockquote]:border-l [&_blockquote]:pl-2 [&_h1]:text-base [&_h2]:text-sm [&_ol]:list-decimal [&_ol]:pl-4 [&_td]:px-1 [&_th]:px-1 [&_ul]:list-disc [&_ul]:pl-4">
+        <div className="absolute inset-0 space-y-1.5 overflow-clip mask-[linear-gradient(to_top,transparent,black_3lh)] px-2 py-1.5 text-[10px] leading-[1.45] wrap-anywhere [&_:is(h1,h2,h3,h4,h5,h6)]:font-semibold [&_blockquote]:border-l [&_blockquote]:pl-2 [&_h1]:text-sm [&_h2]:text-[11px] [&_ol]:list-decimal [&_ol]:pl-3 [&_td]:px-1 [&_th]:px-1 [&_ul]:list-disc [&_ul]:pl-3">
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
             allowedElements={previewElements}
@@ -81,9 +81,11 @@ export function ReportThumbnail({ item }: { item: LibraryItem }) {
           </ReactMarkdown>
         </div>
       ) : text ? (
-        <p className="text-muted-foreground line-clamp-7 text-xs leading-relaxed whitespace-pre-wrap">
-          {text}
-        </p>
+        <div className="px-5 py-4">
+          <p className="text-muted-foreground line-clamp-7 text-xs leading-relaxed whitespace-pre-wrap">
+            {text}
+          </p>
+        </div>
       ) : (
         <div className="text-muted-foreground flex h-full items-center justify-center">
           <HugeiconsIcon icon={File01Icon} className="size-8" />

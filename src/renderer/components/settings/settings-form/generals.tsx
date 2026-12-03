@@ -46,19 +46,6 @@ const LANGUAGE_OPTIONS: {
   }))
 ]
 
-// The dot for each tone is its fill, `--primary` of its `[data-tone]` block
-// in globals.css (`tone-palette.test.ts` holds the two equal); neutral is
-// the default look — black, and white in the dark.
-export const TONE_SWATCHES: Record<ColorTone, string> = {
-  neutral: 'var(--tone-neutral)',
-  emerald: '#6CB362',
-  blue: '#5480F0',
-  violet: '#8553E7',
-  rose: '#E17EAD',
-  orange: '#DE8344',
-  yellow: '#EDC859'
-}
-
 function ColorTonePicker({
   value,
   onChange
@@ -85,7 +72,7 @@ function ColorTonePicker({
                 ? 'ring-ring ring-offset-background ring-2 ring-offset-2'
                 : 'hover:scale-110'
             )}
-            style={{ backgroundColor: TONE_SWATCHES[tone] }}
+            style={{ backgroundColor: `var(--tone-${tone})` }}
             onClick={() => onChange(tone)}
           />
         )

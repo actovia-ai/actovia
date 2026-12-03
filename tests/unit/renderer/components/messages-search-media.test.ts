@@ -1,15 +1,24 @@
 // @vitest-environment happy-dom
-// A search's pictures and videos are drawn where the search was made in the
-// run, between the paragraphs around it — not all at the answer's foot
-// (ISSUE-294).
+// Legacy search media stays at the call. Referenced media goes to the
+// Markdown renderer with the sources for Interactive UI placement.
 import type { ChatMessage } from '@actovia/shared/types/chat'
+import type { WebSearchResult } from '@actovia/shared/types/web-search'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
 
+const markdownSources = vi.hoisted(() => vi.fn())
 vi.mock('@/components/markdown/markdown', () => ({
-  default: ({ src }: { src: string }) =>
-    createElement('p', { 'data-text': src }, src)
+  default: ({
+    src,
+    interactiveUISources
+  }: {
+    src: string
+    interactiveUISources?: WebSearchResult[]
+  }) => {
+    markdownSources(src, interactiveUISources)
+    return createElement('p', { 'data-text': src }, src)
+  }
 }))
 vi.mock(
   '@/components/calling-tools/image-generation/image-generation-card',
@@ -143,14 +152,17 @@ const image = (url: string) => ({
   title: 'pic'
 })
 
-async function render(messages: ChatMessage[]) {
+async function render(
+  messages: ChatMessage[],
+  status: 'ready' | 'streaming' = 'ready'
+) {
   const host = document.createElement('div')
   const root = createRoot(host)
   await act(async () =>
     root.render(
       createElement(Messages, {
         chatId: 'chat-1',
-        status: 'ready',
+        status,
         messages,
         regenerate: vi.fn()
       } as never)
@@ -177,7 +189,7 @@ const order = (host: HTMLElement) =>
     )
 
 describe('search media in the run', () => {
-  it('each search draws its pictures where it was made', async () => {
+  it('older searches draw their pictures where the calls were made', async () => {
     const host = await render([
       user,
       search('s1', 'cats'),
@@ -201,6 +213,45 @@ describe('search media in the run', () => {
       'gallery:https://img/dog.jpg',
       'videos:https://video/dog',
       'Then dogs.'
+    ])
+  })
+
+  it('gives referenced pictures and videos to Interactive UI without inserting galleries', async () => {
+    const picture = {
+      ...image('https://img/cat.jpg'),
+      mediaRef: 'm-1234567890-1'
+    }
+    const video = {
+      kind: 'video',
+      url: 'https://video/cat',
+      thumbnailUrl: 'https://video/cat.jpg',
+      title: 'cat video',
+      mediaRef: 'm-1234567890-2'
+    }
+    const beforeAnswer = [
+      user,
+      search('s1', 'cats'),
+      searchResult('s1', [picture, video])
+    ]
+    expect(order(await render(beforeAnswer, 'streaming'))).toEqual([])
+
+    const body = [
+      'Cats.',
+      '',
+      '```actovia-ui',
+      '<UI version="3">',
+      `<Media ref="${picture.mediaRef}" />`,
+      `<Media ref="${video.mediaRef}" />`,
+      '</UI>',
+      '```'
+    ].join('\n')
+    const host = await render([
+      ...beforeAnswer,
+      assistant('a2', [{ type: 'text', text: body }])
+    ])
+    expect(order(host)).toEqual([body])
+    expect(markdownSources).toHaveBeenCalledWith(body, [
+      expect.objectContaining({ media: [picture, video] })
     ])
   })
 

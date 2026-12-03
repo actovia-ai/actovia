@@ -31,35 +31,43 @@ export const CodeDiff = memo(function CodeDiff({ source }: { source: string }) {
         const numbered = file.rows.some(
           (row) => row.newLine !== undefined || row.oldLine !== undefined
         )
+        const name = file.path ?? languageName('diff')
+        const caption = file.previousPath
+          ? `${file.previousPath} → ${name}`
+          : name
         return (
           <figure
             key={index}
-            className="border-border/80 bg-background text-foreground/90 m-0 min-w-0 overflow-hidden rounded-xl border font-normal"
+            className="bg-code border-foreground/10 text-foreground has-[>pre:focus-visible]:ring-ring/50 m-0 min-w-0 overflow-hidden rounded-2xl border has-[>pre:focus-visible]:ring-2"
           >
-            <figcaption className="border-border/70 bg-code flex min-h-9 min-w-0 items-center gap-3 border-b px-3 py-1 font-sans text-sm">
+            <figcaption className="flex min-h-11 min-w-0 items-center gap-2 px-4 py-1.5 font-sans text-sm leading-tight">
               <span
-                className="min-w-0 flex-1 truncate"
-                title={file.path ?? undefined}
+                className="min-w-0 flex-1 font-medium wrap-anywhere"
+                title={file.path ? caption : undefined}
               >
                 {file.previousPath && (
                   <span className="text-muted-foreground">
                     {file.previousPath} →{' '}
                   </span>
                 )}
-                {file.path ?? languageName('diff')}
+                {name}
               </span>
-              <span className="text-ui flex shrink-0 gap-2 font-mono tabular-nums">
-                {file.added > 0 && (
-                  <span className="text-(--diff-added)">+{file.added}</span>
-                )}
-                {file.removed > 0 && (
-                  <span className="text-(--diff-removed)">−{file.removed}</span>
-                )}
-              </span>
+              {(file.added > 0 || file.removed > 0) && (
+                <span className="flex shrink-0 gap-1.5 text-xs tabular-nums">
+                  {file.added > 0 && (
+                    <span className="text-(--diff-added)">+{file.added}</span>
+                  )}
+                  {file.removed > 0 && (
+                    <span className="text-(--diff-removed)">
+                      −{file.removed}
+                    </span>
+                  )}
+                </span>
+              )}
               <Button
                 variant="ghost"
-                size="icon-xs"
-                className="text-muted-foreground -mr-1"
+                size="icon-sm"
+                className="text-muted-foreground -me-1.5 pointer-coarse:size-11"
                 aria-label={
                   copied === source ? t('state.copied') : t('action.copy')
                 }
@@ -72,48 +80,51 @@ export const CodeDiff = memo(function CodeDiff({ source }: { source: string }) {
               </Button>
             </figcaption>
             <pre
+              dir="ltr"
+              role="region"
               tabIndex={0}
-              aria-label={file.path ?? languageName('diff')}
-              className="focus-visible:ring-ring text-ui m-0 max-h-96 overflow-auto py-1.5 leading-[1.65] font-normal outline-none focus-visible:ring-2 focus-visible:ring-inset"
+              aria-label={caption}
+              className="text-ui supports-[animation-timeline:scroll()]:scroll-fade-x m-0 max-h-96 scrollbar-thin overflow-auto pt-0.5 pb-3 font-mono leading-[1.7] font-normal outline-none [--scroll-fade-reveal:1rem] [--scroll-fade-size:1rem]"
             >
               <code
                 data-numbered={numbered || undefined}
-                className="block w-max min-w-full font-mono"
+                className="grid w-max min-w-full grid-cols-[auto_1fr]"
               >
                 {file.rows.map((row, i) => (
                   <span
                     key={i}
                     data-diff-line={row.kind}
                     className={cn(
-                      'grid min-h-[1.65em] gap-x-3 border-l border-transparent pr-4',
-                      numbered
-                        ? 'grid-cols-[3.25em_1fr]'
-                        : 'grid-cols-[1em_1fr] pl-3',
-                      row.kind === 'added' &&
-                        'border-l-(--diff-added) bg-(--diff-added-background)',
+                      'col-span-full grid min-h-lh grid-cols-subgrid',
+                      row.kind === 'added' && 'bg-(--diff-added-background)',
                       row.kind === 'removed' &&
-                        'border-l-(--diff-removed) bg-(--diff-removed-background)',
+                        'bg-(--diff-removed-background)',
                       (row.kind === 'meta' || row.kind === 'hunk') &&
                         'text-muted-foreground'
                     )}
                   >
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        'text-muted-foreground text-right tabular-nums select-none',
-                        row.kind === 'added' && 'text-(--diff-added)',
-                        row.kind === 'removed' && 'text-(--diff-removed)'
+                    <span className="text-muted-foreground flex items-baseline justify-end gap-2 ps-2 pe-1.5 tabular-nums select-none">
+                      {numbered && (
+                        <span aria-hidden="true">
+                          {row.newLine ?? row.oldLine}
+                        </span>
                       )}
-                    >
-                      {numbered
-                        ? (row.newLine ?? row.oldLine ?? '')
-                        : row.kind === 'added'
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'w-[1ch] text-center',
+                          row.kind === 'added' && 'text-(--diff-added)',
+                          row.kind === 'removed' && 'text-(--diff-removed)'
+                        )}
+                      >
+                        {row.kind === 'added'
                           ? '+'
                           : row.kind === 'removed'
                             ? '−'
-                            : ' '}
+                            : ''}
+                      </span>
                     </span>
-                    <span>
+                    <span className="pe-4">
                       <span className="sr-only">
                         {row.kind === 'added'
                           ? '+'

@@ -12,8 +12,8 @@ export interface GalleryImage {
 }
 
 /**
- * Collect image media across a turn's results: images with a Brave
- * thumbnail only, deduped by url. The site's own file is never shown
+ * Collect historical image media without an Interactive UI reference.
+ * Images require a Brave thumbnail and are deduped by url. The site's own file is never shown
  * (owner, 2026-09-30), so an image without a thumbnail has nothing to show.
  */
 export function collectGalleryImages(
@@ -23,7 +23,7 @@ export function collectGalleryImages(
   const seen = new Set<string>()
   for (const r of results) {
     for (const m of r.media ?? []) {
-      if (m.kind !== 'image') continue
+      if (m.kind !== 'image' || m.mediaRef) continue
       const url = m.url
       if (!url || !m.thumbnailUrl || seen.has(url)) continue
       seen.add(url)

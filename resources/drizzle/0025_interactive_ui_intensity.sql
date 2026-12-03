@@ -1,0 +1,1 @@
+ALTER TABLE "settings" ADD COLUMN "interactiveUIIntensity" text DEFAULT 'auto';

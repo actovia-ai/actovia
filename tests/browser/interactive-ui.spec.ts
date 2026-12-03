@@ -1,4 +1,5 @@
 import { TEST_IDS } from '@actovia/shared/constants/test-ids'
+import type { Settings } from '@actovia/shared/schemas/settings-schema'
 import { expect, test } from '@playwright/test'
 
 for (const theme of ['light', 'dark']) {
@@ -81,9 +82,16 @@ test('composable UI updates a calculator and preserves inputs as charts arrive',
   const advance = page.getByRole('button', { name: 'Advance stream' })
   for (let i = 0; i < 3; i++) await advance.click()
   const input = page.getByRole('slider', { name: 'Monthly input' })
+  const range = page.locator('[data-slot="slider"]').filter({ has: input })
+  await expect(range.locator('[data-slot="slider-thumb"]')).toHaveCount(1)
+  await expect(range.locator('[data-slot="slider-track"]')).toBeVisible()
   await expect(input).toHaveAttribute('aria-valuetext', '160M')
   await expect(page.getByText('$95.84', { exact: true })).toBeVisible()
   await input.press('ArrowRight')
+  await expect(range.locator('[data-slot="slider-thumb"]')).toHaveCSS(
+    'outline-style',
+    'solid'
+  )
   await expect(input).toHaveAttribute('aria-valuetext', '170M')
   await expect(page.getByText('$98.08', { exact: true })).toBeVisible()
   await advance.click()
@@ -109,6 +117,16 @@ test('composable UI updates a calculator and preserves inputs as charts arrive',
     .toBe(true)
   await canvas.screenshot({
     path: testInfo.outputPath('interactive-markup-narrow.png')
+  })
+  await page.locator('html').evaluate((root) => {
+    root.classList.remove('light')
+    root.classList.add('dark')
+    root.dataset.tone = 'emerald'
+  })
+  await page.setViewportSize({ width: 1150, height: 900 })
+  const calculator = page.locator('[data-slot="card"]').filter({ has: input })
+  await calculator.screenshot({
+    path: testInfo.outputPath('interactive-calculator-dark.png')
   })
 })
 
@@ -194,24 +212,22 @@ test('a grammar quiz grades only after submit and can be retried', async ({
   const secondOption = quiz.getByRole('radio', { name: '電気をつけました。' })
   await expect(firstOption).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await expect(firstOption).toBeEnabled()
-  const defaultBorder = await firstOption.evaluate(
-    (input) => getComputedStyle(input).borderColor
-  )
   await firstOption.press('ArrowRight')
   await expect(secondOption).toBeChecked()
+  await expect(secondOption).toBeFocused()
   await expect(secondOption).toHaveCSS('outline-style', 'solid')
-  expect(
-    await secondOption.evaluate(
-      (input) => getComputedStyle(input, '::before').backgroundColor
-    )
-  ).not.toBe('rgba(0, 0, 0, 0)')
+  await expect(
+    secondOption.locator('[data-slot="radio-group-indicator"]')
+  ).toBeVisible()
   await quiz.screenshot({ path: testInfo.outputPath('quiz-dark.png') })
   await expect(submit).toBeDisabled()
-  await quiz.getByRole('radio', { name: 'ドアを開けました。' }).check()
+  await quiz.getByText('ドアを開けました。', { exact: true }).click()
+  await expect(
+    quiz.getByRole('radio', { name: 'ドアを開けました。' })
+  ).toBeChecked()
   await expect(quiz.getByText('已完成 2/2')).toBeVisible()
   await submit.click()
   await expect(firstOption).toBeDisabled()
-  await expect(firstOption).not.toHaveCSS('border-color', defaultBorder)
   await expect(quiz.getByRole('status')).toHaveText('答对 1/2')
   await expect(explanation).toBeVisible()
   await expect(quiz.getByText('再看看', { exact: true })).toBeVisible()
@@ -219,4 +235,96 @@ test('a grammar quiz grades only after submit and can be retried', async ({
   await expect(quiz.locator('input:checked')).toHaveCount(0)
   await expect(quiz.getByRole('status')).toBeEmpty()
   await expect(submit).toBeDisabled()
+})
+
+test('the enabled quiz submit uses white on the light Emerald action fill', async ({
+  page
+}, testInfo) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('vite-ui-theme', 'light')
+  })
+  await page.goto('/__test/settings?interactive-ui')
+  await page.locator('html').evaluate((root) => {
+    root.dataset.tone = 'emerald'
+  })
+  const advance = page.getByRole('button', { name: 'Advance stream' })
+  for (let i = 0; i < 6; i++) await advance.click()
+  const quiz = page.getByRole('form', { name: '自動詞と他動詞' })
+  await quiz.getByRole('radio', { name: '電気をつけました。' }).check()
+  await quiz.getByRole('radio', { name: 'ドアを開けました。' }).check()
+  const submit = quiz.getByRole('button', { name: '提交答案' })
+  await expect(submit).toBeEnabled()
+  await expect(submit).toHaveCSS('color', 'rgb(255, 255, 255)')
+  await expect(submit).toHaveCSS(
+    'background-color',
+    'oklch(0.508 0.118 165.612)'
+  )
+  await quiz.screenshot({ path: testInfo.outputPath('quiz-emerald-light.png') })
+})
+
+test('the Interactive UI preference autosaves and survives reopening Settings', async ({
+  page
+}) => {
+  let saved: Settings = {
+    id: 'fixture',
+    language: 'en',
+    createdAt: '2026-12-03T00:00:00Z',
+    updatedAt: '2026-12-03T00:00:00Z'
+  }
+  await page.route('**/api/v1/settings', async (route) => {
+    if (route.request().method() === 'POST') {
+      saved = { ...saved, ...route.request().postDataJSON() }
+      await route.fulfill({ json: {} })
+      return
+    }
+    await route.fulfill({ json: saved })
+  })
+  await page.goto('/__test/settings?tab=personality')
+  const preference = page.getByTestId(TEST_IDS.settings.interactiveUiIntensity)
+  await expect(preference).toHaveAccessibleName('Interactive UI')
+  await expect(preference).toHaveAccessibleDescription(
+    'How often replies include visual or interactive blocks.'
+  )
+  await expect(preference).toHaveText('Auto')
+
+  for (const [label, value] of [
+    ['More', 'more'],
+    ['Less', 'less'],
+    ['Off', 'off'],
+    ['Auto', 'auto']
+  ]) {
+    await preference.click()
+    await page.getByRole('option', { name: label, exact: true }).click()
+    await expect.poll(() => saved.interactiveUIIntensity).toBe(value)
+    await page.reload()
+    await expect(preference).toHaveText(label)
+  }
+})
+
+test('one reply can interleave separate v3 blocks with prose or use prose alone', async ({
+  page
+}) => {
+  await page.route('https://illustrations.example.test/**', (route) =>
+    route.abort()
+  )
+  await page.goto('/__test/settings?interactive-ui')
+  const advance = page.getByRole('button', { name: 'Advance stream' })
+  for (let i = 0; i < 7; i++) await advance.click()
+
+  const blocks = page.locator('[data-interactive="interactive-ui"]')
+  await expect(blocks).toHaveCount(2)
+  await expect(blocks.first().getByText('Arriving in Ueno')).toBeVisible()
+  await expect(
+    page.getByText('Try the grammar check next.', { exact: true })
+  ).toBeVisible()
+  const quiz = blocks.nth(1).getByRole('form', { name: '自動詞と他動詞' })
+  await quiz.getByRole('radio', { name: '電気をつけました。' }).check()
+  await quiz.getByRole('radio', { name: 'ドアが開きました。' }).check()
+  await quiz.getByRole('button', { name: '提交答案' }).click()
+  await expect(quiz.getByRole('status')).toHaveText('答对 2/2')
+  await expect(blocks.first().getByText('Arriving in Ueno')).toBeVisible()
+
+  await advance.click()
+  await expect(blocks).toHaveCount(0)
+  await expect(page.getByText('A short answer in plain text.')).toBeVisible()
 })

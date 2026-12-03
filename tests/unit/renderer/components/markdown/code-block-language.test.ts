@@ -38,6 +38,8 @@ describe('a fenced code block', () => {
     expect(out).toContain('app.ts')
     expect(out).toContain('data-diff-line="added"')
     expect(out).toContain('data-diff-line="removed"')
+    expect(out).toMatch(/aria-hidden="true"[^>]*>\+<\/span>/u)
+    expect(out).toMatch(/aria-hidden="true"[^>]*>−<\/span>/u)
     expect(out.indexOf('<figure')).toBeLessThan(out.indexOf('<pre'))
     // Group chat disables interactive fences; it still renders file diffs.
     const group = renderToStaticMarkup(

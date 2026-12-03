@@ -1,5 +1,10 @@
-import type { UseFormReturnType } from '@actovia/shared/schemas/settings-schema'
-import { useMemo } from 'react'
+import { TEST_IDS } from '@actovia/shared/constants/test-ids'
+import {
+  InteractiveUIIntensitySchema,
+  type InteractiveUIIntensity,
+  type UseFormReturnType
+} from '@actovia/shared/schemas/settings-schema'
+import { useId, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Input } from '@/components/ui/input'
@@ -25,6 +30,8 @@ export function Personality({ form }: { form: UseFormReturnType }) {
   const enthusiastic = form.watch('personality.enthusiastic') ?? 'default'
   const headersAndLists = form.watch('personality.headersAndLists') ?? 'default'
   const emoji = form.watch('personality.emoji') ?? 'default'
+  const interactiveUIIntensity = form.watch('interactiveUIIntensity') ?? 'auto'
+  const interactiveUIControlId = useId()
 
   const baseStyleOptions = useMemo(
     () => [
@@ -109,6 +116,29 @@ export function Personality({ form }: { form: UseFormReturnType }) {
               form.setValue('personality.emoji', v as Level)
             }
             options={levelOptions}
+          />
+        </SettingsRow>
+
+        <SettingsRow
+          label={t('personality.interactiveUI.label')}
+          description={t('personality.interactiveUI.description')}
+          controlId={interactiveUIControlId}
+        >
+          <SettingsSelect
+            id={interactiveUIControlId}
+            aria-describedby={`${interactiveUIControlId}-description`}
+            value={interactiveUIIntensity}
+            onValueChange={(value) =>
+              form.setValue(
+                'interactiveUIIntensity',
+                value as InteractiveUIIntensity
+              )
+            }
+            options={InteractiveUIIntensitySchema.options.map((value) => ({
+              value,
+              label: t(`personality.interactiveUI.options.${value}`)
+            }))}
+            testId={TEST_IDS.settings.interactiveUiIntensity}
           />
         </SettingsRow>
       </SettingsSection>

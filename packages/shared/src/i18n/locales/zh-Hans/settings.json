@@ -212,6 +212,16 @@
     "dev": "Dev"
   },
   "personality": {
+    "interactiveUI": {
+      "label": "Interactive UI",
+      "description": "调整回复中使用可视化或交互组件的频率。",
+      "options": {
+        "auto": "自动",
+        "more": "更多",
+        "less": "较少",
+        "off": "关闭"
+      }
+    },
     "sections": {
       "style": "风格",
       "instructions": "指令",

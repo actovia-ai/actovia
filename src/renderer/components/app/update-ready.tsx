@@ -85,7 +85,7 @@ function NativeHeaderSidebarTrigger({ className }: { className?: string }) {
           <span
             aria-hidden
             data-testid={TEST_IDS.chatLayout.updateDot}
-            className="bg-primary ring-card pointer-events-none absolute top-1 right-1 size-1.5 rounded-full ring-2"
+            className="bg-primary-ink ring-card pointer-events-none absolute top-1 right-1 size-1.5 rounded-full ring-2"
           />
           <span className="sr-only">{t('sidebar.update.hint')}</span>
         </>

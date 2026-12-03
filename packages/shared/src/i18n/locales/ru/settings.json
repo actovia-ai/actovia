@@ -212,6 +212,16 @@
     "dev": "Dev"
   },
   "personality": {
+    "interactiveUI": {
+      "label": "Interactive UI",
+      "description": "Частота появления визуальных или интерактивных блоков в ответах.",
+      "options": {
+        "auto": "Авто",
+        "more": "Чаще",
+        "less": "Реже",
+        "off": "Выкл."
+      }
+    },
     "sections": {
       "style": "Стиль",
       "instructions": "Инструкции",

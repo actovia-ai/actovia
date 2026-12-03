@@ -175,9 +175,8 @@ function turnBlockContent({
 }
 
 /**
- * A search's pictures and videos, where it was made in the run. Memoized on
- * the stored results and a string, so it sits out the frames of the text
- * streaming under it.
+ * Historical search media without Interactive UI references, where the call
+ * was made. The stored results and seen URLs stay stable as text streams.
  */
 const SearchMedia = memo(function SearchMedia({
   results,

@@ -341,7 +341,7 @@ export function WeatherCard({ toolResult }: { toolResult: WeatherResult }) {
                       <span
                         className={cn(
                           'absolute inset-y-0 rounded-full transition-colors duration-150 ease-out',
-                          selected ? 'bg-primary' : 'bg-foreground/50'
+                          selected ? 'bg-primary-ink' : 'bg-foreground/50'
                         )}
                         style={{
                           left: `${left}%`,

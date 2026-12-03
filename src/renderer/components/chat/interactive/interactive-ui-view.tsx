@@ -15,8 +15,11 @@ import ReactMarkdown, { type Components } from 'react-markdown'
 import { LazyLoadImage } from '@/components/markdown/lazy-load-image'
 import { citationComponents } from '@/components/markdown/markdown-citations'
 import { thumbnailHref } from '@/components/markdown/remote-image'
+import { Alert, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Item, ItemContent, ItemTitle } from '@/components/ui/item'
 import { remarkPluginsStable } from '@/lib/markdown-plugins'
 import { CITATION_ELEMENT } from '@/lib/remark-citations'
 import { cn } from '@/lib/utils'
@@ -70,7 +73,7 @@ export function InteractiveUIText({
 const tones = {
   neutral: {
     text: 'text-primary-ink',
-    fill: 'bg-primary',
+    fill: 'bg-primary-ink',
     icon: InformationCircleIcon
   },
   positive: {
@@ -133,7 +136,7 @@ function NodeView({
       const picture =
         node.thumbnail && thumbnailHref(node.thumbnail, thumbnails)
       return (
-        <div className="flex items-start gap-3">
+        <Item className="flex-nowrap items-start gap-3 border-0 p-0">
           {picture && (
             <LazyLoadImage
               key={picture}
@@ -143,11 +146,11 @@ function NodeView({
               className="size-16 shrink-0 rounded-lg @sm:size-20"
             />
           )}
-          <div className="min-w-0 space-y-1">
+          <ItemContent className="min-w-0">
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-              <span className="min-w-0 text-sm font-semibold wrap-break-word">
+              <ItemTitle className="line-clamp-none min-w-0 font-semibold wrap-anywhere">
                 {node.title}
-              </span>
+              </ItemTitle>
               {node.badge && (
                 <Badge
                   variant="secondary"
@@ -158,8 +161,8 @@ function NodeView({
               )}
             </div>
             <InteractiveUIText text={node.body} />
-          </div>
-        </div>
+          </ItemContent>
+        </Item>
       )
     }
     case 'metric':
@@ -211,20 +214,24 @@ function NodeView({
     case 'callout': {
       const style = tones[node.tone ?? 'neutral']
       return (
-        <div className="bg-muted/50 flex items-start gap-2.5 rounded-lg px-3 py-2.5">
+        <Alert
+          role="note"
+          className={cn(
+            'bg-muted/50 border-transparent px-3 py-2.5',
+            style.text
+          )}
+        >
           <HugeiconsIcon
             icon={style.icon}
             size={16}
             aria-hidden
-            className={cn('mt-0.5 shrink-0', style.text)}
+            className="shrink-0"
           />
-          <div className="min-w-0 space-y-1">
-            <span className="text-sm font-semibold wrap-break-word">
-              {node.title}
-            </span>
-            <InteractiveUIText text={node.body} />
-          </div>
-        </div>
+          <AlertTitle className="text-foreground wrap-anywhere">
+            {node.title}
+          </AlertTitle>
+          <InteractiveUIText text={node.body} className="col-start-2 min-w-0" />
+        </Alert>
       )
     }
     case 'choice':
@@ -243,26 +250,30 @@ export function InteractiveUIView({
     <section
       data-interactive="interactive-ui"
       data-testid={TEST_IDS.chat.interactiveUi.block}
-      className="bg-card text-card-foreground @container my-[var(--md-gap)] min-w-0 rounded-xl border p-3 last:mb-0 @sm:p-4"
+      className="@container my-[var(--md-gap)] min-w-0 last:mb-0"
     >
-      <div
-        className={cn(
-          'grid min-w-0 gap-3',
-          document.layout === 'grid' && '@md:grid-cols-2'
-        )}
-      >
-        {document.nodes.map((node) => (
-          <div
-            key={node.id}
-            className={cn(
-              'min-w-0',
-              node.type !== 'metric' && node.type !== 'score' && 'col-span-full'
-            )}
-          >
-            <NodeView node={node} thumbnails={thumbnails} />
-          </div>
-        ))}
-      </div>
+      <Card>
+        <CardContent
+          className={cn(
+            'grid min-w-0 gap-3',
+            document.layout === 'grid' && '@md:grid-cols-2'
+          )}
+        >
+          {document.nodes.map((node) => (
+            <div
+              key={node.id}
+              className={cn(
+                'min-w-0',
+                node.type !== 'metric' &&
+                  node.type !== 'score' &&
+                  'col-span-full'
+              )}
+            >
+              <NodeView node={node} thumbnails={thumbnails} />
+            </div>
+          ))}
+        </CardContent>
+      </Card>
     </section>
   )
 }

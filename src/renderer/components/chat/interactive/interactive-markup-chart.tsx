@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 
 const pointColors = {
   neutral: 'bg-muted-foreground',
-  accent: 'bg-primary',
+  accent: 'bg-primary-ink',
   positive: 'bg-emerald-600 dark:bg-emerald-400',
   caution: 'bg-amber-600 dark:bg-amber-400'
 }
@@ -57,7 +57,7 @@ export function InteractiveMarkupChart({
             x2="476"
             y1={136 - zero * 132}
             y2={136 - zero * 132}
-            className="stroke-border"
+            className="stroke-muted-foreground/35"
           />
           <polyline
             points={points

@@ -440,13 +440,21 @@ splits the same scene into light/dark halves. Its CSS keeps preview surfaces
 fixed to their represented appearance; selection uses the focus-ring token.
 The existing themeMode test ids and next-themes persistence remain unchanged.
 
-The accents are the owner's reference of 2026-09-29 (ChatGPT's accent
-colours) and the ones actovia-ios draws; neutral is shadcn's black and white.
-A tone supplies `--primary` (fill), `--primary-foreground` (text on that
-fill), `--primary-ink` (readable links and glyphs, as iOS's `ColorTone.ink`),
-`--selected` (a quiet wash for explicit selection), focus rings and `--bubble`
-for the user's message. The `text-primary-ink` Tailwind utility uses the ink;
-`bg-primary` uses the fill. Button labels meet 4.5:1. Pages, cards, popovers,
+Desktop and Web action fills come from [shadcn Create](https://ui.shadcn.com/create)
+using Base UI, Nova, a Neutral base and Neutral chart colors. Yellow uses
+deeper shades from the same ramp to support white labels. The persisted tone
+names are shared with iOS, which has its own native palette.
+A tone supplies `--primary` (fill), `--primary-hover`, and
+`--primary-foreground` (text and icons on that fill). Buttons, badges, the
+composer, and Interactive UI submit use the same pair. Checked controls and
+selected calendar dates also use the pair. `--primary-ink` carries links,
+focus rings, indicators, progress, sliders and explicitly accented diagrams
+on unfilled surfaces. `--selected` is a subtle tint. The user bubble uses a
+stronger tint from the action fill in light mode and the accent ink in dark
+mode. Quoted and secondary text within the bubble shares a contrast-adjusted
+muted foreground. Chromatic action labels are white in both modes and meet
+4.5:1.
+Pages, cards, popovers,
 sidebars, ordinary hovers, secondary surfaces, text, borders and chart series
 keep the neutral base theme in every tone. Navigation's `data-active` uses
 `bg-selected`; its ordinary hover stays `bg-sidebar-accent`. Every Sidebar
@@ -965,14 +973,31 @@ a call's arguments whole, so there the draft stays empty until the end.
 
 **Interactive UI** (ISSUE-302). `packages/interactive-ui` owns the versioned
 `actovia-ui` fence, component registry, streaming compiler and model prompts.
-Desktop and Web advertise `interactiveUI: 3`. The markup compiler maps a bounded
+Settings → Personality → Interactive UI controls how often new replies use the
+format. Auto adapts to the request, More looks for useful visuals across the
+reply, Less uses them selectively, and Off leaves the format out of the prompt.
+Explicit format requests guide the three enabled modes. A reply can place
+separate fences alongside the relevant Markdown sections.
+Desktop, Web, and iOS advertise `interactiveUI: 3`. The markup compiler maps a bounded
 HTML-like grammar into a platform-neutral tree. Layout nodes compose with
 metrics, sliders, charts, diagram primitives, and current-run search media.
 The host attaches opaque media references to tool results, then resolves
-those references to search thumbnails and source or watch links. Drawn
-visuals use native SVG or the existing Artifact sandbox. Numeric bindings belong to
+those references to search thumbnails and source or watch links.
+Search results with a media reference are displayed through the reply's
+`Media` nodes. Clients keep the old galleries for early records
+without those references. Sources and citation resolution use the full
+search results in either case.
+Drawn visuals use native SVG or the existing Artifact sandbox. Numeric bindings belong to
 one fence and expressions support arithmetic over those values. The React
-renderer uses app styling, native controls and the existing citation badges.
+renderer uses the app's shadcn/Base UI cards, fields, buttons, sliders and
+radio groups with the current Color tone. The slider exposes its formatted
+value and units to the same input that handles keyboard and pointer events.
+Charts and diagrams draw lightweight SVG or CSS, and search media uses the
+app's image and video views.
+On iOS, SwiftUI renders the same tree from the copy of the compiler bundled
+with the app. The compiler runs on a separate actor and receives model text
+as data. Refresh the bundle using the command in the package README after
+changing the markup protocol.
 Pi carries the markup in assistant text, so message storage and ordering also
 cover streaming and reload. Completed tags render as they arrive. A malformed
 settled fence or render error shows the original source as code. The host can

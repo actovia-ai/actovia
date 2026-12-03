@@ -306,6 +306,16 @@ export const ColorToneSchema = z.enum([
 export type ColorTone = z.infer<typeof ColorToneSchema>
 export const COLOR_TONES = ColorToneSchema.options
 
+export const InteractiveUIIntensitySchema = z.enum([
+  'auto',
+  'more',
+  'less',
+  'off'
+])
+export type InteractiveUIIntensity = z.infer<
+  typeof InteractiveUIIntensitySchema
+>
+
 export const SettingsSchema = z.object({
   id: z.string(),
   providerConfig: ProviderConfigSchema.nullish(),
@@ -331,6 +341,7 @@ export const SettingsSchema = z.object({
   lastBackupAt: z.any().nullish(),
   memory: MemorySchema.nullish(),
   personality: PersonalitySchema.nullish(),
+  interactiveUIIntensity: InteractiveUIIntensitySchema.nullish(),
   keyboardShortcuts: KeyboardShortcutsSchema.nullish(),
   // Settings → General → Color tone: which `[data-tone]` palette globals.css
   // paints. null (older rows) = neutral.

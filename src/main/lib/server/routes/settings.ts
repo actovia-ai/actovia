@@ -3,6 +3,7 @@ import { ValidationError } from '@actovia/shared/errors/app-error'
 import {
   BedrockRegionSchema,
   BrowserUseSchema,
+  InteractiveUIIntensitySchema,
   PhilharmonicSettingsSchema
 } from '@actovia/shared/schemas/settings-schema'
 import { AiProviders } from '@actovia/shared/types/ai'
@@ -60,6 +61,14 @@ settingsRouter.post('/', async (c) => {
       BedrockRegionSchema,
       payload.providers.bedrockRegion,
       'Invalid Amazon Bedrock region'
+    )
+  }
+
+  if (payload.interactiveUIIntensity !== undefined) {
+    payload.interactiveUIIntensity = validateSchema(
+      InteractiveUIIntensitySchema.nullable(),
+      payload.interactiveUIIntensity,
+      'Invalid Interactive UI preference'
     )
   }
 

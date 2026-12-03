@@ -23,6 +23,8 @@ interface SettingsSelectProps {
   options: SettingsSelectOption[]
   placeholder?: string
   disabled?: boolean
+  id?: string
+  'aria-describedby'?: string
   /** Applied to the trigger — e.g. a fixed width for filter bars. */
   className?: string
   /** `data-testid` for the trigger. */
@@ -40,6 +42,8 @@ export function SettingsSelect({
   options,
   placeholder,
   disabled,
+  id,
+  'aria-describedby': describedBy,
   className,
   testId
 }: SettingsSelectProps) {
@@ -51,7 +55,12 @@ export function SettingsSelect({
       onValueChange={(val) => val && onValueChange(val)}
       disabled={disabled}
     >
-      <SelectTrigger data-testid={testId} className={className}>
+      <SelectTrigger
+        id={id}
+        aria-describedby={describedBy}
+        data-testid={testId}
+        className={className}
+      >
         <SelectValue placeholder={placeholder}>
           {(val: string) => {
             const selected = optionMap.get(val)

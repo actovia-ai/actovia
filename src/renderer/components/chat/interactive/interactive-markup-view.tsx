@@ -7,6 +7,10 @@ import type { WebSearchMediaResult } from '@actovia/shared/types/web-search'
 import { useId, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Field, FieldTitle } from '@/components/ui/field'
+import { Separator } from '@/components/ui/separator'
+import { Slider } from '@/components/ui/slider'
 import { cn } from '@/lib/utils'
 
 import { InteractiveMarkupChart } from './interactive-markup-chart'
@@ -49,30 +53,26 @@ function Range({
   const id = useId()
   const display = formatNumber(value) + (props.suffix ?? '')
   return (
-    <div className="grid min-w-0 gap-1">
+    <Field className="min-w-0 gap-0.5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
-        <label
-          htmlFor={id}
-          className="text-muted-foreground font-medium wrap-anywhere"
-        >
+        <FieldTitle id={id} className="min-w-0 wrap-anywhere">
           {props.label}
-        </label>
+        </FieldTitle>
         <span className="font-semibold tabular-nums" aria-hidden>
           {display}
         </span>
       </div>
-      <input
-        id={id}
-        type="range"
+      <Slider
+        aria-labelledby={id}
+        aria-valuetext={display}
         min={props.min}
         max={props.max}
         step={props.step}
         value={value}
-        aria-valuetext={display}
-        onChange={(event) => change(event.currentTarget.valueAsNumber)}
-        className="accent-primary focus-visible:outline-ring h-8 w-full cursor-pointer focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-2"
+        onValueChange={change}
+        className="[&_[data-slot=slider-track]]:bg-muted-foreground/25 [&_[data-slot=slider-control]]:min-h-8 [&_[data-slot=slider-thumb]]:size-3.5"
       />
-    </div>
+    </Field>
   )
 }
 
@@ -115,14 +115,18 @@ function Element({
   switch (node.type) {
     case 'Card':
       return (
-        <div className="bg-card grid min-w-0 gap-4 rounded-xl border p-4">
+        <Card className="min-w-0">
           {node.props.title && (
-            <p className="m-0 text-sm font-semibold wrap-anywhere">
-              {node.props.title}
-            </p>
+            <CardHeader>
+              <CardTitle className="font-semibold wrap-anywhere">
+                {node.props.title}
+              </CardTitle>
+            </CardHeader>
           )}
-          <Nodes nodes={node.children} state={state} />
-        </div>
+          <CardContent className="grid min-w-0 gap-4">
+            <Nodes nodes={node.children} state={state} />
+          </CardContent>
+        </Card>
       )
     case 'Stack':
     case 'Row':
@@ -188,7 +192,7 @@ function Element({
       ) : null
     }
     case 'Divider':
-      return <hr className="border-border m-0" />
+      return <Separator />
     case 'Quiz':
       return <InteractiveMarkupQuiz node={node} />
     case 'Slider':

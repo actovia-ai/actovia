@@ -212,6 +212,16 @@
     "dev": "Dev"
   },
   "personality": {
+    "interactiveUI": {
+      "label": "Interactive UI",
+      "description": "調整回覆中使用視覺化或互動元件的頻率。",
+      "options": {
+        "auto": "自動",
+        "more": "更多",
+        "less": "較少",
+        "off": "關閉"
+      }
+    },
     "sections": {
       "style": "風格",
       "instructions": "指示",

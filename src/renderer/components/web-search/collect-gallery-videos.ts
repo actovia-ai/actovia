@@ -16,7 +16,7 @@ export interface GalleryVideo {
   views?: number
 }
 
-/** Collect video media across a turn's results: videos only, deduped by url. */
+/** Collect historical videos without an Interactive UI reference, deduped by url. */
 export function collectGalleryVideos(
   results: WebSearchResult[]
 ): GalleryVideo[] {
@@ -24,7 +24,7 @@ export function collectGalleryVideos(
   const seen = new Set<string>()
   for (const r of results) {
     for (const m of r.media ?? []) {
-      if (m.kind !== 'video') continue
+      if (m.kind !== 'video' || m.mediaRef) continue
       const url = m.url
       if (!url || seen.has(url)) continue
       seen.add(url)

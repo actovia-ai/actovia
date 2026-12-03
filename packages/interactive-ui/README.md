@@ -1,6 +1,6 @@
 # Interactive UI
 
-Interactive UI composes native components inside an Actovia assistant reply. The package owns the protocol and streaming compiler. Each platform can map the validated tree to its own components. Desktop and Web advertise `interactiveUI: 3` with the Chat request.
+Interactive UI composes native components inside an Actovia assistant reply. The package owns the protocol and streaming compiler. Desktop, Web, and iOS advertise `interactiveUI: 3` with the Chat request.
 
 ````markdown
 ```actovia-ui
@@ -24,4 +24,10 @@ V2 and v3 accept a strict, case-sensitive subset of XML-like tags. Text goes in 
 
 The system prompt asks the model to choose any useful composition after reviewing its evidence. Real media comes from search, and charts, banners and conceptual illustrations use layout and SVG primitives. Use an HTML/SVG/Canvas Artifact when a visual needs custom behavior. Interactive UI does not call image generation.
 
-The message store keeps the original text. Local control values survive appending text within the same mount and reset when history is reloaded. V1 and v2 requests still get a compatible prompt. iOS does not yet render the markup tree.
+The message store keeps the original text. Local control values survive appending text within the same mount and reset when history is reloaded. V1 and v2 requests still get a compatible prompt.
+
+The iOS app runs the bundled compiler in JavaScriptCore and renders the validated tree with SwiftUI. The compiler bundle lives in the iOS repository so chat history can render offline. Refresh it whenever the markup parser, registry, or expression language changes.
+
+```sh
+bun scripts/export-interactive-ui-compiler.mjs > ../ios/Sources/ChatFeature/Interactive/InteractiveUICompiler.js
+```

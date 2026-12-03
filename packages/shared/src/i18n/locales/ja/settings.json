@@ -212,6 +212,16 @@
     "dev": "Dev"
   },
   "personality": {
+    "interactiveUI": {
+      "label": "Interactive UI",
+      "description": "回答に図表や操作できる要素を表示する頻度を調整します。",
+      "options": {
+        "auto": "自動",
+        "more": "多め",
+        "less": "少なめ",
+        "off": "オフ"
+      }
+    },
     "sections": {
       "style": "スタイル",
       "instructions": "指示",

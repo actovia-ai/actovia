@@ -45,6 +45,45 @@ describe('getSystemPrompt', () => {
     expect(chat).toContain('Never call image_generation for Interactive UI')
   })
 
+  it('adapts the protocol to each Interactive UI preference', () => {
+    const auto = getSystemPrompt({ interactiveUI: 3 })
+    expect(auto).toBe(
+      getSystemPrompt({ interactiveUI: 3, interactiveUIIntensity: 'auto' })
+    )
+    expect(auto).toContain('Choose zero, one, or several blocks')
+
+    const more = getSystemPrompt({
+      interactiveUI: 3,
+      interactiveUIIntensity: 'more'
+    })
+    expect(more).toContain(
+      'give them separate blocks beside the relevant prose'
+    )
+    expect(more).toContain('including requests for a plain-text reply')
+    expect(more).toContain('<Media ref=')
+
+    const less = getSystemPrompt({
+      interactiveUI: 3,
+      interactiveUIIntensity: 'less'
+    })
+    expect(less).toContain('Start with prose or Markdown')
+    expect(less).toContain(
+      'when the user asks for a suitable visual or interaction'
+    )
+
+    const off = getSystemPrompt({
+      interactiveUI: 3,
+      interactiveUIIntensity: 'off'
+    })
+    expect(off).toContain('Do not emit actovia-ui fences')
+    expect(off).not.toContain('<interactive_ui>')
+    expect(off).not.toContain('<Media ref=')
+    expect(off).toContain('<interactive_blocks>')
+    expect(getSystemPrompt({ interactiveUIIntensity: 'more' })).not.toContain(
+      '<interactive_ui_preference>'
+    )
+  })
+
   it('shares human-facing Markdown defaults with the PM, separately from Chat citations and interactive blocks', () => {
     const chat = getSystemPrompt({})
     expect(chat).toContain(RESPONSE_FORMAT_PROMPT)

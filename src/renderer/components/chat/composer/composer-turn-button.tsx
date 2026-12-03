@@ -63,7 +63,6 @@ export function ComposerTurnButton({
   }
   return (
     <Button
-      variant="composer"
       size="icon"
       className="rounded-full"
       type="button"

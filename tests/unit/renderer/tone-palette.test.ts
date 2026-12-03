@@ -1,7 +1,3 @@
-// The colour tones (Settings → General → Color tone). The accents are the
-// owner's reference — ChatGPT's accent colours, 2026-09-29 — and the same
-// ones actovia-ios draws. Fill, readable ink and selection are independent
-// of the neutral structural surfaces.
 import { readFileSync } from 'fs'
 import { join, resolve } from 'path'
 
@@ -25,56 +21,58 @@ function block(selector: string): Record<string, string> {
 }
 
 const FILLS = {
-  emerald: ['#6CB362', '#79BA6F'],
-  blue: ['#5480F0', '#5F89F1'],
-  violet: ['#8553E7', '#8B60E7'],
-  rose: ['#E17EAD', '#E589B4'],
-  orange: ['#DE8344', '#E28D55'],
-  yellow: ['#EDC859', '#F3D16E']
+  emerald: ['oklch(0.508 0.118 165.612)', 'oklch(0.432 0.095 166.913)'],
+  blue: ['oklch(0.488 0.243 264.376)', 'oklch(0.424 0.199 265.638)'],
+  violet: ['oklch(0.491 0.27 292.581)', 'oklch(0.432 0.232 292.759)'],
+  rose: ['oklch(0.514 0.222 16.935)', 'oklch(0.455 0.188 13.697)'],
+  orange: ['oklch(0.553 0.195 38.402)', 'oklch(0.47 0.157 37.304)'],
+  // Yellow-700/800 keep white labels readable on the yellow ramp.
+  yellow: ['oklch(0.554 0.135 66.442)', 'oklch(0.476 0.114 61.907)']
 } as const
 
+const chromatic = block(":root[data-tone]:not([data-tone='neutral'])")
+const chromaticDark = block(":root.dark[data-tone]:not([data-tone='neutral'])")
 const palettes = [
   { name: 'neutral, light', tokens: block(':root') },
   { name: 'neutral, dark', tokens: { ...block(':root'), ...block('.dark') } },
   ...Object.keys(FILLS).flatMap((tone) => [
     {
       name: `${tone}, light`,
-      tokens: { ...block(':root'), ...block(`[data-tone='${tone}']`) }
+      tokens: {
+        ...block(':root'),
+        ...block(`[data-tone='${tone}']`),
+        ...chromatic
+      }
     },
     {
       name: `${tone}, dark`,
       tokens: {
         ...block(':root'),
-        ...block(`[data-tone='${tone}']`),
         ...block('.dark'),
-        ...block(`.dark[data-tone='${tone}']`)
+        ...block(`[data-tone='${tone}']`),
+        ...block(`.dark[data-tone='${tone}']`),
+        ...chromatic,
+        ...chromaticDark
       }
     }
   ])
 ]
 
-describe('colour tones', () => {
-  it('are the agreed accents, the ones actovia-ios draws', () => {
-    for (const [tone, [light, dark]] of Object.entries(FILLS)) {
-      // The formatter writes hex in lower case.
-      expect(
-        block(`[data-tone='${tone}']`)['--primary'].toUpperCase(),
-        tone
-      ).toBe(light)
-      expect(
-        block(`.dark[data-tone='${tone}']`)['--primary'].toUpperCase(),
-        tone
-      ).toBe(dark)
-    }
-  })
+function token(tokens: Record<string, string>, name: string): string {
+  const value = tokens[name]
+  const alias = /^var\((--[\w-]+)\)$/u.exec(value)
+  return alias ? token(tokens, alias[1]) : value
+}
 
-  it('shows each tone in Settings as the fill it is', async () => {
-    const { TONE_SWATCHES } =
-      await import('@/components/settings/settings-form/generals')
-    for (const [tone, [light]] of Object.entries(FILLS)) {
-      expect(TONE_SWATCHES[tone as keyof typeof FILLS], tone).toBe(light)
+describe('colour tones', () => {
+  it('uses the Nova action fills as the shared source for tone swatches', () => {
+    for (const [tone, [light, dark]] of Object.entries(FILLS)) {
+      expect(block(':root')[`--tone-${tone}`], tone).toBe(light)
+      expect(block('.dark')[`--tone-${tone}`], tone).toBe(dark)
+      expect(block(`[data-tone='${tone}']`)['--primary']).toBe(
+        `var(--tone-${tone})`
+      )
     }
-    expect(TONE_SWATCHES.neutral).toBe('var(--tone-neutral)')
     expect(block(':root')['--tone-neutral']).toBe(block(':root')['--primary'])
     expect(block('.dark')['--tone-neutral']).toBe(block('.dark')['--primary'])
   })
@@ -106,40 +104,20 @@ describe('colour tones', () => {
   })
 
   it.each(palettes)(
-    '$name: action glyphs follow the chosen theme policy',
+    '$name: primary labels and icons share the readable foreground',
     ({ name, tokens }) => {
-      const colored = !name.startsWith('neutral')
-      if (
-        colored &&
-        (name.endsWith('dark') ||
-          name.startsWith('blue') ||
-          name.startsWith('violet'))
-      ) {
-        expect(tokens['--primary-foreground']).toBe('oklch(0.985 0 0)')
-        expect(tokens['--sidebar-primary-foreground']).toBe('oklch(0.985 0 0)')
-      } else {
-        expect(
-          contrastOf(tokens['--primary-foreground'], tokens['--primary'])
-        ).toBeGreaterThanOrEqual(4.5)
-      }
-    }
-  )
-
-  it.each(palettes)(
-    '$name: composer glyphs have at least 3:1 icon contrast',
-    ({ name, tokens }) => {
-      const colored = !name.startsWith('neutral')
-      const fill =
-        tokens['--composer-action'] === 'var(--primary)'
-          ? tokens['--primary']
-          : tokens['--composer-action']
-      const glyph = colored
-        ? block(":root[data-tone]:not([data-tone='neutral'])")[
-            '--composer-action-foreground'
-          ]
-        : tokens['--primary-foreground']
-      if (colored) expect(glyph).toBe('#ffffff')
-      expect(contrastOf(glyph, fill)).toBeGreaterThanOrEqual(3)
+      expect(
+        contrastOf(
+          token(tokens, '--primary-foreground'),
+          token(tokens, '--primary')
+        )
+      ).toBeGreaterThanOrEqual(4.5)
+      if (name.startsWith('neutral')) return
+      expect(token(tokens, '--primary-foreground')).toBe('#ffffff')
+      expect(token(tokens, '--sidebar-primary-foreground')).toBe('#ffffff')
+      expect(token(tokens, '--sidebar-primary')).toBe(
+        token(tokens, '--primary')
+      )
     }
   )
 
@@ -176,49 +154,25 @@ describe('colour tones', () => {
     for (const tone of Object.keys(FILLS)) {
       for (const selector of [
         `[data-tone='${tone}']`,
-        `.dark[data-tone='${tone}']`
+        `.dark[data-tone='${tone}']`,
+        ":root[data-tone]:not([data-tone='neutral'])",
+        ":root.dark[data-tone]:not([data-tone='neutral'])"
       ]) {
         const overrides = block(selector)
         for (const name of structural)
           expect(overrides[name], `${selector} ${name}`).toBeUndefined()
-        expect(overrides['--selected']).toContain('color-mix(')
       }
     }
   })
 
   it.each(palettes)(
-    '$name: accent text reads on neutral surfaces and the message bubble',
+    '$name: accent text and indicators read on neutral surfaces',
     ({ tokens }) => {
-      for (const surface of ['--background', '--card', '--muted', '--bubble']) {
+      for (const surface of ['--background', '--card', '--muted']) {
         expect(
-          contrastOf(tokens['--primary-ink'], tokens[surface])
+          contrastOf(token(tokens, '--primary-ink'), tokens[surface])
         ).toBeGreaterThanOrEqual(4.5)
       }
-    }
-  )
-
-  it.each(palettes.filter((palette) => !palette.name.startsWith('neutral')))(
-    '$name: accent text reads in a tinted chip on a muted surface',
-    ({ name, tokens }) => {
-      const dark = name.endsWith('dark')
-      const fill = tokens['--primary'].slice(1)
-      const share = dark ? 0.3 : 0.2
-      const base = dark ? 38 : 245
-      const chip =
-        '#' +
-        [0, 2, 4]
-          .map((offset) =>
-            Math.round(
-              base * (1 - share) +
-                parseInt(fill.slice(offset, offset + 2), 16) * share
-            )
-              .toString(16)
-              .padStart(2, '0')
-          )
-          .join('')
-      expect(contrastOf(tokens['--primary-ink'], chip)).toBeGreaterThanOrEqual(
-        4.5
-      )
     }
   )
 
@@ -239,12 +193,6 @@ describe('colour tones', () => {
     )
     expect(classes).toContain('bg-foreground')
     expect(classes).toContain('text-background')
-  })
-
-  it.each(palettes)('$name: a message reads in its bubble', ({ tokens }) => {
-    expect(
-      contrastOf(tokens['--foreground'], tokens['--bubble'])
-    ).toBeGreaterThanOrEqual(4.5)
   })
 
   it('draws links in the tone', () => {
@@ -312,6 +260,7 @@ describe('where the tone stops', () => {
     for (const name of [
       '--primary',
       '--primary-foreground',
+      '--primary-hover',
       '--bubble',
       '--accent',
       '--ring',

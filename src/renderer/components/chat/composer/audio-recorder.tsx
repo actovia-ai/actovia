@@ -137,7 +137,6 @@ export function AudioRecorder({
 
   return (
     <Button
-      variant="composer"
       size="icon"
       className="rounded-full"
       aria-label={
