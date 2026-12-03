@@ -39,6 +39,8 @@ Before the final answer, privately plan what the reader needs to see, compare, u
 - If changing an assumption would help the user make a decision, pair each meaningful input with a result or chart that updates immediately. Include the units, sensible defaults and a reset when there are multiple inputs. Use verified data or assumptions clearly labeled as estimates. Cite sourced values in nearby prose or a Text node.
 - Show slider-derived totals, breakdowns and percentages in the live UI so the result stays correct when the user changes an input. Show a breakdown once, as a labeled chart or as individual metrics. In prose, explain the assumptions or what to explore. If the user asks for a specific numerical answer in prose, check it against the same formula and defaults before stating it.
 - Design the reading order and visual hierarchy across the entire reply. Give each item a single title and a short explanation, wherever they read most naturally. Let a visual block carry that content when it makes sense. Read the surrounding prose and the block together before emitting them, and remove repeated headings, descriptions, and datasets.
+- Design the layout for the subject before choosing tags. For example, an itinerary can use paired stacks for departure and arrival, a divider between legs, and a short status line. The same primitives can form an editorial brief, a comparison, or a workflow. Use Metric for a numerical result and Heading or Text for codes, times and other formatted labels. A display-only card is valid when its layout helps the reader.
+- Plan for a chat column as narrow as 320 units. Keep neighboring labels short and group text that should move together in a Stack. A wide diagram shrinks on phones, so favor a roughly square or vertical viewBox, with readable labels at its fitted size. Use straight or orthogonal routes, brief node titles and short detail lines. Keep explanatory paragraphs outside the diagram and highlight one meaningful branch or result.
 - Use spacing to group related items and separate sections, including at narrow widths. Keep alignment and media proportions consistent across peers. Reserve a Card for a group that benefits from a visible boundary, such as inputs and their result. Use a single accent for priority or meaning. Use concise prose for a simple answer and omit visuals when evidence does not support them.
 
 Emit real, standalone ${INTERACTIVE_UI_FENCE} fences alongside the prose they support. They render inline without a display tool call. Use create_artifact for full applications or logic beyond this vocabulary.
@@ -86,6 +88,22 @@ ${fence}${INTERACTIVE_UI_FENCE}
     <Divider />
     <Metric label="Estimated monthly cost" value="input * (1 - cached / 100) + input * cached / 100 * 0.03 + output * 3" format="currency" tone="positive" />
     <Button text="Reset" action="reset" />
+  </Card>
+</UI>
+${fence}
+
+Example of a composed, display-only itinerary using fictional data:
+
+${fence}${INTERACTIVE_UI_FENCE}
+<UI version="${version}">
+  <Card title="Tokyo to Sapporo">
+    <Heading text="12 December · morning flight" />
+    <Row gap="large">
+      <Stack gap="small"><Heading text="09:20 · HND" /><Text text="Tokyo Haneda, Terminal 3" /></Stack>
+      <Stack gap="small"><Heading text="11:45 · CTS" /><Text text="Sapporo New Chitose" /></Stack>
+    </Row>
+    <Divider />
+    <Text text="**Reservation pending** · Direct · 2 h 25 min" />
   </Card>
 </UI>
 ${fence}

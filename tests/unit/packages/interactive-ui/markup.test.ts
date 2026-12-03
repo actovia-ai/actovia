@@ -10,14 +10,16 @@ import {
 import { describe, expect, it } from 'vitest'
 
 describe('Interactive UI markup', () => {
-  it('compiles both prompt examples and evaluates the calculator against local defaults', () => {
+  it('compiles the prompt examples, including the calculator and composed itinerary', () => {
     const examples = MARKUP_UI_PROMPT.match(/```actovia-ui\n[\s\S]*?\n```/gu)!
-    expect(examples).toHaveLength(2)
-    const [comparison, ui] = examples.map((example) => {
+    expect(examples).toHaveLength(3)
+    const [comparison, ui, itinerary] = examples.map((example) => {
       const fence = readInteractiveUIFence(example)!
       return compileMarkupUI(fence.body, fence.closed)!
     })
     const chart = comparison.nodes[0].children[0]
+    const route = itinerary.nodes[0].children.find(({ type }) => type === 'Row')
+    expect(route?.children.map(({ type }) => type)).toEqual(['Stack', 'Stack'])
     expect(chart.type).toBe('BarChart')
     expect(chart.children).toHaveLength(3)
     const total = ui.nodes[0].children.find((node) => node.type === 'Metric')!
@@ -49,7 +51,7 @@ describe('Interactive UI markup', () => {
   it('compiles the media, diagram and quiz examples in v3', () => {
     const examples =
       MEDIA_UI_PROMPT.match(/```actovia-ui\n[\s\S]*?\n```/gu) ?? []
-    expect(examples).toHaveLength(4)
+    expect(examples).toHaveLength(5)
     for (const example of examples) {
       const fence = readInteractiveUIFence(example)!
       expect(compileMarkupUI(fence.body, fence.closed)).not.toBeNull()
