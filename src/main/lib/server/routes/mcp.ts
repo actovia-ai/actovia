@@ -43,7 +43,7 @@ const mcp = new Hono<{ Variables: Variables }>()
 const mcpServerSchema = z.object({
   name: z.string().min(1),
   description: z.string().optional().nullable(),
-  transportType: z.enum(['stdio', 'sse', 'streamable-http']).optional(),
+  transportType: z.enum(['stdio', 'streamable-http']).optional(),
   // stdio fields
   command: z.string().optional().nullable(),
   args: z.array(z.string()).optional().nullable(),
@@ -163,8 +163,9 @@ mcp.delete('/:id', async (c) => {
 // flow); the renderer shows a spinner meanwhile.
 mcp.post('/:id/authorize', async (c) => {
   const id = getRequiredParam(c, 'id')
+  let result
   try {
-    await startMcpAuthorization(id)
+    result = await startMcpAuthorization(id)
   } catch (err) {
     throw new AppError(
       ErrorCode.SERVICE_MCP_FAILED,
@@ -175,7 +176,7 @@ mcp.post('/:id/authorize', async (c) => {
   // next tool read reconnects with them.
   const server = await getMcpServerById(id)
   if (server) invalidateMcpCache(server.name)
-  return successResponse(c, { success: true })
+  return successResponse(c, { success: true, status: result.status })
 })
 
 // Sign out of a remote MCP server: forget its stored tokens and registration.

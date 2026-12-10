@@ -16,8 +16,20 @@ describe('getSystemPrompt', () => {
     expect(prompt).toContain('```actovia-ui')
     expect(prompt).toContain('<interactive_blocks>')
     expect(prompt).toContain('create_artifact')
-    expect(getSystemPrompt({ interactiveUI: 4 })).not.toContain(
+    expect(getSystemPrompt({ interactiveUI: 6 })).not.toContain(
       '<interactive_ui>'
+    )
+  })
+
+  it('gates icons and chart series by protocol version', () => {
+    expect(getSystemPrompt({ interactiveUI: 3 })).not.toContain('<Icon')
+    expect(getSystemPrompt({ interactiveUI: 4 })).toContain(
+      '<Icon name="plane" />'
+    )
+    expect(getSystemPrompt({ interactiveUI: 4 })).not.toContain('<Series')
+    expect(getSystemPrompt({ interactiveUI: 5 })).toContain('<Series')
+    expect(getSystemPrompt({ interactiveUI: 5 })).toContain(
+      '<Icon name="plane" />'
     )
   })
 

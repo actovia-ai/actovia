@@ -715,7 +715,60 @@
     }
   },
   "mcpServers": {
+    "appearance": {
+      "brand": "品牌",
+      "search": "搜尋品牌",
+      "empty": "找不到符合的品牌",
+      "label": "標誌",
+      "description": "選擇品牌，或使用公開官網的網站圖示。",
+      "website": "官網",
+      "invalid": "請輸入公開官網，例如 example.com。"
+    },
+    "directory": {
+      "guide": "串接指南",
+      "setupToken": "使用權杖設定",
+      "accessToken": "個人存取權杖",
+      "tokenHelp": "輸入 GitHub 個人存取權杖以連線至唯讀伺服器。",
+      "groups": {
+        "workspace": "工作協作",
+        "development": "開發工具",
+        "design": "設計與網站",
+        "business": "商業服務",
+        "travel": "旅遊"
+      },
+      "addCustom": "新增自訂伺服器",
+      "search": "搜尋 MCP 伺服器",
+      "installed": "已新增的伺服器",
+      "noMatches": "找不到符合的伺服器"
+    },
+    "recommendations": {
+      "gmail": "需要 Google Cloud OAuth 用戶端。",
+      "googleWorkspace": "Drive、日曆和文件需要 Google Cloud OAuth 用戶端。",
+      "outlook": "郵件工具透過 Microsoft Agent 365 設定。",
+      "github": "以唯讀方式查看儲存庫、提取要求和議題。",
+      "supabase": "以唯讀方式查詢 Supabase 專案和資料庫結構。",
+      "context7": "查找開發程式庫文件和程式碼範例。",
+      "vercel": "需要 Vercel 核准此用戶端。",
+      "figma": "只向 Figma MCP 目錄中的用戶端開放。",
+      "canva": "在 Canva 建立和編輯設計，並匯出素材。",
+      "cloudflare": "透過程式碼執行，廣泛存取 Cloudflare 各產品的 API。",
+      "booking": "搜尋住宿、景點、租車、航班和體驗，並前往 Booking.com 預訂。",
+      "hubspot": "在 HubSpot 查找並更新 CRM 聯絡人、公司和交易。",
+      "microsoftLearn": "搜尋 Microsoft 官方文件和產品指南。",
+      "stripe": "查看 Stripe 客戶、付款和帳單。",
+      "paypal": "透過 OAuth 連接 PayPal 服務及操作。",
+      "skyscanner": "官方 MCP 目前僅向獲批合作夥伴開放。",
+      "tripadvisor": "透過 Tripadvisor 查找並比較飯店、餐廳和景點。",
+      "ibkr": "查看已授權的投資組合和帳戶資料。",
+      "title": "推薦伺服器",
+      "linear": "查找 Linear 的議題和專案。使用唯讀伺服器。",
+      "notion": "查找頁面並處理 Notion 工作區中的內容。",
+      "sentry": "在 Sentry 中調查錯誤並查看效能。",
+      "added": "已新增"
+    },
     "serverCard": {
+      "local": "本機",
+      "remote": "遠端",
       "toolCount_other": "{{count}} 個工具",
       "editAria": "編輯伺服器",
       "deleteAria": "刪除伺服器",
@@ -730,7 +783,7 @@
       "signOut": "登出"
     },
     "intro": "註冊 <2>MCP</2> 伺服器（本機或遠端），然後切換開關以在聊天中啟用其工具。",
-    "activeSummary": "目前有來自 <strong>{{activeCount}} 個伺服器</strong>的 <strong>{{totalToolCount}} 個工具</strong>已啟用。",
+    "activeSummary": "已啟用伺服器 <strong>{{activeCount}}</strong> · 工具 <strong>{{totalToolCount}}</strong>",
     "tabs": {
       "servers": "伺服器",
       "json": "JSON"
@@ -752,8 +805,7 @@
         "description": "連接 MCP 伺服器的方式",
         "options": {
           "stdio": "Stdio（本機指令）",
-          "streamableHttp": "Streamable HTTP（遠端）",
-          "sse": "SSE（遠端，舊版）"
+          "streamableHttp": "Streamable HTTP（遠端）"
         }
       },
       "name": {
@@ -802,7 +854,8 @@
       "reenterFields": "請重新輸入以下項目：已儲存的值已被清除或無法讀取：{{fields}}"
     },
     "json": {
-      "description": "目前設定的唯讀檢視。請至「伺服器」分頁進行變更。"
+      "preview": "預覽 JSON",
+      "description": "唯讀預覽目前的伺服器設定。已儲存的密鑰會被遮蔽。"
     },
     "toast": {
       "invalidHeaders": "標頭 JSON 格式無效",

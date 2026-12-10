@@ -1,8 +1,10 @@
 import { fetcher } from '@actovia/shared/utils/http'
 
+import { presenceHeaders } from '@/lib/presence'
+
 const BASE = '/api/v1/mcp'
 
-export type McpTransportType = 'stdio' | 'sse' | 'streamable-http'
+export type McpTransportType = 'stdio' | 'streamable-http'
 
 /**
  * A remote server's OAuth state (see `/api/v1/mcp/:id/authorize`):
@@ -72,9 +74,15 @@ export const deleteMcpServerApi = (id: string) =>
  * the user has approved and tokens are stored (it is held for the length of the
  * flow), or rejects if they deny / it times out.
  */
-export const authorizeMcpServerApi = (id: string) =>
-  fetcher<{ success: true }>(`${BASE}/${id}/authorize`, { method: 'POST' })
+export const authorizeMcpServerApi = async (id: string) =>
+  fetcher<{ success: true; status: 'authorized' | 'ready' }>(
+    `${BASE}/${id}/authorize`,
+    { method: 'POST', headers: await presenceHeaders() }
+  )
 
 /** Sign out of a remote server: clears its stored OAuth tokens. */
-export const signOutMcpServerApi = (id: string) =>
-  fetcher<void>(`${BASE}/${id}/authorize`, { method: 'DELETE' })
+export const signOutMcpServerApi = async (id: string) =>
+  fetcher<void>(`${BASE}/${id}/authorize`, {
+    method: 'DELETE',
+    headers: await presenceHeaders()
+  })

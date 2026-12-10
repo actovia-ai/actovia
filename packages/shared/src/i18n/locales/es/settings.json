@@ -717,7 +717,60 @@
     }
   },
   "mcpServers": {
+    "appearance": {
+      "brand": "Marca",
+      "search": "Buscar marcas",
+      "empty": "No se encontraron marcas",
+      "label": "Logotipo",
+      "description": "Elige una marca o usa el favicon de un sitio web público.",
+      "website": "Sitio web",
+      "invalid": "Introduce un sitio web público, como example.com."
+    },
+    "directory": {
+      "guide": "Guía de configuración",
+      "setupToken": "Configurar con un token",
+      "accessToken": "Token de acceso personal",
+      "tokenHelp": "Introduce un token personal de GitHub para el servidor de solo lectura.",
+      "groups": {
+        "workspace": "Espacio de trabajo",
+        "development": "Desarrollo",
+        "design": "Diseño y web",
+        "business": "Negocio",
+        "travel": "Viajes"
+      },
+      "addCustom": "Añadir servidor personalizado",
+      "search": "Buscar servidores MCP",
+      "installed": "Servidores instalados",
+      "noMatches": "No se encontraron servidores"
+    },
+    "recommendations": {
+      "gmail": "Gmail requiere un cliente OAuth de Google Cloud.",
+      "googleWorkspace": "Drive, Calendar y Docs requieren un cliente OAuth de Google Cloud.",
+      "outlook": "Las herramientas de correo se aprovisionan con Microsoft Agent 365.",
+      "github": "Consulta repositorios, solicitudes de incorporación e incidencias en modo de solo lectura.",
+      "supabase": "Consulta esquemas y proyectos de Supabase en modo de solo lectura.",
+      "context7": "Busca documentación de bibliotecas y ejemplos de código.",
+      "vercel": "Vercel admite clientes aprobados.",
+      "figma": "Figma admite clientes de su catálogo MCP.",
+      "canva": "Crea y edita diseños y exporta recursos desde Canva.",
+      "cloudflare": "Acceso amplio a las API de los productos de Cloudflare mediante ejecución de código.",
+      "booking": "Busca alojamientos, atracciones, coches de alquiler, vuelos y experiencias; reserva en Booking.com.",
+      "hubspot": "Busca y actualiza contactos, empresas y acuerdos de CRM en HubSpot.",
+      "microsoftLearn": "Busca documentación oficial y guías de productos de Microsoft.",
+      "stripe": "Consulta clientes, pagos y facturas de Stripe.",
+      "paypal": "Accede a servicios y operaciones de PayPal mediante OAuth.",
+      "skyscanner": "El acceso oficial al MCP está disponible para socios aprobados.",
+      "tripadvisor": "Descubre y compara hoteles, restaurantes y atracciones con Tripadvisor.",
+      "ibkr": "Consulta los datos autorizados de tu cartera y cuenta.",
+      "title": "Servidores recomendados",
+      "linear": "Busca incidencias y proyectos en Linear con el servidor de solo lectura.",
+      "notion": "Busca páginas y trabaja con el contenido de tu espacio de Notion.",
+      "sentry": "Investiga errores y revisa el rendimiento en Sentry.",
+      "added": "Añadido"
+    },
     "serverCard": {
+      "local": "Local",
+      "remote": "Remoto",
       "toolCount_one": "{{count}} herramienta",
       "toolCount_other": "{{count}} herramientas",
       "editAria": "Editar servidor",
@@ -733,7 +786,7 @@
       "signOut": "Cerrar sesión"
     },
     "intro": "Registre servidores <2>MCP</2> (locales o remotos) y luego active el interruptor para habilitar sus herramientas en el chat.",
-    "activeSummary": "Actualmente hay <strong>{{totalToolCount}} herramientas</strong> activas de <strong>{{activeCount}} servidores</strong>.",
+    "activeSummary": "Servidores activos <strong>{{activeCount}}</strong> · Herramientas <strong>{{totalToolCount}}</strong>",
     "tabs": {
       "servers": "Servidores",
       "json": "JSON"
@@ -755,8 +808,7 @@
         "description": "Cómo conectarse al servidor MCP",
         "options": {
           "stdio": "Stdio (comando local)",
-          "streamableHttp": "HTTP en streaming (remoto)",
-          "sse": "SSE (remoto, obsoleto)"
+          "streamableHttp": "HTTP en streaming (remoto)"
         }
       },
       "name": {
@@ -805,7 +857,8 @@
       "reenterFields": "Vuelva a introducirlos: los valores guardados se borraron o no se pueden leer: {{fields}}"
     },
     "json": {
-      "description": "Vista de solo lectura de la configuración actual. Use la pestaña Servidores para hacer cambios."
+      "preview": "Vista previa de JSON",
+      "description": "Configuración de servidores de solo lectura. Los secretos guardados están enmascarados."
     },
     "toast": {
       "invalidHeaders": "JSON de encabezados no válido",

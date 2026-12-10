@@ -2,7 +2,6 @@ import { McpTools } from '@actovia/shared/types/ai'
 import type { AgentTool, AgentToolResult } from '@earendil-works/pi-agent-core'
 import { UnauthorizedError } from '@modelcontextprotocol/sdk/client/auth.js'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { McpError } from '@modelcontextprotocol/sdk/types.js'
@@ -17,7 +16,11 @@ import { logger } from '../logger'
 import { stackFramesOf } from '../logger/record'
 import { mcpDecryptFailures } from '../secrets/at-rest'
 import { normalizeMcpServer } from './mcp-normalize'
-import { connectionAuthProvider, isRemoteMcpServer } from './mcp-oauth/flow'
+import {
+  connectionAuthProvider,
+  isRemoteMcpServer,
+  mcpOAuthFetch
+} from './mcp-oauth/flow'
 import type { McpOAuthProvider } from './mcp-oauth/provider'
 import { hasMcpOAuthTokens, markMcpOAuthRequired } from './mcp-oauth/store'
 import { prepareStdioSpawn } from './mcp-stdio-env'
@@ -25,6 +28,7 @@ import { validateToolArgs } from './utils/tool-validation'
 
 // Cache stores tools, client, and a timestamp for TTL-based expiration.
 interface CachedMcp {
+  serverName: string
   tools: McpTools
   client: Client
   cachedAt: number
@@ -32,11 +36,19 @@ interface CachedMcp {
 const mcpCache = new Map<string, CachedMcp>()
 const CACHE_TTL_MS = 5 * 60 * 1000 // 5 minutes
 
+function isMcpAuthenticationFailure(error: unknown) {
+  return (
+    error instanceof UnauthorizedError ||
+    (error instanceof Error && 'code' in error && error.code === 401)
+  )
+}
+
 /** Upstream error text can include request headers, URLs and response bodies. */
 function mcpErrorFields(error: unknown) {
   return {
-    reason:
-      error instanceof UnauthorizedError ? 'unauthorized' : 'request_failed',
+    reason: isMcpAuthenticationFailure(error)
+      ? 'unauthorized'
+      : 'request_failed',
     rpcCode: error instanceof McpError ? error.code : undefined,
     'exception.stacktrace': stackFramesOf(error)
   }
@@ -44,24 +56,24 @@ function mcpErrorFields(error: unknown) {
 
 /** Close and remove a single server from cache. */
 export async function invalidateMcpCache(serverName: string) {
-  const cached = mcpCache.get(serverName)
-  if (cached) {
+  for (const [id, cached] of mcpCache) {
+    if (cached.serverName !== serverName) continue
     cached.client.close().catch((err) => {
       logger.warn('mcp', 'Failed to close MCP client', {
         server: serverName,
         ...mcpErrorFields(err)
       })
     })
-    mcpCache.delete(serverName)
+    mcpCache.delete(id)
   }
 }
 
 /** Close all connections and clear the entire cache. */
 export async function invalidateAllMcpCache() {
-  for (const [name, cached] of mcpCache) {
+  for (const cached of mcpCache.values()) {
     cached.client.close().catch((err) => {
       logger.warn('mcp', 'Failed to close MCP client', {
-        server: name,
+        server: cached.serverName,
         ...mcpErrorFields(err)
       })
     })
@@ -70,8 +82,8 @@ export async function invalidateAllMcpCache() {
 }
 
 /**
- * The transport a server is configured for — and nothing else. An http / sse
- * server without a url is an error, never a stdio fallback (a stale
+ * The transport a server is configured for — and nothing else. A Streamable
+ * HTTP server without a url is an error, never a stdio fallback (a stale
  * `command` left from an earlier stdio setup would be spawned); a stdio
  * server needs a command (re-review S2 N1).
  *
@@ -94,19 +106,25 @@ export async function createTransport(
     ? { headers: normalized.headers as Record<string, string> }
     : undefined
 
-  if (type === 'streamable-http' || type === 'sse') {
+  if (type === 'streamable-http') {
     if (!normalized.url?.trim()) {
       throw new Error(`MCP server "${normalized.name}" has no url`)
     }
-    return type === 'sse'
-      ? new SSEClientTransport(new URL(normalized.url), {
-          authProvider,
-          requestInit
-        })
-      : new StreamableHTTPClientTransport(new URL(normalized.url), {
-          authProvider,
-          requestInit
-        })
+    const url = new URL(normalized.url)
+    const options = {
+      authProvider,
+      requestInit,
+      ...(authProvider
+        ? {
+            fetch: mcpOAuthFetch(url, {
+              serverId: normalized.id,
+              resourceHeaders: requestInit?.headers,
+              authProvider
+            })
+          }
+        : {})
+    }
+    return new StreamableHTTPClientTransport(url, options)
   }
 
   if (type !== 'stdio') {
@@ -159,29 +177,26 @@ function connectable(servers: McpServer[]): McpServer[] {
 }
 
 async function connectMcpServer(server: McpServer): Promise<McpTools> {
-  const cached = mcpCache.get(server.name)
+  const cached = mcpCache.get(server.id)
   if (cached && Date.now() - cached.cachedAt < CACHE_TTL_MS) {
     return cached.tools
   }
   // Expired entry — close stale connection before reconnecting
   if (cached) {
     cached.client.close().catch(() => {})
-    mcpCache.delete(server.name)
+    mcpCache.delete(server.id)
   }
 
   // A remote server (including a legacy `npx mcp-remote <url>` row, which
   // `normalizeMcpServer` presents as Streamable-HTTP) connects through the
-  // native transport. The OAuth provider is attached — WITHOUT needing
-  // pre-existing tokens — unless the row carries its own Authorization header
-  // (a plain Bearer-token remote server, which must keep working untouched).
-  // The provider reuses saved tokens and refreshes them silently. A server is
-  // marked as requiring OAuth only after its own 401 challenge; open remote
-  // servers do not get a misleading authorization prompt.
+  // native transport. Without an existing session, probe without an OAuth
+  // provider so a background tool lookup cannot register a client before a
+  // real loopback callback is listening.
   const normalized = normalizeMcpServer(server)
+  const canUseOAuth =
+    isRemoteMcpServer(normalized) && !hasAuthorizationHeader(normalized)
   const authProvider =
-    isRemoteMcpServer(normalized) &&
-    (!hasAuthorizationHeader(normalized) ||
-      (await hasMcpOAuthTokens(normalized.id)))
+    canUseOAuth && (await hasMcpOAuthTokens(normalized.id))
       ? connectionAuthProvider(normalized)
       : undefined
   const transport = await createTransport(server, authProvider)
@@ -198,7 +213,7 @@ async function connectMcpServer(server: McpServer): Promise<McpTools> {
       return tools
     } catch (error) {
       await client.close().catch(() => {})
-      if (authProvider && error instanceof UnauthorizedError) {
+      if (canUseOAuth && isMcpAuthenticationFailure(error)) {
         await markMcpOAuthRequired(normalized.id)
       }
       throw error
@@ -238,7 +253,7 @@ async function connectMcpServer(server: McpServer): Promise<McpTools> {
                 ...mcpErrorFields(error)
               })
             }
-            if (authProvider && error instanceof UnauthorizedError) {
+            if (canUseOAuth && isMcpAuthenticationFailure(error)) {
               await markMcpOAuthRequired(normalized.id)
             }
             throw error
@@ -287,15 +302,16 @@ async function connectMcpServer(server: McpServer): Promise<McpTools> {
     description: server.description || undefined,
     tools: agentTools
   }
-  mcpCache.set(server.name, { tools, client, cachedAt: Date.now() })
+  mcpCache.set(server.id, {
+    serverName: server.name,
+    tools,
+    client,
+    cachedAt: Date.now()
+  })
   return tools
 }
 
-/**
- * Get MCP tools for all active servers from the registry.
- */
-export async function getMcpTools(): Promise<McpTools[]> {
-  const servers = await getAllMcpServers()
+async function connectMcpServers(servers: McpServer[]): Promise<McpTools[]> {
   const active = connectable(servers)
   if (active.length === 0) return []
 
@@ -317,6 +333,21 @@ export async function getMcpTools(): Promise<McpTools[]> {
       (r): r is PromiseFulfilledResult<McpTools> => r.status === 'fulfilled'
     )
     .map((r) => r.value)
+}
+
+/**
+ * Get MCP tools for all active servers from the registry.
+ */
+export async function getMcpTools(): Promise<McpTools[]> {
+  return connectMcpServers(await getAllMcpServers())
+}
+
+/** Get MCP tools for selected servers, resolved by their stable registry ids. */
+export async function getMcpToolsByIds(ids: string[]): Promise<McpTools[]> {
+  if (ids.length === 0) return []
+  const selected = new Set(ids)
+  const servers = await getAllMcpServers()
+  return connectMcpServers(servers.filter((server) => selected.has(server.id)))
 }
 
 /**
@@ -325,25 +356,5 @@ export async function getMcpTools(): Promise<McpTools[]> {
 export async function getMcpToolsByNames(names: string[]): Promise<McpTools[]> {
   if (names.length === 0) return []
   const servers = await getMcpServersByNames(names)
-  const active = connectable(servers)
-  if (active.length === 0) return []
-
-  const results = await Promise.allSettled(
-    active.map((s) => connectMcpServer(s))
-  )
-
-  results.forEach((r, i) => {
-    if (r.status === 'rejected') {
-      logger.error('mcp', 'Failed to connect MCP server', {
-        server: active[i].name,
-        ...mcpErrorFields(r.reason)
-      })
-    }
-  })
-
-  return results
-    .filter(
-      (r): r is PromiseFulfilledResult<McpTools> => r.status === 'fulfilled'
-    )
-    .map((r) => r.value)
+  return connectMcpServers(servers)
 }

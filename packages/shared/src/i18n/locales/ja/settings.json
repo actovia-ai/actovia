@@ -715,7 +715,60 @@
     }
   },
   "mcpServers": {
+    "appearance": {
+      "brand": "ブランド",
+      "search": "ブランドを検索",
+      "empty": "ブランドが見つかりません",
+      "label": "ロゴ",
+      "description": "ブランドを選ぶか、公開ウェブサイトのファビコンを使用します。",
+      "website": "ウェブサイト",
+      "invalid": "example.com のような公開ウェブサイトを入力してください。"
+    },
+    "directory": {
+      "guide": "設定ガイド",
+      "setupToken": "トークンで設定",
+      "accessToken": "個人アクセストークン",
+      "tokenHelp": "読み取り専用サーバー用の GitHub 個人アクセストークンを入力してください。",
+      "groups": {
+        "workspace": "ワークスペース",
+        "development": "開発",
+        "design": "デザインとウェブ",
+        "business": "ビジネス",
+        "travel": "旅行"
+      },
+      "addCustom": "カスタムサーバーを追加",
+      "search": "MCP サーバーを検索",
+      "installed": "追加済みのサーバー",
+      "noMatches": "一致するサーバーがありません"
+    },
+    "recommendations": {
+      "gmail": "Gmail には Google Cloud の OAuth クライアントが必要です。",
+      "googleWorkspace": "Drive、カレンダー、Docs には Google Cloud の OAuth クライアントが必要です。",
+      "outlook": "メールツールは Microsoft Agent 365 から提供されます。",
+      "github": "リポジトリ、プルリクエスト、Issue を読み取り専用で確認します。",
+      "supabase": "Supabase のスキーマやプロジェクトを読み取り専用で照会します。",
+      "context7": "ライブラリのドキュメントやコード例を探します。",
+      "vercel": "Vercel は承認済みクライアントにアクセスを許可します。",
+      "figma": "Figma は MCP カタログ掲載のクライアントにアクセスを許可します。",
+      "canva": "Canva でデザインを作成・編集し、アセットをエクスポートします。",
+      "cloudflare": "コード実行を通じて Cloudflare 製品全体の API に幅広くアクセスします。",
+      "booking": "宿泊施設、観光スポット、レンタカー、フライト、体験を検索し、Booking.com で予約できます。",
+      "hubspot": "HubSpot で CRM の連絡先、会社、取引を検索・更新します。",
+      "microsoftLearn": "Microsoft の公式ドキュメントや製品ガイドを検索します。",
+      "stripe": "Stripe の顧客、支払い、請求書を確認します。",
+      "paypal": "OAuth を使って PayPal のサービスや操作に接続します。",
+      "skyscanner": "公式 MCP は承認されたパートナーのみ利用できます。",
+      "tripadvisor": "Tripadvisor でホテル、レストラン、観光スポットを検索・比較します。",
+      "ibkr": "許可されたポートフォリオと口座の情報を確認します。",
+      "title": "おすすめのサーバー",
+      "linear": "Linear の課題やプロジェクトを検索します。読み取り専用サーバーを使用します。",
+      "notion": "Notion ワークスペースでページを探し、コンテンツを扱います。",
+      "sentry": "Sentry でエラーを調査し、パフォーマンスを確認します。",
+      "added": "追加済み"
+    },
     "serverCard": {
+      "local": "ローカル",
+      "remote": "リモート",
       "toolCount_other": "{{count}}個のツール",
       "editAria": "サーバーを編集",
       "deleteAria": "サーバーを削除",
@@ -730,7 +783,7 @@
       "signOut": "サインアウト"
     },
     "intro": "<2>MCP</2>サーバー(ローカルまたはリモート)を登録し、スイッチを切り替えてチャットでそのツールを有効にします。",
-    "activeSummary": "現在<strong>{{activeCount}}個のサーバー</strong>から<strong>{{totalToolCount}}個のツール</strong>が有効です。",
+    "activeSummary": "有効なサーバー <strong>{{activeCount}}</strong> · ツール <strong>{{totalToolCount}}</strong>",
     "tabs": {
       "servers": "サーバー",
       "json": "JSON"
@@ -752,8 +805,7 @@
         "description": "MCPサーバーへの接続方法",
         "options": {
           "stdio": "Stdio(ローカルコマンド)",
-          "streamableHttp": "Streamable HTTP(リモート)",
-          "sse": "SSE(リモート・レガシー)"
+          "streamableHttp": "Streamable HTTP(リモート)"
         }
       },
       "name": {
@@ -802,7 +854,8 @@
       "reenterFields": "次の値をもう一度入力してください。保存済みの値は消去されたか、読み取れません: {{fields}}"
     },
     "json": {
-      "description": "現在の設定の読み取り専用表示です。変更を行うには「サーバー」タブを使用してください。"
+      "preview": "JSON プレビュー",
+      "description": "サーバー設定の読み取り専用表示です。保存済みのシークレットはマスクされます。"
     },
     "toast": {
       "invalidHeaders": "ヘッダーのJSONが無効です",

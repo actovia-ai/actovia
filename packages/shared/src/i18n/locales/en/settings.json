@@ -717,7 +717,60 @@
     }
   },
   "mcpServers": {
+    "appearance": {
+      "brand": "Brand",
+      "search": "Search brands",
+      "empty": "No brands found",
+      "label": "Logo",
+      "description": "Choose a brand or use the favicon from a public website.",
+      "website": "Website",
+      "invalid": "Enter a public website such as example.com."
+    },
+    "directory": {
+      "guide": "Setup guide",
+      "setupToken": "Set up with a token",
+      "accessToken": "Personal access token",
+      "tokenHelp": "Enter a GitHub personal access token for the read-only server.",
+      "groups": {
+        "workspace": "Workspace",
+        "development": "Development",
+        "design": "Design & web",
+        "travel": "Travel",
+        "business": "Business"
+      },
+      "addCustom": "Add custom server",
+      "search": "Search MCP servers",
+      "installed": "Installed servers",
+      "noMatches": "No matching servers"
+    },
+    "recommendations": {
+      "gmail": "Gmail requires a Google Cloud OAuth client.",
+      "googleWorkspace": "Drive, Calendar and Docs require a Google Cloud OAuth client.",
+      "outlook": "Mail tools are provisioned through Microsoft Agent 365.",
+      "github": "Browse repositories, pull requests and issues in read-only mode.",
+      "supabase": "Inspect schemas and query Supabase projects in read-only mode.",
+      "context7": "Look up library documentation and code examples.",
+      "vercel": "Vercel grants access to approved clients.",
+      "figma": "Figma grants access to clients in its MCP catalog.",
+      "canva": "Create and edit designs, then export assets from Canva.",
+      "cloudflare": "Broad API access across Cloudflare's products through code execution.",
+      "booking": "Search stays, attractions, rental cars, flights and experiences; book on Booking.com.",
+      "hubspot": "Find and update CRM contacts, companies and deals in HubSpot.",
+      "microsoftLearn": "Search official Microsoft documentation and product guides.",
+      "stripe": "Look up Stripe customers, payments and invoices.",
+      "paypal": "Connect PayPal services and operations through OAuth.",
+      "skyscanner": "Official MCP access is available to approved partners.",
+      "tripadvisor": "Discover and compare hotels, restaurants and attractions with Tripadvisor.",
+      "ibkr": "View your authorized portfolio and account data.",
+      "title": "Recommended servers",
+      "linear": "Find issues and projects in Linear. Uses the read-only server.",
+      "notion": "Find pages and work with content in your Notion workspace.",
+      "sentry": "Investigate errors and review performance in Sentry.",
+      "added": "Added"
+    },
     "serverCard": {
+      "local": "Local",
+      "remote": "Remote",
       "toolCount_one": "{{count}} tool",
       "toolCount_other": "{{count}} tools",
       "editAria": "Edit server",
@@ -733,7 +786,7 @@
       "signOut": "Sign out"
     },
     "intro": "Register <2>MCP</2> servers (local or remote), then toggle the switch to enable their tools in chat.",
-    "activeSummary": "Currently <strong>{{totalToolCount}} tools</strong> from <strong>{{activeCount}} servers</strong> active.",
+    "activeSummary": "Active servers <strong>{{activeCount}}</strong> · Tools <strong>{{totalToolCount}}</strong>",
     "tabs": {
       "servers": "Servers",
       "json": "JSON"
@@ -755,8 +808,7 @@
         "description": "How to connect to the MCP server",
         "options": {
           "stdio": "Stdio (Local Command)",
-          "streamableHttp": "Streamable HTTP (Remote)",
-          "sse": "SSE (Remote Legacy)"
+          "streamableHttp": "Streamable HTTP (Remote)"
         }
       },
       "name": {
@@ -805,7 +857,8 @@
       "reenterFields": "Enter these again — the saved values were cleared or can’t be read: {{fields}}"
     },
     "json": {
-      "description": "Read-only view of current configuration. Use the Servers tab to make changes."
+      "preview": "Preview JSON",
+      "description": "Read-only view of your server configuration. Saved secrets are masked."
     },
     "toast": {
       "invalidHeaders": "Invalid headers JSON",

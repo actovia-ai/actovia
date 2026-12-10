@@ -52,10 +52,12 @@ const GROUP_POSTS =
 /** Deleting a group deletes its scheduled tasks with it. */
 const GROUP_ROW = /^\/api\/v1\/philharmonic\/conversations\/[^/]+\/?$/u
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+const MCP_AUTHORIZATION = /^\/api\/v1\/mcp\/[^/]+\/authorize$/u
 
 export function needsPresenceFor(path: string, method: string): boolean {
   if (needsPresence(path)) return true
   if (SAFE_METHODS.has(method.toUpperCase())) return false
+  if (MCP_AUTHORIZATION.test(path)) return true
   if (GROUP_POSTS.test(path)) return true
   if (method.toUpperCase() === 'DELETE' && GROUP_ROW.test(path)) return true
   return WRITE_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))

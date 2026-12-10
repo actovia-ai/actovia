@@ -715,7 +715,60 @@
     }
   },
   "mcpServers": {
+    "appearance": {
+      "brand": "品牌",
+      "search": "搜索品牌",
+      "empty": "没有匹配的品牌",
+      "label": "标志",
+      "description": "选择品牌，或使用公开官网的网站图标。",
+      "website": "官网",
+      "invalid": "请输入公开官网，例如 example.com。"
+    },
+    "directory": {
+      "guide": "接入指南",
+      "setupToken": "使用令牌配置",
+      "accessToken": "个人访问令牌",
+      "tokenHelp": "输入 GitHub 个人访问令牌以连接只读服务器。",
+      "groups": {
+        "workspace": "办公协作",
+        "development": "开发工具",
+        "design": "设计与网站",
+        "business": "商业服务",
+        "travel": "旅行"
+      },
+      "addCustom": "添加自定义服务器",
+      "search": "搜索 MCP 服务器",
+      "installed": "已添加的服务器",
+      "noMatches": "没有匹配的服务器"
+    },
+    "recommendations": {
+      "gmail": "需要 Google Cloud OAuth 客户端。",
+      "googleWorkspace": "Drive、日历和文档需要 Google Cloud OAuth 客户端。",
+      "outlook": "邮件工具通过 Microsoft Agent 365 配置。",
+      "github": "以只读方式查看仓库、拉取请求和议题。",
+      "supabase": "以只读方式查询 Supabase 项目和数据库结构。",
+      "context7": "查找开发库文档和代码示例。",
+      "vercel": "需要 Vercel 批准此客户端。",
+      "figma": "仅向 Figma MCP 目录中的客户端开放。",
+      "canva": "在 Canva 中创建和编辑设计，并导出素材。",
+      "cloudflare": "通过代码执行，广泛访问 Cloudflare 各产品的 API。",
+      "booking": "搜索住宿、景点、租车、航班和体验项目，并前往 Booking.com 预订。",
+      "hubspot": "在 HubSpot 中查找并更新 CRM 联系人、公司和交易。",
+      "microsoftLearn": "搜索 Microsoft 官方文档和产品指南。",
+      "stripe": "查看 Stripe 客户、支付和账单。",
+      "paypal": "通过 OAuth 连接 PayPal 服务并执行相关操作。",
+      "skyscanner": "官方 MCP 目前仅向获批合作伙伴开放。",
+      "tripadvisor": "通过 Tripadvisor 查找并比较酒店、餐厅和景点。",
+      "ibkr": "查看已授权的投资组合和账户数据。",
+      "title": "推荐服务器",
+      "linear": "查找 Linear 的工单和项目。使用只读服务器。",
+      "notion": "查找页面并处理 Notion 工作区的内容。",
+      "sentry": "在 Sentry 中排查错误并查看性能。",
+      "added": "已添加"
+    },
     "serverCard": {
+      "local": "本地",
+      "remote": "远程",
       "toolCount_other": "{{count}} 个工具",
       "editAria": "编辑服务器",
       "deleteAria": "删除服务器",
@@ -730,7 +783,7 @@
       "signOut": "退出登录"
     },
     "intro": "注册 <2>MCP</2> 服务器（本地或远程），然后打开开关，即可在聊天中启用其工具。",
-    "activeSummary": "当前有来自 <strong>{{activeCount}} 个服务器</strong>的 <strong>{{totalToolCount}} 个工具</strong>已启用。",
+    "activeSummary": "已启用服务器 <strong>{{activeCount}}</strong> · 工具 <strong>{{totalToolCount}}</strong>",
     "tabs": {
       "servers": "服务器",
       "json": "JSON"
@@ -752,8 +805,7 @@
         "description": "连接 MCP 服务器的方式",
         "options": {
           "stdio": "Stdio（本地命令）",
-          "streamableHttp": "Streamable HTTP（远程）",
-          "sse": "SSE（远程，旧版）"
+          "streamableHttp": "Streamable HTTP（远程）"
         }
       },
       "name": {
@@ -802,7 +854,8 @@
       "reenterFields": "请重新输入以下项目——已保存的值已被清除或无法读取：{{fields}}"
     },
     "json": {
-      "description": "当前配置的只读视图。请在“服务器”标签页中进行更改。"
+      "preview": "预览 JSON",
+      "description": "只读预览当前服务器配置。已保存的密钥会被遮盖。"
     },
     "toast": {
       "invalidHeaders": "请求头 JSON 无效",

@@ -240,13 +240,19 @@ export function useChat(options: UseChatOptions): UseChatHelpers {
       setMessages(newMessages)
 
       const prepare = prepareBodyRef.current
+      const requestBody = {
+        ...extraBodyRef.current,
+        ...(opts.mcpServerIds?.length
+          ? { mcpServerIds: opts.mcpServerIds }
+          : {})
+      }
       const body = prepare
         ? prepare({
             id,
             messages: newMessages,
-            body: extraBodyRef.current
+            body: requestBody
           })
-        : { id, messages: newMessages, ...extraBodyRef.current }
+        : { id, messages: newMessages, ...requestBody }
 
       startStream({
         chatId: id,

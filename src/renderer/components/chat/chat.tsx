@@ -110,6 +110,8 @@ export function Chat({
       message: messages.at(-1),
       protocol: 2,
       interactiveUI: MEDIA_UI_VERSION,
+      interactiveUIIcons: true,
+      interactiveUIChartSeries: true,
       advancedTools: getAdvancedTools(),
       reasoningEffort: getReasoningEffort()
     }),

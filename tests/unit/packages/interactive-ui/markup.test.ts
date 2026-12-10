@@ -4,8 +4,10 @@ import {
   readInteractiveUIFence
 } from '@actovia-ai/interactive-ui'
 import {
+  ICON_UI_PROMPT,
   MARKUP_UI_PROMPT,
-  MEDIA_UI_PROMPT
+  MEDIA_UI_PROMPT,
+  SERIES_UI_PROMPT
 } from '@actovia-ai/interactive-ui/prompt'
 import { describe, expect, it } from 'vitest'
 
@@ -58,6 +60,27 @@ describe('Interactive UI markup', () => {
     }
   })
 
+  it('compiles the v4 examples and preserves semantic icon attributes', () => {
+    const examples =
+      ICON_UI_PROMPT.match(/```actovia-ui\n[\s\S]*?\n```/gu) ?? []
+    expect(examples).toHaveLength(5)
+    for (const example of examples) {
+      const fence = readInteractiveUIFence(example)!
+      expect(compileMarkupUI(fence.body, fence.closed)).not.toBeNull()
+    }
+    const source =
+      '<UI version="4"><Row><Icon name="check" size="large" tone="positive" label="Confirmed" /></Row></UI>'
+    expect(compileMarkupUI(source, true)?.nodes[0].children[0]).toMatchObject({
+      type: 'Icon',
+      props: {
+        name: 'check',
+        label: 'Confirmed',
+        size: 'large',
+        tone: 'positive'
+      }
+    })
+  })
+
   it('keeps a quiz unavailable until its questions and answer key are complete', () => {
     const open =
       '<UI version="3"><Heading text="Practice" /><Quiz title="Quiz" submit="Check" retry="Retry" progress="Answered" score="Score" correct="Correct" incorrect="Incorrect"><Question text="Which unit?" explanation="Meters measure length."><Option text="Meters" correct="true" /><Option text="Seconds" /></Question>'
@@ -81,8 +104,44 @@ describe('Interactive UI markup', () => {
     ).toBeNull()
   })
 
+  it('compiles the v5 chart examples and evaluates points inside series', () => {
+    const examples =
+      SERIES_UI_PROMPT.match(/```actovia-ui\n[\s\S]*?\n```/gu) ?? []
+    expect(examples).toHaveLength(6)
+    for (const example of examples) {
+      const fence = readInteractiveUIFence(example)!
+      expect(compileMarkupUI(fence.body, fence.closed)).not.toBeNull()
+    }
+    const source = `<UI version="5">
+      <Slider label="Price" bind="p" min="0" max="10" step="1" default="2" />
+      <BarChart label="Cost">
+        <Series label="Original"><Point label="May" value="-2" /></Series>
+        <Series label="New"><Point label="May" value="p * 4" /></Series>
+      </BarChart>
+    </UI>`
+    const chart = compileMarkupUI(source, true)?.nodes[1]
+    expect(chart?.children.map(({ type }) => type)).toEqual([
+      'Series',
+      'Series'
+    ])
+    const point = chart?.children[1].children[0]
+    if (point?.type !== 'Point') throw new Error('Missing chart point')
+    expect(evaluateExpression(point.props.value, new Map([['p', 4]]))).toBe(16)
+    expect(
+      compileMarkupUI(source.replace('bind="p"', 'bind="q"'), true)
+    ).toBeNull()
+  })
+
   it.each([
-    '<UI version="4"><Divider /></UI>',
+    '<UI version="6"><Divider /></UI>',
+    '<UI version="4"><LineChart label="A"><Series label="B"><Point label="C" value="1" /></Series></LineChart></UI>',
+    '<UI version="5"><LineChart label="A"><Series label="B"></Series></LineChart></UI>',
+    '<UI version="5"><LineChart label="A"><Series label="B"><Point label="C" value="1" /><Point label="C" value="2" /></Series></LineChart></UI>',
+    '<UI version="5"><LineChart label="A"><Series label="B"><Point label="Café" value="1" /><Point label="Cafe\u0301" value="2" /></Series></LineChart></UI>',
+    '<UI version="5"><BarChart label="A"><Point label="B" value="1" /><Series label="C"><Point label="B" value="2" /></Series></BarChart></UI>',
+    '<UI version="3"><Icon name="plane" /></UI>',
+    '<UI version="4"><Icon name="unknown" /></UI>',
+    '<UI version="4"><Icon name="plane" src="https://example.test/logo.svg" /></UI>',
     '<UI version="2"><Media ref="m-1234567890-1" /></UI>',
     '<UI version="3"><Media ref="https://example.test/asset.png" /></UI>',
     '<UI version="3"><Media ref="m-1234567890-1" src="https://example.test/asset.png" /></UI>',

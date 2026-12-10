@@ -717,7 +717,60 @@
     }
   },
   "mcpServers": {
+    "appearance": {
+      "brand": "Marca",
+      "search": "Buscar marcas",
+      "empty": "Nenhuma marca encontrada",
+      "label": "Logotipo",
+      "description": "Escolha uma marca ou use o favicon de um site público.",
+      "website": "Site",
+      "invalid": "Insira um site público, como example.com."
+    },
+    "directory": {
+      "guide": "Guia de configuração",
+      "setupToken": "Configurar com token",
+      "accessToken": "Token de acesso pessoal",
+      "tokenHelp": "Insira um token pessoal do GitHub para o servidor somente leitura.",
+      "groups": {
+        "workspace": "Espaço de trabalho",
+        "development": "Desenvolvimento",
+        "design": "Design e web",
+        "business": "Negócios",
+        "travel": "Viagens"
+      },
+      "addCustom": "Adicionar servidor personalizado",
+      "search": "Buscar servidores MCP",
+      "installed": "Servidores instalados",
+      "noMatches": "Nenhum servidor encontrado"
+    },
+    "recommendations": {
+      "gmail": "O Gmail requer um cliente OAuth do Google Cloud.",
+      "googleWorkspace": "Drive, Agenda e Documentos requerem um cliente OAuth do Google Cloud.",
+      "outlook": "As ferramentas de e-mail são provisionadas pelo Microsoft Agent 365.",
+      "github": "Consulte repositórios, pull requests e issues em modo somente leitura.",
+      "supabase": "Consulte esquemas e projetos Supabase em modo somente leitura.",
+      "context7": "Encontre documentação de bibliotecas e exemplos de código.",
+      "vercel": "A Vercel permite o acesso a clientes aprovados.",
+      "figma": "O Figma permite clientes do catálogo MCP.",
+      "canva": "Crie e edite designs e exporte recursos pelo Canva.",
+      "cloudflare": "Acesso amplo às APIs dos produtos da Cloudflare por meio da execução de código.",
+      "booking": "Pesquise hospedagens, atrações, carros para alugar, voos e experiências; reserve pela Booking.com.",
+      "hubspot": "Encontre e atualize contatos, empresas e negócios de CRM no HubSpot.",
+      "microsoftLearn": "Pesquise a documentação oficial e os guias de produtos da Microsoft.",
+      "stripe": "Consulte clientes, pagamentos e faturas da Stripe.",
+      "paypal": "Acesse serviços e operações do PayPal por OAuth.",
+      "skyscanner": "O acesso oficial ao MCP está disponível para parceiros aprovados.",
+      "tripadvisor": "Descubra e compare hotéis, restaurantes e atrações com o Tripadvisor.",
+      "ibkr": "Consulte os dados autorizados da carteira e da conta.",
+      "title": "Servidores recomendados",
+      "linear": "Encontre issues e projetos no Linear com o servidor somente leitura.",
+      "notion": "Encontre páginas e trabalhe com o conteúdo do seu espaço no Notion.",
+      "sentry": "Investigue erros e analise o desempenho no Sentry.",
+      "added": "Adicionado"
+    },
     "serverCard": {
+      "local": "Local",
+      "remote": "Remoto",
       "toolCount_one": "{{count}} ferramenta",
       "toolCount_other": "{{count}} ferramentas",
       "editAria": "Editar servidor",
@@ -733,7 +786,7 @@
       "signOut": "Sair"
     },
     "intro": "Registre servidores <2>MCP</2> (locais ou remotos) e, em seguida, ative o botão para habilitar suas ferramentas no chat.",
-    "activeSummary": "Atualmente <strong>{{totalToolCount}} ferramentas</strong> de <strong>{{activeCount}} servidores</strong> ativas.",
+    "activeSummary": "Servidores ativos <strong>{{activeCount}}</strong> · Ferramentas <strong>{{totalToolCount}}</strong>",
     "tabs": {
       "servers": "Servidores",
       "json": "JSON"
@@ -755,8 +808,7 @@
         "description": "Como se conectar ao servidor MCP",
         "options": {
           "stdio": "Stdio (Comando Local)",
-          "streamableHttp": "Streamable HTTP (Remoto)",
-          "sse": "SSE (Remoto Legado)"
+          "streamableHttp": "Streamable HTTP (Remoto)"
         }
       },
       "name": {
@@ -805,7 +857,8 @@
       "reenterFields": "Digite-os novamente — os valores salvos foram apagados ou não podem ser lidos: {{fields}}"
     },
     "json": {
-      "description": "Visualização somente leitura da configuração atual. Use a aba Servidores para fazer alterações."
+      "preview": "Prévia do JSON",
+      "description": "Configuração dos servidores somente leitura. Segredos salvos ficam ocultos."
     },
     "toast": {
       "invalidHeaders": "JSON de cabeçalhos inválido",

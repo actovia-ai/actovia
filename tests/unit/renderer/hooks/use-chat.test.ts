@@ -34,7 +34,11 @@ function Probe({
     chatTitle: 'Title',
     api: '/api/v1/chat',
     messages: [],
-    prepareBody: ({ messages }) => ({ ...prepareBody(), messages })
+    prepareBody: ({ messages, body }) => ({
+      ...prepareBody(),
+      ...body,
+      messages
+    })
   })
   return null
 }
@@ -110,6 +114,17 @@ describe('useChat', () => {
       'assistant',
       'user'
     ])
+  })
+
+  it('passes selected MCP server ids with this send', async () => {
+    await mount(() => ({}))
+    const mcpServerIds = ['server-id']
+
+    await act(async () =>
+      latest.sendMessage({ text: 'Use this server', mcpServerIds })
+    )
+
+    expect(startStream.mock.calls[0][0].body).toMatchObject({ mcpServerIds })
   })
 
   it('applies a functional setMessages against the live list', async () => {

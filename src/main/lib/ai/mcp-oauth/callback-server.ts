@@ -75,7 +75,15 @@ function escapeHtml(text: string): string {
  * not trusted here. An error redirect (`?error=...`) rejects the wait with the
  * server's reason.
  */
-export async function startLoopbackCallback(): Promise<LoopbackCallback> {
+export async function startLoopbackCallback({
+  state: expectedState,
+  port = 0,
+  validateIssuer
+}: {
+  state?: string
+  port?: number
+  validateIssuer?: (issuer: string | null) => boolean
+} = {}): Promise<LoopbackCallback> {
   let resolveCode: ((result: CallbackResult) => void) | undefined
   let rejectCode: ((error: Error) => void) | undefined
   let server: Server | undefined
@@ -118,6 +126,8 @@ export async function startLoopbackCallback(): Promise<LoopbackCallback> {
   }
 
   server = createServer((req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    res.setHeader('Referrer-Policy', 'no-referrer')
     // Only the callback path is served; everything else is 404, so a stray
     // request (a browser prefetch, a probe) does not resolve the flow.
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
@@ -130,6 +140,20 @@ export async function startLoopbackCallback(): Promise<LoopbackCallback> {
     const error = url.searchParams.get('error')
     const code = url.searchParams.get('code')
     const state = url.searchParams.get('state')
+
+    if (
+      (expectedState !== undefined && state !== expectedState) ||
+      url.searchParams.getAll('state').length > 1 ||
+      url.searchParams.getAll('iss').length > 1 ||
+      url.searchParams.getAll('code').length > 1 ||
+      url.searchParams.getAll('error').length > 1 ||
+      (error && code) ||
+      (validateIssuer && !validateIssuer(url.searchParams.get('iss')))
+    ) {
+      res.writeHead(400, { 'content-type': 'text/plain' })
+      res.end('Invalid authorization response')
+      return
+    }
 
     if (error) {
       const description =
@@ -150,8 +174,8 @@ export async function startLoopbackCallback(): Promise<LoopbackCallback> {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
     res.end(
       page(
-        'Connected to Actovia',
-        'You can close this tab and return to Actovia.'
+        'Return to Actovia',
+        'You can close this tab and check the connection in Actovia.'
       )
     )
     settle({ code, state })
@@ -160,7 +184,7 @@ export async function startLoopbackCallback(): Promise<LoopbackCallback> {
   await new Promise<void>((resolve, reject) => {
     server?.once('error', reject)
     // Port 0 asks the OS for a free ephemeral port; loopback host only.
-    server?.listen(0, '127.0.0.1', resolve)
+    server?.listen(port, '127.0.0.1', resolve)
   })
 
   const address = server.address() as AddressInfo

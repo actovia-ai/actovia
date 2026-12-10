@@ -172,6 +172,8 @@ export type ChatStatus = 'idle' | 'submitted' | 'streaming' | 'error'
 export interface SendMessageOptions {
   text?: string
   attachments?: Attachment[]
+  /** MCP servers scoped to this send; omitted means all active servers. */
+  mcpServerIds?: string[]
 }
 
 export interface TimelineStep {

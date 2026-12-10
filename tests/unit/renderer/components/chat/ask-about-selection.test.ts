@@ -30,7 +30,7 @@ vi.mock('@/components/ui/toast', () => {
 // The composer's neighbours, none of them the subject here.
 vi.mock('border-beam', () => ({
   BorderBeam: ({ children }: { children: ReactNode }) =>
-    createElement('div', null, children)
+    createElement('div', { 'data-beam': '' }, children)
 }))
 vi.mock('next-themes', () => ({ useTheme: () => ({ resolvedTheme: 'light' }) }))
 vi.mock('react-router', () => ({
@@ -39,6 +39,22 @@ vi.mock('react-router', () => ({
 }))
 vi.mock('@/hooks/use-upload', () => ({
   useUpload: () => ({ uploadFile: vi.fn() })
+}))
+vi.mock('@/hooks/use-mcp', () => ({
+  useMcpServers: () => ({
+    data: [
+      {
+        id: 'mcp-1',
+        name: 'Alpha Vantage',
+        description: 'Test server',
+        transportType: 'streamable-http',
+        url: 'https://mcp.alphavantage.co',
+        extraConfig: null,
+        isActive: true
+      }
+    ],
+    isLoading: false
+  })
 }))
 vi.mock('@/components/chat/composer/composer-tools', () => ({
   ActiveToolPills: () => null,
@@ -79,6 +95,17 @@ const show = (node: ReactNode) =>
   act(async () => root.render(createElement(Provider, { store }, node)))
 const find = (id: string) =>
   document.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+async function typeIntoComposer(value: string) {
+  const field = find(TEST_IDS.composer.textarea) as HTMLTextAreaElement
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      'value'
+    )!.set!.call(field, value)
+    field.setSelectionRange(value.length, value.length)
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
 
 describe('the composer', () => {
   const sendMessage = vi.fn()
@@ -86,6 +113,24 @@ describe('the composer', () => {
     createElement(InputBox, { chatId: 'chat-1', sendMessage })
 
   beforeEach(() => sendMessage.mockReset())
+
+  it('opens the MCP picker when a bare @ is typed', async () => {
+    await show(composer())
+    await typeIntoComposer('@')
+
+    expect(find(TEST_IDS.composer.mcpMentionMenu)).not.toBeNull()
+    expect(find(TEST_IDS.composer.mcpMentionOption)?.textContent).toContain(
+      'Alpha Vantage'
+    )
+    expect(
+      find(TEST_IDS.composer.mcpMentionOption)
+        ?.querySelector('img')
+        ?.getAttribute('src')
+    ).toContain('sz=256')
+    expect(
+      find(TEST_IDS.composer.mcpMentionMenu)?.closest('[data-beam]')
+    ).toBeNull()
+  })
 
   it('shows the quote it was given, and lets go of it', async () => {
     store.set(chatQuoteAtom, { chatId: 'chat-1', text: 'a quoted line' })

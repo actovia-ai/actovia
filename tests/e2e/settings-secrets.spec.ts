@@ -141,8 +141,8 @@ test.describe('Settings — masked keys and the secrets status', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: 'e2e-remote',
-          transportType: 'sse',
-          url: 'https://mcp.example.invalid/sse',
+          transportType: 'streamable-http',
+          url: 'https://mcp.example.invalid/mcp',
           headers: { Authorization: `Bearer ${token}` }
         })
       })
@@ -151,12 +151,12 @@ test.describe('Settings — masked keys and the secrets status', () => {
     await openSettings(mainWindow, 'MCP Servers')
     await mainWindow.getByRole('button', { name: 'Edit server' }).click()
 
-    const url = mainWindow.getByPlaceholder('e.g. https://mcp.example.com/sse')
+    const url = mainWindow.getByPlaceholder('e.g. https://mcp.example.com/mcp')
     await url.focus()
     await expect(
       mainWindow.getByTestId(TEST_IDS.secrets.destinationHint)
     ).toContainText('clears the saved headers')
-    await url.fill('https://elsewhere.example.invalid/sse')
+    await url.fill('https://elsewhere.example.invalid/mcp')
     await mainWindow
       .getByRole('button', { name: 'Update', exact: true })
       .click()

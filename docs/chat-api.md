@@ -176,6 +176,7 @@ messages only — is filled in from its messages the first time it is read (`ens
   },
   "protocol": 2,
   "advancedTools": [],           // [] or ["Deep Research"]
+  "mcpServerIds": ["…"],         // optional: restrict this run to selected active servers
   "reasoningEffort": "medium",   // optional: off | low | medium | high | xhigh | max
   "projectId": "…"               // optional: the chat's project (its instructions join the system prompt)
 }
@@ -193,6 +194,9 @@ messages only — is filled in from its messages the first time it is read (`ens
   a phone's uplink.)
 - **Compatibility:** `messages: ChatMessage[]` instead of `message` is accepted from an older client; only its last
   element — the new question — is used. A body must carry one or the other (`400 VALIDATION_FAILED`).
+- `mcpServerIds` is optional. When omitted, all active MCP servers remain available (the behavior for older
+  clients); when supplied, only those active registry ids are connected and included in the toolbox and prompt
+  directory. An explicit empty list makes no MCP servers available for that run.
 
 ### 4.2 What the server does, in order
 
@@ -210,7 +214,8 @@ messages only — is filled in from its messages the first time it is read (`ens
    - assemble the context of the runs before this one (§5.2) — LCM, or the history itself with LCM off;
    - the memory read filter for this message (one LLM call; skipped for Deep Research or with memory off);
    - the memory blocks of the earlier runs (§5.3);
-   - the MCP servers' tools (cached five minutes per server);
+   - the MCP servers' tools (cached five minutes per server; all active servers unless `mcpServerIds` scopes this
+     run);
    - the highest source number of the chat (§7);
    - saving the user row (an ordinary run; a Regenerate's was saved in step 5).
 8. **Bind the tools** (`bindCallingTools`): the built-ins not switched off in Settings, `recall` for a chat, the

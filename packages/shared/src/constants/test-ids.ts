@@ -274,6 +274,11 @@ export const TEST_IDS = {
   },
   /** Settings → MCP Servers, the server form. */
   mcpServers: {
+    recommendation: 'mcp-servers.recommendation',
+    search: 'mcp-servers.search',
+    preview: 'mcp-servers.preview',
+    brand: 'mcp-servers.brand',
+    website: 'mcp-servers.website',
     /** The stdio server's environment variables (JSON). */
     envInput: 'mcp-servers.env-input',
     /** A field the server refused (`data-field`: url, args, env, headers…). */
@@ -394,6 +399,9 @@ export const TEST_IDS = {
     }
   },
   composer: {
+    mcpMentionMenu: 'composer.mcp-mention-menu',
+    mcpMentionOption: 'composer.mcp-mention-option',
+    mcpMention: 'composer.mcp-mention',
     /** The text selected in a message, over the field, and its ✕. */
     quote: 'composer.quote',
     quoteRemove: 'composer.quote-remove',

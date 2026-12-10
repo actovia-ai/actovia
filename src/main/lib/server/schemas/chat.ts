@@ -100,9 +100,14 @@ export const postRequestBodySchema = z
     // question — is used.
     messages: z.array(messageSchema).optional(),
     advancedTools: z.array(z.enum(AdvancedTools)),
+    // Omitted by older clients (all active MCP servers); a supplied list
+    // scopes this run to those server ids.
+    mcpServerIds: z.array(z.uuid()).max(50).optional(),
     reasoningEffort: EffortLevelSchema.optional(),
     // Unknown versions can still send chat messages without the UI prompt.
     interactiveUI: z.int().positive().optional(),
+    interactiveUIIcons: z.boolean().optional(),
+    interactiveUIChartSeries: z.boolean().optional(),
     // 2: `done` carries the run and the attempt states, for the client to
     // merge, instead of the whole conversation.
     protocol: z.literal(2).optional()

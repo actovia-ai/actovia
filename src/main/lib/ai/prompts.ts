@@ -1,12 +1,16 @@
 import {
+  ICON_UI_VERSION,
   INTERACTIVE_UI_VERSION,
   MARKUP_UI_VERSION,
-  MEDIA_UI_VERSION
+  MEDIA_UI_VERSION,
+  SERIES_UI_VERSION
 } from '@actovia-ai/interactive-ui'
 import {
+  ICON_UI_PROMPT,
   INTERACTIVE_UI_PROMPT,
   MARKUP_UI_PROMPT,
-  MEDIA_UI_PROMPT
+  MEDIA_UI_PROMPT,
+  SERIES_UI_PROMPT
 } from '@actovia-ai/interactive-ui/prompt'
 import type { InteractiveUIIntensity } from '@actovia/shared/schemas/settings-schema'
 
@@ -86,7 +90,9 @@ export interface SystemPromptInput {
 const INTERACTIVE_UI_PROTOCOLS = new Map([
   [INTERACTIVE_UI_VERSION, INTERACTIVE_UI_PROMPT],
   [MARKUP_UI_VERSION, MARKUP_UI_PROMPT],
-  [MEDIA_UI_VERSION, MEDIA_UI_PROMPT]
+  [MEDIA_UI_VERSION, MEDIA_UI_PROMPT],
+  [ICON_UI_VERSION, ICON_UI_PROMPT],
+  [SERIES_UI_VERSION, SERIES_UI_PROMPT]
 ])
 
 const INTERACTIVE_UI_PREFERENCES: Record<InteractiveUIIntensity, string> = {
@@ -220,7 +226,7 @@ ${skillsIndex}
     mcpDirectory
       ? `
 <mcp_servers>
-These MCP servers are connected. Use \`list_mcp_tools\` to see a server's tools and their arguments, then \`call_mcp_tool\` to run one — look first, then call; never guess a tool name.
+These MCP servers are connected. Use \`list_mcp_tools\` to find tools and pass the exact server and tool name to the same function for its arguments, then \`call_mcp_tool\` to run one — look first, then call; never guess a tool name.
 ${mcpDirectory}
 </mcp_servers>
 `

@@ -101,7 +101,7 @@ export function SettingsRow({
         <>
           <FieldLabel htmlFor={controlId}>{label}</FieldLabel>
           {description && (
-            <FieldDescription id={descriptionId}>
+            <FieldDescription id={descriptionId} className="select-none">
               {description}
             </FieldDescription>
           )}
@@ -124,7 +124,7 @@ export function SettingsRow({
           <div className="flex max-w-[80%] flex-col gap-1">
             <FieldLabel htmlFor={controlId}>{label}</FieldLabel>
             {description && (
-              <FieldDescription id={descriptionId}>
+              <FieldDescription id={descriptionId} className="select-none">
                 {description}
               </FieldDescription>
             )}

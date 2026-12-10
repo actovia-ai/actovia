@@ -143,7 +143,7 @@ Actovia uses a three-process architecture:
    - Manages Electron app lifecycle, window creation, and IPC
    - Runs Hono HTTP server on `localhost:60223` (constant `SERVER_PORT` in `packages/shared/src/constants/systems.ts`)
    - Initializes PGlite database with pgvector extension
-   - Connects the active MCP servers on demand — each chat request (and each Philharmonic employee loop) calls `getMcpTools()` (`src/main/lib/ai/mcp.ts`, a 5-minute per-server cache); nothing connects at startup
+   - Connects the active MCP servers on demand — each chat request calls `getMcpTools()` when no server is mentioned, or `getMcpToolsByIds()` for the selected `@` mentions; Philharmonic employee loops retain their scoped lookup. Connections use a 5-minute per-server cache; nothing connects at startup
    - Handles updates (`src/main/lib/auto-updater.ts`, which keeps the state machine the renderer's update panel speaks): electron-updater with blockmap downloads on macOS (a release-page link for an unsigned build), NSIS via electron-updater on Windows (legacy Squirrel installations keep `update-electron-app`) — see "Updates and code signing"
 
 2. **Renderer Process** (`src/renderer/`):
@@ -844,7 +844,10 @@ either client's chat code, and keep it true in the same change.
    `RunMerge`, same vectors); without it, `done` echoes the whole
    conversation (read from the database) as before
 2. Assemble the context (LCM, in whole runs) and bind built-in tools based on
-   the `AdvancedTools` selection and `settings.tools.disabledTools`. The
+   the `AdvancedTools` selection and `settings.tools.disabledTools`. An
+   optional `mcpServerIds` list from the Chat composer’s `@` picker scopes
+   connected MCP tools and the prompt directory to those active servers for
+   that run; when absent, all active servers remain available. The
    context leaves out the runs a regenerate group keeps from the model
    (`excludedRuns` in `packages/shared/src/utils/attempts.ts`): `folded` and
    `hidden` attempts and, for a Regenerate, every other run of its group —
@@ -978,7 +981,9 @@ format. Auto adapts to the request, More looks for useful visuals across the
 reply, Less uses them selectively, and Off leaves the format out of the prompt.
 Explicit format requests guide the three enabled modes. A reply can place
 separate fences alongside the relevant Markdown sections.
-Desktop, Web, and iOS advertise `interactiveUI: 3`. The markup compiler maps a bounded
+Desktop, Web, and iOS advertise `interactiveUI: 3` with `interactiveUIIcons: true`.
+Hosts that support icons use v4 with the bounded set of semantic icon names.
+Older hosts use v3. The markup compiler maps a bounded
 HTML-like grammar into a platform-neutral tree. Layout nodes compose with
 metrics, sliders, charts, diagram primitives, and current-run search media.
 The host attaches opaque media references to tool results, then resolves
@@ -1145,27 +1150,43 @@ Multi-level recursive research with real-time progress streaming:
 
 MCP is live: servers are rows of the `mcp_server` table (Settings →
 Integrations → MCP, route `/api/v1/mcp`; secrets masked and encrypted like
-the settings registry).
+the settings registry). The page shows installed servers and an official MCP
+directory, with quick setup for supported endpoints, a GitHub read-only token
+setup, and documentation links for providers with extra client requirements.
+The configuration JSON preview uses the same masked values as the settings API.
 
 1. **Connection** (`getMcpTools()`, called by the chat route on every request,
    and `getMcpToolsByNames()` for a Philharmonic employee): each active server
    whose settings decrypt is connected over stdio (`command` / `args` /
-   `env`), SSE or streamable HTTP (`url` / `headers`) with
+   `env`), or Streamable HTTP (`url` / `headers`) with
    `@modelcontextprotocol/sdk`, and its tools are cached for five minutes. No
    server is connected at startup. Remote servers do not all require OAuth:
    Settings marks one as unauthorized only after its connection receives an
    MCP OAuth challenge; `/api/v1/mcp/tools` returns the resulting per-server
-   `authStatusById` alongside the tools. The authorization callback times out,
-   rejects on cancellation, and escapes provider error text before rendering it.
+   `authStatusById` alongside the tools. On desktop, adding a recommended server
+   or enabling a remote server opens the browser if it challenges for login.
+   Background tool discovery can refresh a saved session.
 2. **Tool execution**: through the MCP toolbox (`list_mcp_tools` /
    `call_mcp_tool`, see Tool Architecture). `call_mcp_tool` goes through the
    approval gate like the file tools: every string leaf of its `arguments` is
    checked as a path and with the terminal heuristic, and a URL at Actovia's own
-   API ports is refused (`kernel/approval.ts`).
+   API ports is refused (`kernel/approval.ts`). The prompt carries a bounded
+   server directory. `list_mcp_tools` pages through summaries and returns a
+   full schema when given the exact `server` and `tool` names.
 3. **stdio args are visible to other programs** while the server runs (`ps`
    shows a process's arguments), so the MCP form warns when an argument holds a
    recognised secret and suggests an environment variable instead; `ps`-style
    commands in `terminal` are asked about.
+4. **Authorization** (`ai/mcp-oauth/`): the HTTP flow follows the MCP
+   2026-07-28 authorization requirements. It validates Protected Resource
+   Metadata, the issuer, HTTPS and PKCE S256, then checks `state` and `iss` on
+   the loopback callback before exchanging the code. Tokens are bound to the
+   issuer and resource. Configure `extraConfig.oauth.clientInformation` with
+   the issuer and client credentials for pre-registration, or set
+   `clientMetadataUrl` to a hosted HTTPS Client ID Metadata Document. Set
+   `redirectUri` to the registered `http://127.0.0.1:<port>/oauth/callback` for
+   either configuration. Dynamic registration remains available for compatible
+   providers. The callback times out and closes on cancellation.
 
 ### Memory & Personalization Layer
 

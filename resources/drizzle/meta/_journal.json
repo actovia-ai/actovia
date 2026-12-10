@@ -183,6 +183,13 @@
       "when": 1796295330901,
       "tag": "0025_interactive_ui_intensity",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796438939000,
+      "tag": "0026_streamable_http_only",
+      "breakpoints": true
     }
   ]
 }

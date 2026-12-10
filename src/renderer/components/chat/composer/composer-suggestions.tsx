@@ -131,7 +131,7 @@ export function ComposerSuggestions<T extends ComposerSuggestion>({
           onMouseEnter={() => menu.setIndex(index)}
           onClick={() => menu.select(option)}
           className={cn(
-            'flex w-full items-start gap-3 rounded-lg px-3 py-2 text-left disabled:opacity-50',
+            'flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left disabled:opacity-50',
             index === menu.selectedIndex && 'bg-accent'
           )}
         >
@@ -139,7 +139,7 @@ export function ComposerSuggestions<T extends ComposerSuggestion>({
           <span className="min-w-20 shrink-0 text-sm font-medium">
             {option.label}
           </span>
-          <span className="text-muted-foreground text-sm">
+          <span className="text-muted-foreground truncate text-sm">
             {option.description}
           </span>
         </button>

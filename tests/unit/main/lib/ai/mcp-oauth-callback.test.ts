@@ -65,6 +65,27 @@ describe('MCP OAuth loopback callback', () => {
     }
   })
 
+  it('ignores a mismatched state and keeps waiting for the matching callback', async () => {
+    const cb = await startLoopbackCallback({ state: 'expected' })
+    try {
+      const settled = expect(cb.waitForCode()).resolves.toEqual({
+        code: 'authorized',
+        state: 'expected'
+      })
+      const unrelated = await fetch(
+        `${cb.redirectUri}?error=access_denied&state=other`
+      )
+      expect(unrelated.status).toBe(400)
+      const matched = await fetch(
+        `${cb.redirectUri}?code=authorized&state=expected`
+      )
+      expect(matched.status).toBe(200)
+      await settled
+    } finally {
+      cb.close()
+    }
+  })
+
   it('escapes authorization error descriptions before displaying them', async () => {
     const cb = await startLoopbackCallback()
     try {

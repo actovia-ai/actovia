@@ -40,7 +40,7 @@ export function pmMcpSection(directory: string): string {
   return `
 
 <mcp_servers>
-These MCP servers are the owner's, connected for you. Use list_mcp_tools to see a server's tools and their arguments, then call_mcp_tool to run one — look first, then call; never guess a tool name. Use them yourself: look things up, file and update issues, and once you have accepted a step's work, record it there (e.g. move the issue to its next state). Employees on the Actovia runtime can use them too; coding-agent employees cannot.
+These MCP servers are the owner's, connected for you. Use list_mcp_tools to find tools and pass the exact server and tool name to the same function for its arguments, then call_mcp_tool to run one — look first, then call; never guess a tool name. Use them yourself: look things up, file and update issues, and once you have accepted a step's work, record it there (e.g. move the issue to its next state). Employees on the Actovia runtime can use them too; coding-agent employees cannot.
 ${directory}
 </mcp_servers>`
 }

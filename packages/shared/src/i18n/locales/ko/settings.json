@@ -715,7 +715,60 @@
     }
   },
   "mcpServers": {
+    "appearance": {
+      "brand": "브랜드",
+      "search": "브랜드 검색",
+      "empty": "브랜드가 없습니다",
+      "label": "로고",
+      "description": "브랜드를 선택하거나 공개 웹사이트의 파비콘을 사용하세요.",
+      "website": "웹사이트",
+      "invalid": "example.com과 같은 공개 웹사이트를 입력하세요."
+    },
+    "directory": {
+      "guide": "설정 가이드",
+      "setupToken": "토큰으로 설정",
+      "accessToken": "개인 액세스 토큰",
+      "tokenHelp": "읽기 전용 서버에 사용할 GitHub 개인 액세스 토큰을 입력하세요.",
+      "groups": {
+        "workspace": "워크스페이스",
+        "development": "개발",
+        "design": "디자인 및 웹",
+        "business": "비즈니스",
+        "travel": "여행"
+      },
+      "addCustom": "사용자 지정 서버 추가",
+      "search": "MCP 서버 검색",
+      "installed": "설치된 서버",
+      "noMatches": "일치하는 서버가 없습니다"
+    },
+    "recommendations": {
+      "gmail": "Gmail에는 Google Cloud OAuth 클라이언트가 필요합니다.",
+      "googleWorkspace": "Drive, Calendar, Docs에는 Google Cloud OAuth 클라이언트가 필요합니다.",
+      "outlook": "메일 도구는 Microsoft Agent 365를 통해 제공됩니다.",
+      "github": "저장소, 풀 리퀘스트, 이슈를 읽기 전용으로 조회합니다.",
+      "supabase": "Supabase 스키마와 프로젝트를 읽기 전용으로 조회합니다.",
+      "context7": "라이브러리 문서와 코드 예제를 찾습니다.",
+      "vercel": "Vercel은 승인된 클라이언트만 허용합니다.",
+      "figma": "Figma는 MCP 카탈로그의 클라이언트를 허용합니다.",
+      "canva": "Canva에서 디자인을 만들고 편집한 뒤 에셋을 내보냅니다.",
+      "cloudflare": "코드 실행을 통해 Cloudflare 제품 전반의 API에 폭넓게 액세스합니다.",
+      "booking": "숙소, 관광명소, 렌터카, 항공편, 체험을 검색하고 Booking.com에서 예약하세요.",
+      "hubspot": "HubSpot에서 CRM 연락처, 회사, 거래를 찾고 업데이트합니다.",
+      "microsoftLearn": "Microsoft 공식 문서와 제품 가이드를 검색합니다.",
+      "stripe": "Stripe 고객, 결제, 인보이스를 조회합니다.",
+      "paypal": "OAuth를 통해 PayPal 서비스와 작업에 연결합니다.",
+      "skyscanner": "공식 MCP는 승인된 파트너만 이용할 수 있습니다.",
+      "tripadvisor": "Tripadvisor에서 호텔, 레스토랑, 관광 명소를 찾아 비교합니다.",
+      "ibkr": "승인된 포트폴리오 및 계정 데이터를 확인합니다.",
+      "title": "추천 서버",
+      "linear": "Linear에서 이슈와 프로젝트를 찾습니다. 읽기 전용 서버를 사용합니다.",
+      "notion": "Notion 워크스페이스에서 페이지를 찾고 콘텐츠를 관리합니다.",
+      "sentry": "Sentry에서 오류를 조사하고 성능을 확인합니다.",
+      "added": "추가됨"
+    },
     "serverCard": {
+      "local": "로컬",
+      "remote": "원격",
       "toolCount_other": "도구 {{count}}개",
       "editAria": "서버 편집",
       "deleteAria": "서버 삭제",
@@ -730,7 +783,7 @@
       "signOut": "로그아웃"
     },
     "intro": "<2>MCP</2> 서버(로컬 또는 원격)를 등록한 다음, 스위치를 켜서 채팅에서 해당 도구를 사용하도록 설정하세요.",
-    "activeSummary": "현재 <strong>서버 {{activeCount}}개</strong>에서 제공하는 <strong>도구 {{totalToolCount}}개</strong>가 활성화되어 있습니다.",
+    "activeSummary": "활성 서버 <strong>{{activeCount}}</strong> · 도구 <strong>{{totalToolCount}}</strong>",
     "tabs": {
       "servers": "서버",
       "json": "JSON"
@@ -752,8 +805,7 @@
         "description": "MCP 서버에 연결하는 방식",
         "options": {
           "stdio": "Stdio (로컬 명령)",
-          "streamableHttp": "Streamable HTTP (원격)",
-          "sse": "SSE (원격, 레거시)"
+          "streamableHttp": "Streamable HTTP (원격)"
         }
       },
       "name": {
@@ -802,7 +854,8 @@
       "reenterFields": "다음 값을 다시 입력해 주세요. 저장된 값이 지워졌거나 읽을 수 없습니다: {{fields}}"
     },
     "json": {
-      "description": "현재 구성을 읽기 전용으로 표시합니다. 변경하려면 서버 탭을 사용하세요."
+      "preview": "JSON 미리보기",
+      "description": "읽기 전용 서버 구성입니다. 저장된 비밀 값은 가려집니다."
     },
     "toast": {
       "invalidHeaders": "헤더 JSON이 올바르지 않습니다",

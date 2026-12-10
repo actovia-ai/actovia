@@ -58,7 +58,7 @@ export const ALLOWLIST: AllowlistEntry[] = [
   {
     file: 'src/renderer/components/settings/settings-form/mcp-servers.tsx',
     text: '{"GITHUB_TOKEN": "ghp_..."}',
-    line: 887,
+    line: 1041,
     reason: 'A JSON example of the env field — its syntax, not prose.'
   }
   // The headers field moved from a plain Input placeholder to a Monaco JSON

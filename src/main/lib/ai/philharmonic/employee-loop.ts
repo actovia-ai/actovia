@@ -100,7 +100,7 @@ export function earlierReportsBlock(
 
 /** The MCP servers this employee can reach, as the chat's prompt lists them. */
 function mcpServersBlock(directory: string): string {
-  return `\n\n<mcp_servers>\nThese MCP servers are connected. Use list_mcp_tools to see a server's tools and their arguments, then call_mcp_tool to run one — look first, then call; never guess a tool name.\n${directory}\n</mcp_servers>`
+  return `\n\n<mcp_servers>\nThese MCP servers are connected. Use list_mcp_tools to find tools and pass the exact server and tool name to the same function for its arguments, then call_mcp_tool to run one — look first, then call; never guess a tool name.\n${directory}\n</mcp_servers>`
 }
 
 function buildEmployeeSystemPrompt(agent: Agent, team: Team | null): string {

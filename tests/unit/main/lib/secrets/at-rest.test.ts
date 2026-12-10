@@ -526,7 +526,7 @@ describe('secrets nested under a secret-named key (review S1 M2)', () => {
   it('are stored encrypted, and read back as they were', async () => {
     const created = await mcpQueries.createMcpServer({
       name: 'nested',
-      transportType: 'sse',
+      transportType: 'streamable-http',
       url: 'https://mcp.example.com',
       extraConfig: {
         tokens: {

@@ -26,8 +26,7 @@ vi.mock('@main/lib/logger', () => ({ logger: logged }))
 
 const transports = vi.hoisted(() => ({
   stdio: vi.fn(),
-  http: vi.fn(),
-  sse: vi.fn()
+  http: vi.fn()
 }))
 const client = vi.hoisted(() => ({
   connect: vi.fn(async () => {}),
@@ -40,9 +39,6 @@ vi.mock('@modelcontextprotocol/sdk/client/stdio.js', () => ({
 }))
 vi.mock('@modelcontextprotocol/sdk/client/streamableHttp.js', () => ({
   StreamableHTTPClientTransport: transports.http
-}))
-vi.mock('@modelcontextprotocol/sdk/client/sse.js', () => ({
-  SSEClientTransport: transports.sse
 }))
 vi.mock('@modelcontextprotocol/sdk/client/auth.js', () => ({
   UnauthorizedError: class UnauthorizedError extends Error {}
@@ -76,8 +72,6 @@ vi.mock('@main/lib/ai/mcp-oauth/store', () => oauthStore)
 
 const { decryptMcpRow, encryptMcpSecrets } =
   await import('@main/lib/secrets/at-rest')
-const { UnauthorizedError } =
-  await import('@modelcontextprotocol/sdk/client/auth.js')
 const mcp = await import('@main/lib/ai/mcp')
 
 let n = 0
@@ -125,6 +119,52 @@ describe('an MCP server whose stored values will not decrypt', () => {
     expect(JSON.stringify(logged.warn.mock.calls)).toContain('args')
   })
 
+  describe('MCP server selection by id', () => {
+    it('connects only the selected active server', async () => {
+      const selected = read(
+        stored({
+          id: 'selected-id',
+          name: 'selected',
+          command: 'npx',
+          args: ['selected-server']
+        })
+      )
+      const other = read(
+        stored({
+          id: 'other-id',
+          name: 'other',
+          command: 'npx',
+          args: ['other-server']
+        })
+      )
+      rows.list = [selected, other]
+
+      const tools = await mcp.getMcpToolsByIds(['selected-id'])
+
+      expect(tools.map((entry) => entry.mcpServerName)).toEqual(['selected'])
+      expect(transports.stdio).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not connect any servers for an explicit empty selection', async () => {
+      rows.list = [read(stored({ command: 'npx', args: ['server'] }))]
+
+      expect(await mcp.getMcpToolsByIds([])).toEqual([])
+      expect(transports.stdio).not.toHaveBeenCalled()
+    })
+
+    it('keeps same-named server connections separate for id-scoped runs', async () => {
+      rows.list = [
+        read(stored({ id: 'first-id', name: 'duplicate', command: 'npx' })),
+        read(stored({ id: 'second-id', name: 'duplicate', command: 'npx' }))
+      ]
+
+      await mcp.getMcpTools()
+      await mcp.getMcpToolsByIds(['second-id'])
+
+      expect(transports.stdio).toHaveBeenCalledTimes(2)
+    })
+  })
+
   it('is not connected when its url is lost, even with a stale command', async () => {
     const sealed = stored({
       transportType: 'streamable-http',
@@ -143,7 +183,7 @@ describe('an MCP server whose stored values will not decrypt', () => {
 
   it('is not connected when only a header secret is lost', async () => {
     const sealed = stored({
-      transportType: 'sse',
+      transportType: 'streamable-http',
       url: 'https://mcp.example.com/sse',
       headers: { Authorization: 'Bearer lost-token-00000000' }
     })
@@ -153,7 +193,7 @@ describe('an MCP server whose stored values will not decrypt', () => {
     const row = { ...read(sealed), url: plainUrl }
     rows.list = [row]
     expect(await mcp.getMcpTools()).toEqual([])
-    expect(transports.sse).not.toHaveBeenCalled()
+    expect(transports.http).not.toHaveBeenCalled()
   })
 
   it('a readable server next to it still connects', async () => {
@@ -181,13 +221,24 @@ describe('createTransport refuses what it cannot run as configured', () => {
     url: null
   }
 
-  it.each(['streamable-http', 'sse'])(
-    'never falls back to stdio for a %s server without a url',
+  it('never falls back to stdio for a streamable-http server without a url', async () => {
+    await expect(
+      mcp.createTransport({
+        ...base,
+        transportType: 'streamable-http'
+      } as never)
+    ).rejects.toThrow(/url/iu)
+    expect(transports.stdio).not.toHaveBeenCalled()
+  })
+
+  it.each(['sse', 'ws'])(
+    'refuses the removed or unknown %s transport',
     async (transportType) => {
       await expect(
         mcp.createTransport({ ...base, transportType } as never)
-      ).rejects.toThrow(/url/iu)
+      ).rejects.toThrow(/transport/iu)
       expect(transports.stdio).not.toHaveBeenCalled()
+      expect(transports.http).not.toHaveBeenCalled()
     }
   )
 
@@ -200,12 +251,6 @@ describe('createTransport refuses what it cannot run as configured', () => {
       } as never)
     ).rejects.toThrow(/command/iu)
     expect(transports.stdio).not.toHaveBeenCalled()
-  })
-
-  it('refuses an unknown transport', async () => {
-    await expect(
-      mcp.createTransport({ ...base, transportType: 'ws' } as never)
-    ).rejects.toThrow(/transport/iu)
   })
 
   it('builds stdio from a real command', async () => {
@@ -228,7 +273,7 @@ describe('createTransport refuses what it cannot run as configured', () => {
 })
 
 describe('getMcpTools picks the native transport and never spawns npx', () => {
-  it('connects a legacy `npx mcp-remote <url>` row over HTTP with an auth provider', async () => {
+  it('probes a legacy `npx mcp-remote <url>` row over native HTTP without OAuth registration', async () => {
     rows.list = [
       read(
         stored({
@@ -247,12 +292,11 @@ describe('getMcpTools picks the native transport and never spawns npx', () => {
       { authProvider?: unknown }
     ]
     expect(url.toString()).toBe('https://mcp.linear.app/mcp')
-    // Attached WITHOUT pre-existing tokens — this is what runs the native
-    // OAuth flow instead of spawning the mcp-remote bridge.
-    expect(opts.authProvider).toBeDefined()
+    expect(opts.authProvider).toBeUndefined()
   })
 
-  it('attaches the OAuth provider to an unauthenticated streamable-http server', async () => {
+  it('attaches a refresh provider when the remote server has bound OAuth tokens', async () => {
+    oauthStore.hasMcpOAuthTokens.mockResolvedValueOnce(true)
     rows.list = [
       read(
         stored({
@@ -276,7 +320,9 @@ describe('getMcpTools picks the native transport and never spawns npx', () => {
       })
     )
     rows.list = [remote]
-    client.connect.mockRejectedValueOnce(new UnauthorizedError('unauthorized'))
+    client.connect.mockRejectedValueOnce(
+      Object.assign(new Error('Unauthorized HTTP'), { code: 401 })
+    )
 
     await expect(mcp.getMcpTools()).resolves.toEqual([])
     expect(oauthStore.markMcpOAuthRequired).toHaveBeenCalledWith(

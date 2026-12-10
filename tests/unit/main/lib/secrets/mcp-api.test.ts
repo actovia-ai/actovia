@@ -160,7 +160,7 @@ describe('POST /api/v1/mcp', () => {
   it('answers with the new row masked', async () => {
     const res = await send('POST', '', {
       name: 'other',
-      transportType: 'sse',
+      transportType: 'streamable-http',
       url: 'https://other.example.com',
       headers: { Authorization: 'Bearer created-token-EEEE' }
     })
@@ -183,7 +183,7 @@ describe('POST /api/v1/mcp', () => {
   ])('refuses a create carrying a mask in %s (N2)', async (_, field, extra) => {
     const res = await send('POST', '', {
       name: 'with-mask',
-      transportType: 'sse',
+      transportType: 'streamable-http',
       url: 'https://other.example.com',
       ...extra
     })
@@ -197,6 +197,21 @@ describe('POST /api/v1/mcp', () => {
     expect(body.error.params?.field).toBe(field)
     const rows = await mcpQueries.getAllMcpServers()
     expect(rows.map((r) => r.name)).not.toContain('with-mask')
+  })
+
+  it('rejects the removed SSE transport on create and update', async () => {
+    const create = await send('POST', '', {
+      name: 'legacy',
+      transportType: 'sse',
+      url: 'https://legacy.example.com/mcp'
+    })
+    expect(create.status).toBe(400)
+
+    const update = await send('PUT', `/${id}`, { transportType: 'sse' })
+    expect(update.status).toBe(400)
+    expect((await mcpQueries.getMcpServerById(id))!.transportType).toBe(
+      'streamable-http'
+    )
   })
 })
 
@@ -264,7 +279,7 @@ describe('extraConfig secrets (M1, M2)', () => {
     await pglite.exec('DELETE FROM mcp_server;')
     const row = await mcpQueries.createMcpServer({
       name: 'x',
-      transportType: 'sse',
+      transportType: 'streamable-http',
       url: 'https://mcp.example.com',
       extraConfig
     })
@@ -371,7 +386,7 @@ describe('a partial PUT that moves where the secrets go (C1)', () => {
   })
 
   it('transportType only: the headers are cleared', async () => {
-    await send('PUT', `/${id}`, { transportType: 'sse' })
+    await send('PUT', `/${id}`, { transportType: 'stdio' })
     const row = await read()
     expect(row!.headers).toEqual({})
     expect(row!.extraConfig).toEqual(STRIPPED_EXTRA)
@@ -515,7 +530,7 @@ describe('a half-edited mask is refused, never stored (N2)', () => {
     await pglite.exec('DELETE FROM mcp_server;')
     const row = await mcpQueries.createMcpServer({
       name: 'q',
-      transportType: 'sse',
+      transportType: 'streamable-http',
       url: 'https://h.com/sse?api_key=abcdefghijklmnop',
       headers: { Authorization: HEADER_SECRET }
     })

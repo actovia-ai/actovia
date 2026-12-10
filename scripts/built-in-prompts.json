@@ -59,8 +59,22 @@
       {
         "title": "Interactive UI media, diagrams, and quizzes",
         "file": "packages/interactive-ui/src/prompt.ts",
-        "name": "MEDIA_UI_EXTENSIONS",
+        "name": "mediaUIExtensions",
         "description": "The v3 additions for search media, SVG paths and labeled shapes, and locally graded quizzes.",
+        "mode": "return"
+      },
+      {
+        "title": "Interactive UI icons",
+        "file": "packages/interactive-ui/src/prompt.ts",
+        "name": "iconExtensions",
+        "description": "The v4 guidance for composing semantic icons with labels and layouts.",
+        "mode": "text"
+      },
+      {
+        "title": "Interactive UI chart series",
+        "file": "packages/interactive-ui/src/prompt.ts",
+        "name": "chartSeriesExtensions",
+        "description": "The v5 guidance for grouped bars and multiple trends with shared categories and live formulas.",
         "mode": "text"
       },
       {

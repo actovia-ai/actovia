@@ -4,7 +4,9 @@ export {
   compileMarkupUI,
   evaluateExpression,
   MARKUP_UI_VERSION,
-  MEDIA_UI_VERSION
+  MEDIA_UI_VERSION,
+  ICON_UI_VERSION,
+  SERIES_UI_VERSION
 } from './markup'
 export type { MarkupUI, MarkupUINode } from './markup'
 

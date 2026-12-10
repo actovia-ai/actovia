@@ -14,7 +14,7 @@ export function InteractiveMarkupDiagram({
 }) {
   const { label, width, height } = node.props
   return (
-    <div className="max-h-96 min-w-0 overflow-auto">
+    <div className="min-w-0 overflow-auto">
       <svg
         role="img"
         aria-label={label}

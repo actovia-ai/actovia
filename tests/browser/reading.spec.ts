@@ -2,6 +2,25 @@ import { expect, test } from '@playwright/test'
 
 import { TEST_IDS } from '../../packages/shared/src/constants/test-ids'
 
+test('loads the bundled Noto Sans SC font for Latin and Chinese', async ({
+  page
+}) => {
+  await page.goto('/__test/settings?reading')
+  const font = await page.evaluate(async () => {
+    const loadedFaces = await document.fonts.load(
+      '400 14px "Noto Sans SC Variable"',
+      'Actovia 中文'
+    )
+    return {
+      family: getComputedStyle(document.body).fontFamily,
+      loadedFamilies: loadedFaces.map((face) => face.family)
+    }
+  })
+
+  expect(font.family).toContain('"Noto Sans SC Variable"')
+  expect(font.loadedFamilies).toContain('Noto Sans SC Variable')
+})
+
 test('desktop controls suppress selection while editable fields and chat text stay selectable', async ({
   page
 }) => {
@@ -50,10 +69,10 @@ test('desktop controls suppress selection while editable fields and chat text st
     document.documentElement.dataset.actoviaClient = 'desktop'
   })
   await page
-    .getByText('正文使用熟悉的系统字体。', { exact: false })
+    .getByText('正文使用 Noto Sans SC。', { exact: false })
     .first()
     .click({ clickCount: 3, position: { x: 24, y: 12 } })
-  await expect.poll(selection).toContain('正文使用熟悉的系统字体。')
+  await expect.poll(selection).toContain('正文使用 Noto Sans SC。')
   await page
     .getByText('参考这份修改，帮我检查代码变更和排版。')
     .click({ clickCount: 3 })
@@ -82,8 +101,8 @@ for (const theme of ['light', 'dark']) {
     await page.goto('/__test/settings?reading')
     const article = page.locator('[data-reading-example] > .markdown')
     await expect(article).toBeVisible()
-    await expect(article).toHaveCSS('font-size', '15px')
-    await expect(article).toHaveCSS('line-height', '27px')
+    await expect(article).toHaveCSS('font-size', '14px')
+    await expect(article).toHaveCSS('line-height', '25.2px')
     await expect(article.locator('p').first()).toHaveCSS('font-weight', '400')
     await expect(article).toHaveCSS('width', '704px')
     const userBubble = page.locator('[data-reading-example] .bg-bubble').first()
@@ -91,8 +110,8 @@ for (const theme of ['light', 'dark']) {
       .locator('[data-message-id="reading-pm"] .markdown')
       .first()
     for (const [width, fontSize] of [
-      [1280, '15px'],
-      [1439, '15px'],
+      [1280, '14px'],
+      [1439, '14px'],
       [1440, '16px']
     ] as const) {
       await page.setViewportSize({ width, height: 1150 })

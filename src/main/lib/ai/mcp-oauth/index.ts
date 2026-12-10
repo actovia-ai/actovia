@@ -2,7 +2,11 @@ import { getMcpServerById } from '../../db/mcp-queries'
 import type { McpServer } from '../../db/schema'
 import { logger } from '../../logger'
 import { normalizeMcpServer } from '../mcp-normalize'
-import { authorizeMcpServer, isRemoteMcpServer } from './flow'
+import {
+  authorizeMcpServer,
+  isRemoteMcpServer,
+  type AuthorizeResult
+} from './flow'
 import { loadMcpOAuthState, saveMcpOAuthState } from './store'
 
 export { isRemoteMcpServer } from './flow'
@@ -29,7 +33,7 @@ export type McpAuthStatus =
   | 'authorizing'
 
 interface PendingFlow {
-  promise: Promise<void>
+  promise: Promise<AuthorizeResult>
   controller: AbortController
 }
 
@@ -56,7 +60,8 @@ export async function getMcpAuthStatus(
   if (pending.has(server.id)) return 'authorizing'
   const state = await loadMcpOAuthState(server.id)
   if (state?.required) return 'unauthorized'
-  return state?.tokens?.access_token ? 'authorized' : 'unknown'
+  if (!state?.tokens?.access_token) return 'unknown'
+  return state.tokens.issuer && state.resource ? 'authorized' : 'unauthorized'
 }
 
 /**
@@ -64,7 +69,9 @@ export async function getMcpAuthStatus(
  * finishes. Deduplicated per server. Throws if the server is not a remote,
  * OAuth-capable server, or if the user denies / the flow times out.
  */
-export function startMcpAuthorization(serverId: string): Promise<void> {
+export function startMcpAuthorization(
+  serverId: string
+): Promise<AuthorizeResult> {
   const existing = pending.get(serverId)
   if (existing) return existing.promise
 
@@ -78,7 +85,7 @@ export function startMcpAuthorization(serverId: string): Promise<void> {
       if (!isRemoteMcpServer(server)) {
         throw new Error('Only remote MCP servers can authorize over OAuth')
       }
-      await authorizeMcpServer(server, controller.signal)
+      return await authorizeMcpServer(server, controller.signal)
     } finally {
       if (pending.get(serverId)?.controller === controller)
         pending.delete(serverId)
@@ -99,6 +106,13 @@ export async function cancelMcpAuthorization(serverId: string): Promise<void> {
 /** Sign out: forget tokens/registration but remember that this server challenged. */
 export async function signOutMcpServer(serverId: string): Promise<void> {
   await cancelMcpAuthorization(serverId)
-  await saveMcpOAuthState(serverId, { required: true })
+  const state = await loadMcpOAuthState(serverId)
+  const info = state?.clientInformation
+  await saveMcpOAuthState(serverId, {
+    required: true,
+    clientMetadataUrl: state?.clientMetadataUrl,
+    redirectUri: state?.redirectUri,
+    clientInformation: info && !('redirect_uris' in info) ? info : undefined
+  })
   logger.info('mcp', 'Cleared MCP OAuth state', { server: serverId })
 }

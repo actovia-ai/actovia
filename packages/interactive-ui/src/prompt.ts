@@ -5,6 +5,7 @@ import {
   MEDIA_UI_VERSION,
   MAX_NODES
 } from './index'
+import { ICON_UI_VERSION, MARKUP_ICON_NAMES, SERIES_UI_VERSION } from './markup'
 
 const fence = '```'
 
@@ -97,7 +98,7 @@ Example of a composed, display-only itinerary using fictional data:
 ${fence}${INTERACTIVE_UI_FENCE}
 <UI version="${version}">
   <Card title="Tokyo to Sapporo">
-    <Heading text="12 December · morning flight" />
+    ${version >= ICON_UI_VERSION ? '<Row gap="small"><Icon name="plane" /><Heading text="12 December · morning flight" /></Row>' : '<Heading text="12 December · morning flight" />'}
     <Row gap="large">
       <Stack gap="small"><Heading text="09:20 · HND" /><Text text="Tokyo Haneda, Terminal 3" /></Stack>
       <Stack gap="small"><Heading text="11:45 · CTS" /><Text text="Sapporo New Chitose" /></Stack>
@@ -110,8 +111,9 @@ ${fence}
 </interactive_ui>`
 }
 
-const MEDIA_UI_EXTENSIONS = `Media, diagrams, and local quizzes
-- Use web_search with media="images", "videos", or "all" when an actual image or video would help. Search media appear in the reply only when placed in a version ${MEDIA_UI_VERSION} ${INTERACTIVE_UI_FENCE} block as <Media ref="the mediaRef returned by the tool" />. When the user asks for pictures or videos, include suitable results for each requested type if the search returned them. Place each result once alongside the text it supports. The host resolves its thumbnail, title and source or watch link. Never emit search media as Markdown images or raw URLs, generate a media URL, or reuse an ID from an example or prior turn.
+function mediaUIExtensions(version: number) {
+  return `Media, diagrams, and local quizzes
+- Use web_search with media="images", "videos", or "all" when an actual image or video would help. Search media appear in the reply only when placed in a version ${version} ${INTERACTIVE_UI_FENCE} block as <Media ref="the mediaRef returned by the tool" />. When the user asks for pictures or videos, include suitable results for each requested type if the search returned them. Place each result once alongside the text it supports. The host resolves its thumbnail, title and source or watch link. Never emit search media as Markdown images or raw URLs, generate a media URL, or reuse an ID from an example or prior turn.
 - Media accepts alt, size="compact|full", ratio="square|landscape|portrait" and fit="cover|contain". A compact Media beside a Stack of Heading and Text makes one captioned item. Let the caption state what to look at or why the source helps. A standalone video links to the source and already shows its title, so add prose only when it gives the reader new context. In a Grid, combine full Media and captions, diagrams, or controls as needed. Use contain if cropping would hide the relevant detail.
 - Inside a Diagram, <Path d="M 10 20 L 40 20" /> adds standard SVG path geometry. It accepts optional fill="none|solid" and tone. Compose it with the other drawing primitives. Use numeric geometry only.
 - Put a box's label in <Rect x="..." y="..." width="..." height="..." text="..." detail="..." /> so the renderer wraps and centers it inside the box. detail is optional. Allow at least 48 units of height for a title and detail and more if either wraps. Use standalone Label for free annotations only. Its x is the horizontal anchor (middle by default; optional anchor="start|middle|end") and y is the vertical center. Leave space for 14-unit text and check that annotations sit clear of nearby edges at narrow widths.
@@ -120,7 +122,7 @@ const MEDIA_UI_EXTENSIONS = `Media, diagrams, and local quizzes
 Illustrative mixed layout. Use only media references actually returned for the user's request:
 
 ${fence}${INTERACTIVE_UI_FENCE}
-<UI version="${MEDIA_UI_VERSION}">
+<UI version="${version}">
   <Row gap="medium">
     <Media ref="m-1234567890-1" size="compact" ratio="square" />
     <Stack gap="small">
@@ -142,7 +144,7 @@ ${fence}
 Example of a one-question practice check:
 
 ${fence}${INTERACTIVE_UI_FENCE}
-<UI version="${MEDIA_UI_VERSION}">
+<UI version="${version}">
   <Quiz title="Unit check" submit="Check answer" retry="Try again" progress="Answered" score="Correct answers" correct="Correct" incorrect="Incorrect">
     <Question text="Which unit measures distance?" explanation="Meters measure distance. Seconds measure time.">
       <Option text="Meters" correct="true" />
@@ -151,9 +153,51 @@ ${fence}${INTERACTIVE_UI_FENCE}
   </Quiz>
 </UI>
 ${fence}`
+}
 
 export const MARKUP_UI_PROMPT = buildMarkupPrompt(MARKUP_UI_VERSION)
 export const MEDIA_UI_PROMPT = buildMarkupPrompt(
   MEDIA_UI_VERSION,
-  MEDIA_UI_EXTENSIONS
+  mediaUIExtensions(MEDIA_UI_VERSION)
+)
+
+const iconExtensions = `Icons
+- Use <Icon name="plane" /> beside a Heading or Text in a Row to make transport, status or a repeated category easier to scan. Use exact names from this list: ${MARKUP_ICON_NAMES.join(', ')}.
+- Icon accepts optional size="small|medium|large", tone="neutral|accent|positive|caution" and label. Prefer a visible text label for important information. Omit the icon's label when adjacent text supplies its meaning. Give an informative standalone icon a short localized label. Use icons sparingly and keep a consistent size and style within each repeated group.`
+
+export const ICON_UI_PROMPT = buildMarkupPrompt(
+  ICON_UI_VERSION,
+  `${iconExtensions}
+
+${mediaUIExtensions(ICON_UI_VERSION)}`
+)
+
+const chartSeriesExtensions = `Chart series
+- For comparable measurements in the same unit, use a BarChart for grouped bars or a LineChart for multiple trends. Give the chart 2–6 Series children with distinct labels and optional tone, each containing its own Point children. A single sequence can still use Point directly. Use one structure per chart.
+- Points with the same label share an axis position. Introduce categories in reading order in the first Series. Within each Series use a category once, keep labels short, and omit a missing measurement instead of guessing zero. Live formulas work in every Series.
+
+${fence}${INTERACTIVE_UI_FENCE}
+<UI version="${SERIES_UI_VERSION}">
+  <LineChart label="Weekly volume" suffix=" km">
+    <Series label="Planned">
+      <Point label="Week 1" value="20" />
+      <Point label="Week 2" value="25" />
+      <Point label="Week 3" value="28" />
+    </Series>
+    <Series label="Completed">
+      <Point label="Week 1" value="19" />
+      <Point label="Week 2" value="24" />
+      <Point label="Week 3" value="26" />
+    </Series>
+  </LineChart>
+</UI>
+${fence}`
+
+export const SERIES_UI_PROMPT = buildMarkupPrompt(
+  SERIES_UI_VERSION,
+  `${iconExtensions}
+
+${mediaUIExtensions(SERIES_UI_VERSION)}
+
+${chartSeriesExtensions}`
 )

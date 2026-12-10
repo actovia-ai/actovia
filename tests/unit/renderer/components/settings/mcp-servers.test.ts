@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { TEST_IDS } from '@actovia/shared/constants/test-ids'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -73,6 +74,17 @@ const { HttpError } = await import('@actovia/shared/utils/http')
 
 let host: HTMLDivElement
 let root: ReturnType<typeof createRoot>
+let queryClient: QueryClient
+
+function renderServers() {
+  root.render(
+    createElement(
+      QueryClientProvider,
+      { client: queryClient },
+      createElement(McpServers)
+    )
+  )
+}
 
 const stdioServer = (over: Partial<McpServerItem> = {}): McpServerItem => ({
   id: 'srv-1',
@@ -100,7 +112,7 @@ const buttonByText = (text: string) =>
 async function openEditor(server: McpServerItem) {
   state.servers = [server]
   await act(async () => {
-    root.render(createElement(McpServers))
+    renderServers()
   })
   await act(async () => {
     host
@@ -132,10 +144,12 @@ beforeEach(() => {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
+  queryClient = new QueryClient()
 })
 
 afterEach(() => {
   act(() => root.unmount())
+  queryClient.clear()
   host.remove()
   updateServer.mockReset()
   createServer.mockReset()
@@ -159,7 +173,7 @@ const prompts = () =>
 const remoteServer = () =>
   stdioServer({
     name: 'remote',
-    transportType: 'sse',
+    transportType: 'streamable-http',
     command: '',
     args: [],
     env: null,
@@ -177,7 +191,7 @@ describe('MCP OAuth status display', () => {
     }
 
     await act(async () => {
-      root.render(createElement(McpServers))
+      renderServers()
     })
 
     expect(host.textContent).not.toContain('mcpServers.serverCard.needsAuth')
@@ -193,7 +207,7 @@ describe('MCP OAuth status display', () => {
     }
 
     await act(async () => {
-      root.render(createElement(McpServers))
+      renderServers()
     })
 
     expect(host.textContent).toContain('mcpServers.serverCard.needsAuth')
@@ -272,22 +286,22 @@ describe('MCP form: a remote server’s address', () => {
   it('warns, from focus, that changing it clears the saved headers', async () => {
     await openEditor(remoteServer())
     expect(hints()).toEqual([])
-    act(() => inputByPlaceholder('e.g. https://mcp.example.com/sse').focus())
+    act(() => inputByPlaceholder('e.g. https://mcp.example.com/mcp').focus())
     expect(hints()).toEqual(['settings:mcpServers.form.urlHint'])
   })
 
   it('keeps warning while the new address is unsaved, focus gone', async () => {
     await openEditor(remoteServer())
-    const url = inputByPlaceholder('e.g. https://mcp.example.com/sse')
+    const url = inputByPlaceholder('e.g. https://mcp.example.com/mcp')
     act(() => url.focus())
-    type(url, 'https://elsewhere.example/sse')
+    type(url, 'https://elsewhere.example/mcp')
     act(() => url.blur())
     expect(hints()).toEqual(['settings:mcpServers.form.urlHint'])
   })
 
   it('says nothing when no header is saved', async () => {
     await openEditor({ ...remoteServer(), headers: null })
-    act(() => inputByPlaceholder('e.g. https://mcp.example.com/sse').focus())
+    act(() => inputByPlaceholder('e.g. https://mcp.example.com/mcp').focus())
     expect(hints()).toEqual([])
   })
 
@@ -299,7 +313,7 @@ describe('MCP form: a remote server’s address', () => {
     ]
     state.servers = [{ ...remoteServer(), headers: null }]
     await act(async () => {
-      root.render(createElement(McpServers))
+      renderServers()
     })
     expect(prompts()).toEqual([
       [
@@ -366,11 +380,11 @@ describe('MCP form: a secret the server asks for again', () => {
     )
     await openEditor(
       stdioServer({
-        transportType: 'sse',
+        transportType: 'streamable-http',
         command: '',
         args: [],
         env: null,
-        url: 'https://h.example/sse?api_key=•••• mnop',
+        url: 'https://h.example/mcp?api_key=•••• mnop',
         headers: { Authorization: '•••• BBBB' }
       })
     )

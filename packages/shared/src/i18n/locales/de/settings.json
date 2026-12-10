@@ -717,7 +717,60 @@
     }
   },
   "mcpServers": {
+    "appearance": {
+      "brand": "Marke",
+      "search": "Marken suchen",
+      "empty": "Keine Marken gefunden",
+      "label": "Logo",
+      "description": "Wählen Sie eine Marke oder verwenden Sie das Favicon einer öffentlichen Website.",
+      "website": "Website",
+      "invalid": "Geben Sie eine öffentliche Website wie example.com ein."
+    },
+    "directory": {
+      "guide": "Einrichtungsanleitung",
+      "setupToken": "Mit Token einrichten",
+      "accessToken": "Persönliches Zugriffstoken",
+      "tokenHelp": "Geben Sie ein persönliches GitHub-Zugriffstoken für den schreibgeschützten Server ein.",
+      "groups": {
+        "workspace": "Arbeitsbereich",
+        "development": "Entwicklung",
+        "design": "Design und Web",
+        "business": "Geschäft",
+        "travel": "Reisen"
+      },
+      "addCustom": "Eigenen Server hinzufügen",
+      "search": "MCP-Server suchen",
+      "installed": "Installierte Server",
+      "noMatches": "Keine passenden Server"
+    },
+    "recommendations": {
+      "gmail": "Gmail benötigt einen Google Cloud OAuth-Client.",
+      "googleWorkspace": "Drive, Kalender und Docs benötigen einen Google Cloud OAuth-Client.",
+      "outlook": "Die Mail-Tools werden über Microsoft Agent 365 bereitgestellt.",
+      "github": "Repos, Pull Requests und Issues schreibgeschützt ansehen.",
+      "supabase": "Schemata und Supabase-Projekte schreibgeschützt abfragen.",
+      "context7": "Bibliotheksdokumentation und Codebeispiele nachschlagen.",
+      "vercel": "Vercel erlaubt zugelassene Clients.",
+      "figma": "Figma erlaubt Clients aus seinem MCP-Katalog.",
+      "canva": "Erstelle und bearbeite Designs und exportiere Canva-Dateien.",
+      "cloudflare": "Breiter API-Zugriff auf Cloudflare-Produkte durch Codeausführung.",
+      "booking": "Suche Unterkünfte, Attraktionen, Mietwagen, Flüge und Erlebnisse; buche auf Booking.com.",
+      "hubspot": "Finde und aktualisiere CRM-Kontakte, Unternehmen und Deals in HubSpot.",
+      "microsoftLearn": "Durchsuche offizielle Microsoft-Dokumentation und Produktanleitungen.",
+      "stripe": "Stripe-Kunden, Zahlungen und Rechnungen nachschlagen.",
+      "paypal": "Greife über OAuth auf PayPal-Dienste und -Vorgänge zu.",
+      "skyscanner": "Der offizielle MCP-Zugang ist nur für zugelassene Partner verfügbar.",
+      "tripadvisor": "Entdecke und vergleiche Hotels, Restaurants und Sehenswürdigkeiten mit Tripadvisor.",
+      "ibkr": "Sieh dir dein freigegebenes Portfolio und deine Kontodaten an.",
+      "title": "Empfohlene Server",
+      "linear": "Finde Issues und Projekte in Linear. Verwendet den Server mit reinem Lesezugriff.",
+      "notion": "Finde Seiten und arbeite mit Inhalten im Notion-Workspace.",
+      "sentry": "Untersuche Fehler und prüfe die Leistung in Sentry.",
+      "added": "Hinzugefügt"
+    },
     "serverCard": {
+      "local": "Lokal",
+      "remote": "Remote",
       "toolCount_one": "{{count}} Tool",
       "toolCount_other": "{{count}} Tools",
       "editAria": "Server bearbeiten",
@@ -733,7 +786,7 @@
       "signOut": "Abmelden"
     },
     "intro": "Registrieren Sie <2>MCP</2>-Server (lokal oder remote) und aktivieren Sie anschließend den Schalter, um deren Tools im Chat zu nutzen.",
-    "activeSummary": "Derzeit sind <strong>{{totalToolCount}} Tools</strong> von <strong>{{activeCount}} Servern</strong> aktiv.",
+    "activeSummary": "Aktive Server <strong>{{activeCount}}</strong> · Tools <strong>{{totalToolCount}}</strong>",
     "tabs": {
       "servers": "Server",
       "json": "JSON"
@@ -755,8 +808,7 @@
         "description": "Wie die Verbindung zum MCP-Server hergestellt wird",
         "options": {
           "stdio": "Stdio (lokaler Befehl)",
-          "streamableHttp": "Streamable HTTP (Remote)",
-          "sse": "SSE (Remote, veraltet)"
+          "streamableHttp": "Streamable HTTP (Remote)"
         }
       },
       "name": {
@@ -805,7 +857,8 @@
       "reenterFields": "Geben Sie diese erneut ein – die gespeicherten Werte wurden gelöscht oder können nicht gelesen werden: {{fields}}"
     },
     "json": {
-      "description": "Schreibgeschützte Ansicht der aktuellen Konfiguration. Nehmen Sie Änderungen im Tab „Server“ vor."
+      "preview": "JSON-Vorschau",
+      "description": "Schreibgeschützte Serverkonfiguration. Gespeicherte Geheimnisse sind maskiert."
     },
     "toast": {
       "invalidHeaders": "Ungültiges Header-JSON",

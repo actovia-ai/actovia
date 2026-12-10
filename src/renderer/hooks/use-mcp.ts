@@ -42,10 +42,11 @@ const refreshMcp = (queryClient: QueryClient) =>
 // A secret to re-enter is shown under its field by the form (mcp-servers.tsx).
 const SHOWN_INLINE = [ErrorCode.SECRET_REENTRY_REQUIRED]
 
-export function useMcpServers() {
+export function useMcpServers({ enabled = true }: { enabled?: boolean } = {}) {
   const { data, isLoading } = useQuery({
     queryKey: mcpKeys.servers,
-    queryFn: () => getMcpServers()
+    queryFn: () => getMcpServers(),
+    enabled
   })
   return { data, isLoading }
 }
@@ -76,7 +77,9 @@ export function useCreateMcpServer() {
         title: i18n.t('settings:mcpServers.toast.registered', {
           name: data.name
         }),
-        description: i18n.t('settings:mcpServers.toast.disabledByDefault')
+        description: data.isActive
+          ? undefined
+          : i18n.t('settings:mcpServers.toast.disabledByDefault')
       })
       return refreshMcp(queryClient)
     }
@@ -134,15 +137,17 @@ export function useAuthorizeMcpServer() {
     mutationFn: (server: Pick<McpServerItem, 'id' | 'name'>) =>
       authorizeMcpServerApi(server.id),
     meta: { errorTitle: i18n.t('settings:mcpServers.toast.authorizeFailed') },
-    onSuccess: (_void, server) => {
-      toast.add({
-        type: 'success',
-        title: i18n.t('settings:mcpServers.toast.authorized', {
-          name: server.name
+    onSuccess: (result, server) => {
+      if (result.status === 'authorized') {
+        toast.add({
+          type: 'success',
+          title: i18n.t('settings:mcpServers.toast.authorized', {
+            name: server.name
+          })
         })
-      })
-      return refreshMcp(queryClient)
-    }
+      }
+    },
+    onSettled: () => refreshMcp(queryClient)
   })
 }
 

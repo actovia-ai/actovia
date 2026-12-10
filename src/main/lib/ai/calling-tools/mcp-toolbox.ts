@@ -20,8 +20,28 @@ const listSchema = Type.Object({
     Type.String({
       description: 'Case-insensitive substring of the tool name or description'
     })
+  ),
+  cursor: Type.Optional(
+    Type.Integer({
+      minimum: 0,
+      description: 'Next cursor from a previous listing with the same filters'
+    })
+  ),
+  tool: Type.Optional(
+    Type.String({
+      description:
+        'Exact tool name. Supply server too to fetch its complete schema.'
+    })
   )
 })
+
+const PAGE_SIZE = 20
+const DIRECTORY_LIMIT = 2400
+
+function oneLine(value: string | undefined, limit: number) {
+  const line = (value ?? '').replaceAll(/\s+/gu, ' ').trim()
+  return line.length > limit ? `${line.slice(0, limit - 1)}…` : line
+}
 
 const callSchema = Type.Object({
   server: Type.String({ description: 'Server name, from list_mcp_tools' }),
@@ -35,20 +55,28 @@ const callSchema = Type.Object({
 export function mcpDirectory(servers: McpTools[]): string {
   // By name, not by when each connected: the directory is part of the system
   // prompt, which the provider caches by its exact bytes.
-  return servers
-    .toSorted((a, b) =>
-      a.mcpServerName < b.mcpServerName
-        ? -1
-        : a.mcpServerName > b.mcpServerName
-          ? 1
-          : 0
-    )
-    .map(
-      (s) =>
-        `- ${s.mcpServerName} (${s.tools.length} tools)` +
-        (s.description ? `: ${s.description}` : '')
-    )
-    .join('\n')
+  const lines: string[] = []
+  let length = 0
+  const sorted = servers.toSorted((a, b) =>
+    a.mcpServerName < b.mcpServerName
+      ? -1
+      : a.mcpServerName > b.mcpServerName
+        ? 1
+        : 0
+  )
+  for (const server of sorted) {
+    const description = oneLine(server.description, 160)
+    const line =
+      `- ${oneLine(server.mcpServerName, 96)} (${server.tools.length} tools)` +
+      (description ? `: ${description}` : '')
+    if (length + line.length + 1 > DIRECTORY_LIMIT) {
+      lines.push('Additional servers are available via list_mcp_tools.')
+      break
+    }
+    lines.push(line)
+    length += line.length + 1
+  }
+  return lines.join('\n')
 }
 
 export function mcpToolbox(servers: McpTools[]): [AgentTool, AgentTool] {
@@ -56,37 +84,50 @@ export function mcpToolbox(servers: McpTools[]): [AgentTool, AgentTool] {
     name: TOOL_NAMES.listMcpTools,
     label: 'List MCP tools',
     description:
-      'List the tools the connected MCP servers offer: each with its server, ' +
-      'name, one-line description and JSON-schema parameters. Filter by ' +
-      'server and/or a substring. Call this before call_mcp_tool when you do ' +
-      'not know the exact tool name or its arguments.',
+      'Search connected MCP tools by server and/or a substring. Returns a page of ' +
+      'names and short descriptions. Use the nextCursor for more results or filter ' +
+      'the search. Specify both server and exact tool to get its argument schema.',
     parameters: listSchema,
-    execute: async (_toolCallId, { server, query }) => {
-      const q = query?.toLowerCase()
-      const details = servers
-        .filter((s) => !server || s.mcpServerName === server)
-        .flatMap((s) =>
-          s.tools
-            .filter(
-              (t) =>
-                !q ||
-                t.name.toLowerCase().includes(q) ||
-                t.description.toLowerCase().includes(q)
+    execute: async (_toolCallId, { server, query, cursor = 0, tool }) => {
+      if (tool && !server)
+        throw new Error('Specify a server with the exact tool name.')
+      const q = query?.trim().toLowerCase()
+      const matches = servers
+        .filter((entry) => !server || entry.mcpServerName === server)
+        .flatMap((entry) =>
+          entry.tools.flatMap((candidate) => {
+            if (tool && candidate.name !== tool) return []
+            if (
+              !tool &&
+              q &&
+              ![
+                entry.mcpServerName,
+                candidate.name,
+                candidate.description
+              ].some((value) => value?.toLowerCase().includes(q))
             )
-            .map((t) => ({
-              server: s.mcpServerName,
-              tool: t.name,
-              description: t.description,
-              parameters: t.parameters
-            }))
+              return []
+            return [{ server: entry.mcpServerName, candidate }]
+          })
         )
+      const details = matches
+        .slice(cursor, cursor + PAGE_SIZE)
+        .map(({ server: serverName, candidate }) => ({
+          server: serverName,
+          tool: candidate.name,
+          description: oneLine(candidate.description, 200),
+          ...(tool ? { parameters: candidate.parameters } : {})
+        }))
+      const nextCursor =
+        cursor + PAGE_SIZE < matches.length ? cursor + PAGE_SIZE : undefined
       return {
         content: [
           {
             type: 'text',
-            text: details.length
-              ? JSON.stringify(details)
-              : 'No MCP tools match.'
+            text:
+              details.length > 0
+                ? JSON.stringify({ tools: details, nextCursor })
+                : 'No MCP tools match.'
           }
         ],
         details

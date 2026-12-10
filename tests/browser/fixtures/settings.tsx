@@ -184,7 +184,7 @@ void i18nReady.then(() =>
                   <ReadingExample />
                 ) : location.search.includes('interactive-ui') ? (
                   <InteractiveUIExample />
-                ) : location.search.includes('tab=personality') ? (
+                ) : /tab=(?:personality|mcp-servers)/u.test(location.search) ? (
                   <BrowserRouter>
                     <SettingsForm />
                   </BrowserRouter>

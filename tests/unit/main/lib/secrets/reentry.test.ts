@@ -43,17 +43,13 @@ vi.mock('@main/lib/ai/providers/list-models', () => ({
 }))
 const transports = vi.hoisted(() => ({
   stdio: vi.fn(),
-  http: vi.fn(),
-  sse: vi.fn()
+  http: vi.fn()
 }))
 vi.mock('@modelcontextprotocol/sdk/client/stdio.js', () => ({
   StdioClientTransport: transports.stdio
 }))
 vi.mock('@modelcontextprotocol/sdk/client/streamableHttp.js', () => ({
   StreamableHTTPClientTransport: transports.http
-}))
-vi.mock('@modelcontextprotocol/sdk/client/sse.js', () => ({
-  SSEClientTransport: transports.sse
 }))
 vi.mock('@modelcontextprotocol/sdk/client/index.js', () => ({
   Client: vi.fn().mockImplementation(function () {
@@ -201,7 +197,7 @@ describe('R2-1: a save never unlocks a row it cannot decrypt', () => {
   it('a url-lost remote server saved with null keeps its url ciphertext', async () => {
     const created = await mcpQueries.createMcpServer({
       name: 'remote',
-      transportType: 'sse',
+      transportType: 'streamable-http',
       url: 'https://mcp.example.com/sse',
       isActive: true
     })

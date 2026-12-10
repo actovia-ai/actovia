@@ -37,24 +37,46 @@ const servers = [
 ]
 
 describe('mcp toolbox', () => {
-  it('lists every tool with server, name, description and parameter schema', async () => {
+  it('lists compact summaries and fetches the full schema only by exact tool name', async () => {
     const [list] = mcpToolbox(servers)
     const r = await list.execute('t1', {})
     expect(r.details).toEqual([
       {
         server: 'github',
         tool: 'create_issue',
-        description: 'Open a GitHub issue',
-        parameters: issue.parameters
+        description: 'Open a GitHub issue'
       },
       {
         server: 'github',
         tool: 'search_code',
-        description: 'Search a repo',
-        parameters: search.parameters
+        description: 'Search a repo'
       }
     ])
     expect(r.content[0]).toMatchObject({ type: 'text' })
+    const exact = await list.execute('t1', {
+      server: 'github',
+      tool: 'search_code'
+    })
+    expect(exact.details).toEqual([
+      expect.objectContaining({ parameters: search.parameters })
+    ])
+  })
+
+  it('limits the number of summaries and the size of the system directory', async () => {
+    const entries = Array.from({ length: 45 }, (_, i) => ({
+      mcpServerName: `tools-${i}`,
+      description: 'long description '.repeat(100),
+      tools: [issue]
+    }))
+    const [list] = mcpToolbox(entries)
+    const first = await list.execute('t', {})
+    expect(first.details).toHaveLength(20)
+    expect(first.content[0]).toMatchObject({
+      text: expect.stringContaining('"nextCursor":20')
+    })
+    expect((await list.execute('t', { cursor: 40 })).details).toHaveLength(5)
+    expect(mcpDirectory(entries).length).toBeLessThan(2500)
+    expect(mcpDirectory(entries)).toContain('Additional servers')
   })
 
   it('filters by server and by substring', async () => {

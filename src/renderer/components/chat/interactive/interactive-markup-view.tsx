@@ -4,6 +4,31 @@ import {
   type MarkupUINode
 } from '@actovia-ai/interactive-ui'
 import type { WebSearchMediaResult } from '@actovia/shared/types/web-search'
+import {
+  AirplaneIcon,
+  Alert02Icon,
+  ArrowLeft01Icon,
+  ArrowRight01Icon,
+  ArrowUpRight01Icon,
+  BookOpen01Icon,
+  Calendar03Icon,
+  ChartBarLineIcon,
+  CheckmarkCircle02Icon,
+  Clock01Icon,
+  CodeIcon,
+  Database01Icon,
+  Download01Icon,
+  Globe02Icon,
+  HotelIcon,
+  InformationCircleIcon,
+  Link01Icon,
+  Location01Icon,
+  Mail01Icon,
+  Train01Icon,
+  UserIcon,
+  Wallet01Icon
+} from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import { useId, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -31,6 +56,31 @@ const tones = {
   positive: 'text-emerald-700 dark:text-emerald-400',
   caution: 'text-amber-800 dark:text-amber-300'
 }
+const icons = {
+  plane: AirplaneIcon,
+  train: Train01Icon,
+  hotel: HotelIcon,
+  'map-pin': Location01Icon,
+  calendar: Calendar03Icon,
+  clock: Clock01Icon,
+  globe: Globe02Icon,
+  check: CheckmarkCircle02Icon,
+  alert: Alert02Icon,
+  info: InformationCircleIcon,
+  'arrow-left': ArrowLeft01Icon,
+  'arrow-right': ArrowRight01Icon,
+  'external-link': ArrowUpRight01Icon,
+  download: Download01Icon,
+  link: Link01Icon,
+  mail: Mail01Icon,
+  database: Database01Icon,
+  chart: ChartBarLineIcon,
+  code: CodeIcon,
+  book: BookOpen01Icon,
+  wallet: Wallet01Icon,
+  user: UserIcon
+} satisfies Record<UIElement<'Icon'>['props']['name'], typeof AirplaneIcon>
+const iconSizes = { small: 16, medium: 20, large: 28 }
 
 function formatNumber(value: number, options?: Intl.NumberFormatOptions) {
   return Number.isFinite(value)
@@ -113,6 +163,19 @@ function Element({
   captionedMedia: boolean
 }) {
   switch (node.type) {
+    case 'Icon': {
+      const { name, label, size = 'medium', tone = 'neutral' } = node.props
+      return (
+        <HugeiconsIcon
+          icon={icons[name]}
+          size={iconSizes[size]}
+          className={cn('shrink-0', tones[tone])}
+          role={label ? 'img' : undefined}
+          aria-label={label}
+          aria-hidden={label ? undefined : true}
+        />
+      )
+    }
     case 'Card':
       return (
         <Card className="min-w-0">

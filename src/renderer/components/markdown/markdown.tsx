@@ -454,7 +454,10 @@ export function Markdown({
         return (
           <thead
             {...rest}
-            className={cn('[&_tr]:border-border [&_tr]:border-b', className)}
+            className={cn(
+              'bg-muted/50 [&_tr]:border-border [&_tr]:border-b',
+              className
+            )}
           >
             {children}
           </thead>
@@ -520,7 +523,10 @@ export function Markdown({
       <AllowedImageUrlsContext.Provider value={allowedUrls}>
         <SearchThumbnailUrlsContext.Provider value={thumbnailUrls}>
           <InteractiveUIContext.Provider value={ui}>
-            <section className={cn('markdown max-w-none', className)}>
+            <section
+              className={cn('markdown max-w-none', className)}
+              data-streaming={interactiveUI === 'streaming' ? '' : undefined}
+            >
               {/* Blocks are only ever appended or grown in place — never reordered
               — so the index is their identity. They render as fragments: the DOM
               under .markdown is the same flat run of elements as before. */}

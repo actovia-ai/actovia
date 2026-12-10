@@ -1,9 +1,11 @@
 import { ErrorCode } from '@actovia/shared/constants/error-codes'
 import { MCP_HOMEPAGE } from '@actovia/shared/constants/external-urls'
+import { IS_WEB_CLIENT } from '@actovia/shared/constants/systems'
 import { TEST_IDS } from '@actovia/shared/constants/test-ids'
 import { HttpError } from '@actovia/shared/utils/http'
 import { argsHoldSecret } from '@actovia/shared/utils/secret-detect'
-import { lazy, Suspense, useCallback, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { lazy, Suspense, useCallback, useId, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 
 import Markdown from '@/components/markdown/markdown'
@@ -16,18 +18,17 @@ const CodeEditor = lazy(() =>
 )
 import {
   ArrowDown01Icon,
-  CloudIcon,
   Loading03Icon,
   EditIcon,
   Add01Icon,
-  ComputerTerminal01Icon,
+  PlugIcon,
   Delete02Icon,
   Cancel01Icon,
   ViewIcon,
-  PlugIcon,
   LockKeyIcon,
   CheckmarkCircle02Icon,
-  Logout03Icon
+  Logout03Icon,
+  Search01Icon
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 
@@ -44,9 +45,14 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/switch'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput
+} from '@/components/ui/input-group'
+import { Switch } from '@/components/ui/switch'
+import {
+  mcpKeys,
   useAuthorizeMcpServer,
   useCreateMcpServer,
   useDeleteMcpServer,
@@ -63,6 +69,7 @@ import { cn } from '@/lib/utils'
 import type {
   McpServerItem,
   McpToolInfo,
+  McpToolsResponse,
   McpTransportType
 } from '@/services/mcp-service'
 
@@ -70,19 +77,43 @@ import { DestinationInput } from '../secret-fields'
 import {
   ENTER,
   ENTER_UP,
-  SettingsEmpty,
-  SettingsIntro,
   SettingsItem,
   SettingsNotice,
   staggerDelay
 } from '../settings-kit'
 import { SettingsRow, SettingsSection } from '../settings-row'
 import { SettingsSelect } from '../settings-select'
+import { McpBrandPicker } from './mcp-brand-picker'
+import {
+  MCP_APPEARANCE_KEY,
+  type McpAppearance,
+  McpBrandMark,
+  McpWebsiteMark,
+  inferMcpBrand,
+  isLocalMcpServer,
+  mcpBrand,
+  mcpServerEndpoint,
+  savedMcpAppearance,
+  websiteHostname
+} from './mcp-brands'
+import { McpConfigPreview, McpTokenSetup } from './mcp-directory-dialogs'
+import {
+  MCP_RECOMMENDATIONS,
+  McpRecommendations,
+  type AddableMcpRecommendation,
+  type McpTokenRecommendation
+} from './mcp-recommendations'
 
 // ─── JSON serialisation (read-only view) ────────────────────────────────────
 
+function transportExtraConfig(extraConfig: McpServerItem['extraConfig']) {
+  const config = { ...extraConfig }
+  delete config[MCP_APPEARANCE_KEY]
+  return Object.keys(config).length > 0 ? config : null
+}
+
 function serversToJson(servers: McpServerItem[]): string {
-  const obj: Record<string, Record<string, unknown>> = {}
+  const obj: Record<string, Record<string, unknown>> = Object.create(null)
   for (const s of servers) {
     if (s.transportType === 'stdio') {
       obj[s.name] = { command: s.command }
@@ -94,8 +125,7 @@ function serversToJson(servers: McpServerItem[]): string {
         obj[s.name].headers = s.headers
     }
     // Merge extra config last so it can supplement or override standard fields
-    if (s.extraConfig && Object.keys(s.extraConfig).length > 0)
-      Object.assign(obj[s.name], s.extraConfig)
+    Object.assign(obj[s.name], transportExtraConfig(s.extraConfig))
   }
   return JSON.stringify({ mcpServers: obj }, null, 2)
 }
@@ -167,24 +197,41 @@ function ServerCard({
   const { t } = useTranslation('settings')
   const [expanded, setExpanded] = useState(false)
   const isActive = server.isActive ?? false
-  const isRemote = server.transportType !== 'stdio'
+  const endpoint = mcpServerEndpoint(server)
+  const local = isLocalMcpServer(endpoint)
+  const appearance = savedMcpAppearance(server.extraConfig)
+  const site = appearance && 'site' in appearance ? appearance.site : undefined
+  const brand =
+    appearance && 'brand' in appearance
+      ? mcpBrand(appearance.brand)
+      : inferMcpBrand(server)
   // A remote, OAuth-capable server: the flow has run (authorized) or has not.
   const needsAuth = server.authStatus === 'unauthorized'
   const isAuthorized = server.authStatus === 'authorized'
 
   return (
     <SettingsItem
+      wrapActions
       className={ENTER_UP}
       icon={
-        isRemote ? (
-          <HugeiconsIcon icon={CloudIcon} />
+        site ? (
+          <McpWebsiteMark key={site} site={site} />
+        ) : brand ? (
+          <McpBrandMark brand={brand} />
         ) : (
-          <HugeiconsIcon icon={ComputerTerminal01Icon} />
+          <HugeiconsIcon icon={PlugIcon} aria-hidden="true" />
         )
       }
       title={
-        <>
-          <span className="truncate">{server.name}</span>
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="min-w-0 truncate">{server.name}</span>
+          <Badge variant="outline" className="text-muted-foreground">
+            {t(
+              local
+                ? 'mcpServers.serverCard.local'
+                : 'mcpServers.serverCard.remote'
+            )}
+          </Badge>
           {tools.length > 0 && (
             <Badge variant="secondary" className="tabular-nums">
               {t('mcpServers.serverCard.toolCount', { count: tools.length })}
@@ -202,12 +249,12 @@ function ServerCard({
               {t('mcpServers.serverCard.needsAuth')}
             </Badge>
           )}
-        </>
+        </div>
       }
       description={
         <p className="truncate text-xs">
-          {isRemote
-            ? maskUrlSecrets(server.url ?? '')
+          {endpoint
+            ? maskUrlSecrets(endpoint)
             : `${server.command} ${(server.args ?? []).join(' ')}`}
         </p>
       }
@@ -243,11 +290,11 @@ function ServerCard({
           {t('mcpServers.serverCard.reenter', { fields: reenter.join(', ') })}
         </p>
       )}
-      {(needsAuth || isAuthorized) && (
+      {(needsAuth || isAuthorized || authorizing) && (
         // Browser OAuth for a remote server: authorize when it has no tokens,
         // sign out when it does. The flow runs in the system browser.
         <div className="flex flex-col items-start gap-1.5 pl-[54px]">
-          {needsAuth ? (
+          {needsAuth || authorizing ? (
             <>
               <Button
                 variant="outline"
@@ -341,6 +388,7 @@ function ServerCard({
 
 export function McpServers() {
   const { t } = useTranslation(['common', 'settings'])
+  const queryClient = useQueryClient()
   const { data: servers } = useMcpServers()
   const { data: toolsData } = useMcpTools()
   const { data: secretsStatus } = useSecretsStatus()
@@ -349,12 +397,20 @@ export function McpServers() {
   const { mutateAsync: updateServer, isPending: updating } =
     useUpdateMcpServer()
   const { mutateAsync: deleteServer } = useDeleteMcpServer()
-  // `mutate`, not `mutateAsync`: nothing follows a toggle, so there is no
-  // rejection to catch.
-  const { mutate: toggleServer } = useToggleMcpServer()
-  const { mutate: authorizeServer, variables: authorizingServer } =
-    useAuthorizeMcpServer()
+  const { mutateAsync: toggleServer } = useToggleMcpServer()
+  const {
+    mutate: authorizeServer,
+    variables: authorizingServer,
+    isPending: authorizing
+  } = useAuthorizeMcpServer()
   const { mutate: signOutServer } = useSignOutMcpServer()
+  const [serverSearch, setServerSearch] = useState('')
+  const [tokenSetup, setTokenSetup] = useState<{
+    preset: McpTokenRecommendation
+    description: string
+  } | null>(null)
+  const serverSearchId = useId()
+  const serverNameId = useId()
 
   const toolsByServer = new Map<string, McpToolInfo[]>()
   for (const group of toolsData?.tools ?? []) {
@@ -369,6 +425,10 @@ export function McpServers() {
   const [transportType, setTransportType] = useState<McpTransportType>('stdio')
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
+  const [appearance, setAppearance] = useState<McpAppearance | null>(null)
+  const website =
+    appearance && 'site' in appearance ? appearance.site.trim() : ''
+  const site = websiteHostname(website)
   // stdio
   const [command, setCommand] = useState('')
   const [args, setArgs] = useState<string[]>([])
@@ -396,6 +456,7 @@ export function McpServers() {
     setTransportType('stdio')
     setName('')
     setDescription('')
+    setAppearance(null)
     setCommand('')
     setArgs([])
     setEnvStr('')
@@ -409,6 +470,48 @@ export function McpServers() {
     resetForm()
     setIsNew(true)
   }, [resetForm])
+
+  const authorizeIfNeeded = useCallback(
+    (server: Pick<McpServerItem, 'id' | 'name'>) => {
+      if (IS_WEB_CLIENT) return
+      // Mutations finish after the mounted tool query has probed enabled servers.
+      const status = queryClient.getQueryData<McpToolsResponse>(mcpKeys.tools)
+        ?.authStatusById?.[server.id]
+      if (status === 'unauthorized') authorizeServer(server)
+    },
+    [authorizeServer, queryClient]
+  )
+
+  const toggleAndAuthorize = async (server: McpServerItem) => {
+    try {
+      await toggleServer(server)
+      if (!server.isActive) authorizeIfNeeded(server)
+    } catch {
+      // The mutation handler reports the error.
+    }
+  }
+
+  const addRecommendation = async (
+    preset: AddableMcpRecommendation,
+    presetDescription: string,
+    token?: string
+  ) => {
+    try {
+      const server = await createServer({
+        name: preset.name,
+        description: presetDescription,
+        transportType: 'streamable-http',
+        url: preset.url,
+        ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+        isActive: true
+      })
+      authorizeIfNeeded(server)
+      return true
+    } catch {
+      // The mutation handler reports the error.
+      return false
+    }
+  }
 
   const startEdit = useCallback((server: McpServerItem) => {
     setEditing(server)
@@ -428,10 +531,9 @@ export function McpServers() {
     setRefused(null)
     setUrl(server.url ?? '')
     setHeadersStr(server.headers ? JSON.stringify(server.headers, null, 2) : '')
+    setAppearance(savedMcpAppearance(server.extraConfig))
     setExtraConfigStr(
-      server.extraConfig && Object.keys(server.extraConfig).length > 0
-        ? JSON.stringify(server.extraConfig, null, 2)
-        : '{}'
+      JSON.stringify(transportExtraConfig(server.extraConfig) ?? {}, null, 2)
     )
   }, [])
 
@@ -439,6 +541,7 @@ export function McpServers() {
     if (!name.trim()) return
     if (transportType === 'stdio' && !command.trim()) return
     if (transportType !== 'stdio' && !url.trim()) return
+    if (website && !site) return
 
     let parsedHeaders: Record<string, string> | null = null
     if (headersStr.trim()) {
@@ -500,11 +603,17 @@ export function McpServers() {
       }
     }
 
+    const config = transportExtraConfig(parsedExtraConfig)
+    const logo = site
+      ? { site }
+      : appearance && 'brand' in appearance
+        ? appearance
+        : null
     const data: Partial<McpServerItem> & { name: string } = {
       name: name.trim(),
       description: description.trim() || null,
       transportType,
-      extraConfig: parsedExtraConfig
+      extraConfig: logo ? { ...config, [MCP_APPEARANCE_KEY]: logo } : config
     }
 
     if (transportType === 'stdio') {
@@ -520,6 +629,12 @@ export function McpServers() {
     try {
       if (editing) {
         await updateServer({ id: editing.id, data })
+        if (
+          editing.isActive &&
+          (editing.url !== data.url || editing.transportType !== transportType)
+        ) {
+          authorizeIfNeeded({ id: editing.id, name: data.name })
+        }
       } else {
         await createServer(data)
       }
@@ -539,6 +654,9 @@ export function McpServers() {
   }, [
     name,
     description,
+    appearance,
+    site,
+    website,
     transportType,
     command,
     args,
@@ -548,6 +666,7 @@ export function McpServers() {
     extraConfigStr,
     editing,
     createServer,
+    authorizeIfNeeded,
     updateServer,
     resetForm,
     t
@@ -568,6 +687,22 @@ export function McpServers() {
 
   const showForm = isNew || editing !== null
   const list = servers ?? []
+  const searchTerm = serverSearch.trim().toLocaleLowerCase()
+  const matchesSearch = (name: string, description: string | null) =>
+    name.toLocaleLowerCase().includes(searchTerm) ||
+    description?.toLocaleLowerCase().includes(searchTerm)
+  const visibleServers = list.filter(({ name, description }) =>
+    matchesSearch(name, description)
+  )
+  const recommendations = MCP_RECOMMENDATIONS.map((preset) => ({
+    preset,
+    description: t(`settings:mcpServers.recommendations.${preset.id}`)
+  })).filter(({ preset, description }) =>
+    matchesSearch(preset.name, description)
+  )
+  const noMatches =
+    Boolean(searchTerm) && !visibleServers.length && !recommendations.length
+  const searchLabel = t('settings:mcpServers.directory.search')
   const activeCount = list.filter((s) => s.isActive).length
   const totalToolCount = (toolsData?.tools ?? []).reduce(
     (acc, g) => acc + g.tools.length,
@@ -575,7 +710,9 @@ export function McpServers() {
   )
 
   const canSave =
-    name.trim() && (transportType === 'stdio' ? command.trim() : url.trim())
+    name.trim() &&
+    (transportType === 'stdio' ? command.trim() : url.trim()) &&
+    (!website || site)
 
   const refusal = (field: string) =>
     refused === field && (
@@ -622,477 +759,462 @@ export function McpServers() {
 
   return (
     <div className="flex flex-col gap-8">
-      <SettingsIntro>
-        <p>
-          <McpIntroNotice />
-          {activeCount > 0 && (
-            <span className="ml-1 tabular-nums">
-              <Trans
-                ns="settings"
-                i18nKey="mcpServers.activeSummary"
-                values={{ totalToolCount, activeCount }}
-              >
-                Currently <strong>{totalToolCount} tools</strong> from{' '}
-                <strong>{activeCount} servers</strong> active.
-              </Trans>
-            </span>
-          )}
-        </p>
-      </SettingsIntro>
-
-      <Tabs defaultValue="form">
-        <TabsList className="w-full">
-          <TabsTrigger value="form" className="flex-1">
-            {t('settings:mcpServers.tabs.servers')}
-          </TabsTrigger>
-          <TabsTrigger value="json" className="flex-1">
-            {t('settings:mcpServers.tabs.json')}
-          </TabsTrigger>
-        </TabsList>
-
-        {/* ── Form Tab ─────────────────────────────────────────────────── */}
-        <TabsContent value="form" className="mt-6">
-          <div className="flex flex-col gap-8">
-            {!showForm && (
-              <SettingsSection>
-                <SettingsItem
-                  icon={<HugeiconsIcon icon={PlugIcon} />}
-                  title={t('settings:mcpServers.addCard.title')}
-                  description={t('settings:mcpServers.addCard.description')}
-                  actions={
-                    <Button onClick={startNew}>
-                      <HugeiconsIcon icon={Add01Icon} />
-                      {t('settings:mcpServers.form.addServerButton')}
-                    </Button>
-                  }
-                />
-              </SettingsSection>
-            )}
-
-            {!showForm && servers && (
-              <SettingsSection title={t('settings:mcpServers.tabs.servers')}>
-                {list.length === 0 ? (
-                  <SettingsEmpty
-                    icon={PlugIcon}
-                    title={t('settings:mcpServers.empty')}
-                    description={t('settings:mcpServers.emptyHint')}
-                  />
-                ) : (
-                  list.map((server) => (
-                    <ServerCard
-                      key={server.id}
-                      server={{
-                        ...server,
-                        authStatus:
-                          toolsData?.authStatusById?.[server.id] ??
-                          server.authStatus
-                      }}
-                      tools={toolsByServer.get(server.name) ?? []}
-                      onToggle={() => toggleServer(server)}
-                      onEdit={() => startEdit(server)}
-                      onDelete={() => setDeleting(server)}
-                      onAuthorize={() => authorizeServer(server)}
-                      onSignOut={() => signOutServer(server)}
-                      authorizing={
-                        (toolsData?.authStatusById?.[server.id] ??
-                          server.authStatus) === 'authorizing' ||
-                        authorizingServer?.id === server.id
-                      }
-                      reenter={pendingSecrets(
-                        secretsStatus?.needsReentry,
-                        server.name
-                      )}
-                    />
-                  ))
-                )}
-              </SettingsSection>
-            )}
-
-            {showForm && (
-              <SettingsSection
-                title={
-                  editing
-                    ? t('settings:mcpServers.form.updateButton')
-                    : t('settings:mcpServers.form.registerButton')
-                }
-              >
-                <SettingsRow
-                  label={t('settings:mcpServers.form.transport.label')}
-                  description={t(
-                    'settings:mcpServers.form.transport.description'
-                  )}
-                  layout="vertical"
-                >
-                  <SettingsSelect
-                    value={transportType}
-                    onValueChange={(v) =>
-                      setTransportType(v as McpTransportType)
-                    }
-                    options={[
-                      {
-                        value: 'stdio',
-                        label: t(
-                          'settings:mcpServers.form.transport.options.stdio'
-                        )
-                      },
-                      {
-                        value: 'streamable-http',
-                        label: t(
-                          'settings:mcpServers.form.transport.options.streamableHttp'
-                        )
-                      },
-                      {
-                        value: 'sse',
-                        label: t(
-                          'settings:mcpServers.form.transport.options.sse'
-                        )
-                      }
-                    ]}
-                  />
-                </SettingsRow>
-
-                <SettingsRow
-                  label={t('settings:mcpServers.form.name.label')}
-                  description={t('settings:mcpServers.form.name.description')}
-                  layout="vertical"
-                >
-                  <Input
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder={t('settings:examplePlaceholder', {
-                      example: 'filesystem'
-                    })}
-                  />
-                </SettingsRow>
-
-                {transportType === 'stdio' ? (
-                  <>
-                    <SettingsRow
-                      label={t('settings:mcpServers.form.command.label')}
-                      description={t(
-                        'settings:mcpServers.form.command.description'
-                      )}
-                      layout="vertical"
+      {!showForm && (
+        <>
+          <div className="bg-card @container grid gap-4 rounded-2xl border p-4 @lg:p-5">
+            <div className="flex flex-wrap items-start gap-x-5 gap-y-3 @2xl:justify-between">
+              <div className="grid max-w-md min-w-0 flex-1 basis-64 gap-1">
+                <p className="text-foreground text-sm leading-relaxed">
+                  <McpIntroNotice />
+                </p>
+                {activeCount > 0 && (
+                  <p className="text-muted-foreground text-xs tabular-nums">
+                    <Trans
+                      ns="settings"
+                      i18nKey="mcpServers.activeSummary"
+                      values={{ totalToolCount, activeCount }}
                     >
-                      <DestinationInput
-                        value={command}
+                      Active servers <strong>{activeCount}</strong> · Tools{' '}
+                      <strong>{totalToolCount}</strong>
+                    </Trans>
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <McpConfigPreview json={jsonValue} disabled={!servers} />
+                <Button type="button" size="lg" onClick={startNew}>
+                  <HugeiconsIcon icon={Add01Icon} />
+                  {t('settings:mcpServers.directory.addCustom')}
+                </Button>
+              </div>
+            </div>
+            <search>
+              <label htmlFor={serverSearchId} className="sr-only">
+                {searchLabel}
+              </label>
+              <InputGroup className="bg-background dark:bg-background h-10">
+                <InputGroupAddon aria-hidden="true">
+                  <HugeiconsIcon icon={Search01Icon} />
+                </InputGroupAddon>
+                <InputGroupInput
+                  id={serverSearchId}
+                  type="search"
+                  name="mcp-search"
+                  placeholder={searchLabel}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  value={serverSearch}
+                  data-testid={TEST_IDS.mcpServers.search}
+                  onChange={(event) =>
+                    setServerSearch(event.currentTarget.value)
+                  }
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && !event.nativeEvent.isComposing)
+                      event.preventDefault()
+                  }}
+                />
+              </InputGroup>
+            </search>
+          </div>
+
+          {visibleServers.length > 0 && (
+            <SettingsSection
+              title={t('settings:mcpServers.directory.installed')}
+            >
+              {visibleServers.map((server) => (
+                <ServerCard
+                  key={server.id}
+                  server={{
+                    ...server,
+                    authStatus:
+                      toolsData?.authStatusById?.[server.id] ??
+                      server.authStatus
+                  }}
+                  tools={toolsByServer.get(server.name) ?? []}
+                  onToggle={() => void toggleAndAuthorize(server)}
+                  onEdit={() => startEdit(server)}
+                  onDelete={() => setDeleting(server)}
+                  onAuthorize={() => authorizeServer(server)}
+                  onSignOut={() => signOutServer(server)}
+                  authorizing={
+                    (toolsData?.authStatusById?.[server.id] ??
+                      server.authStatus) === 'authorizing' ||
+                    (authorizing && authorizingServer?.id === server.id)
+                  }
+                  reenter={pendingSecrets(
+                    secretsStatus?.needsReentry,
+                    server.name
+                  )}
+                />
+              ))}
+            </SettingsSection>
+          )}
+
+          {servers && recommendations.length > 0 && (
+            <McpRecommendations
+              entries={recommendations}
+              servers={list}
+              pending={creating || authorizing}
+              onAdd={(preset, presetDescription) => {
+                if (preset.setup === 'token')
+                  setTokenSetup({ preset, description: presetDescription })
+                else void addRecommendation(preset, presetDescription)
+              }}
+            />
+          )}
+
+          {servers && noMatches && (
+            <p
+              role="status"
+              className="text-muted-foreground py-8 text-center text-sm"
+            >
+              {t('settings:mcpServers.directory.noMatches')}
+            </p>
+          )}
+        </>
+      )}
+
+      {showForm && (
+        <SettingsSection
+          title={
+            editing
+              ? t('settings:mcpServers.form.updateButton')
+              : t('settings:mcpServers.form.registerButton')
+          }
+        >
+          <SettingsRow
+            label={t('settings:mcpServers.form.transport.label')}
+            description={t('settings:mcpServers.form.transport.description')}
+            layout="vertical"
+          >
+            <SettingsSelect
+              value={transportType}
+              onValueChange={(v) => setTransportType(v as McpTransportType)}
+              options={[
+                {
+                  value: 'stdio',
+                  label: t('settings:mcpServers.form.transport.options.stdio')
+                },
+                {
+                  value: 'streamable-http',
+                  label: t(
+                    'settings:mcpServers.form.transport.options.streamableHttp'
+                  )
+                }
+              ]}
+            />
+          </SettingsRow>
+
+          <SettingsRow
+            label={t('settings:mcpServers.form.name.label')}
+            description={t('settings:mcpServers.form.name.description')}
+            controlId={serverNameId}
+            layout="vertical"
+          >
+            <Input
+              id={serverNameId}
+              aria-describedby={`${serverNameId}-description`}
+              autoFocus={isNew}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={t('settings:examplePlaceholder', {
+                example: 'Filesystem'
+              })}
+            />
+          </SettingsRow>
+
+          <SettingsRow
+            label={t('settings:mcpServers.appearance.label')}
+            description={t('settings:mcpServers.appearance.description')}
+            layout="vertical"
+          >
+            <McpBrandPicker value={appearance} onChange={setAppearance} />
+          </SettingsRow>
+
+          {transportType === 'stdio' ? (
+            <>
+              <SettingsRow
+                label={t('settings:mcpServers.form.command.label')}
+                description={t('settings:mcpServers.form.command.description')}
+                layout="vertical"
+              >
+                <DestinationInput
+                  value={command}
+                  onChange={(e) => {
+                    setCommand(e.target.value)
+                    edited('args')
+                  }}
+                  placeholder={t('settings:examplePlaceholder', {
+                    example: 'npx -y @modelcontextprotocol/server-filesystem'
+                  })}
+                  guarded={args.some((a) => holdsMask(a)) || holdsMask(envStr)}
+                  isDirty={
+                    !!editing &&
+                    (command !== (editing.command ?? '') ||
+                      JSON.stringify(args) !==
+                        JSON.stringify(editing.args ?? []))
+                  }
+                  hint={t('settings:mcpServers.form.reenterHint')}
+                />
+              </SettingsRow>
+              <SettingsRow
+                label={t('settings:mcpServers.form.args.label')}
+                description={t('settings:mcpServers.form.args.description')}
+                layout="vertical"
+              >
+                <div className="flex flex-col gap-2">
+                  {args.map((arg, i) => (
+                    <div key={i} className="flex items-center gap-2">
+                      <Input
+                        value={arg}
                         onChange={(e) => {
-                          setCommand(e.target.value)
+                          setArgs((prev) =>
+                            prev.map((a, j) => (j === i ? e.target.value : a))
+                          )
                           edited('args')
                         }}
-                        placeholder={t('settings:examplePlaceholder', {
-                          example:
-                            'npx -y @modelcontextprotocol/server-filesystem'
-                        })}
-                        guarded={
-                          args.some((a) => holdsMask(a)) || holdsMask(envStr)
+                        placeholder={
+                          i === 0
+                            ? 'e.g. -y'
+                            : 'e.g. @modelcontextprotocol/server-filesystem'
                         }
-                        isDirty={
-                          !!editing &&
-                          (command !== (editing.command ?? '') ||
-                            JSON.stringify(args) !==
-                              JSON.stringify(editing.args ?? []))
-                        }
-                        hint={t('settings:mcpServers.form.reenterHint')}
                       />
-                    </SettingsRow>
-                    <SettingsRow
-                      label={t('settings:mcpServers.form.args.label')}
-                      description={t(
-                        'settings:mcpServers.form.args.description'
-                      )}
-                      layout="vertical"
-                    >
-                      <div className="flex flex-col gap-2">
-                        {args.map((arg, i) => (
-                          <div key={i} className="flex items-center gap-2">
-                            <Input
-                              value={arg}
-                              onChange={(e) => {
-                                setArgs((prev) =>
-                                  prev.map((a, j) =>
-                                    j === i ? e.target.value : a
-                                  )
-                                )
-                                edited('args')
-                              }}
-                              placeholder={
-                                i === 0
-                                  ? 'e.g. -y'
-                                  : 'e.g. @modelcontextprotocol/server-filesystem'
-                              }
-                            />
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-9 w-9 shrink-0"
-                              onClick={() =>
-                                setArgs((prev) =>
-                                  prev.filter((_, j) => j !== i)
-                                )
-                              }
-                              aria-label={t(
-                                'settings:mcpServers.form.args.removeAria',
-                                { index: i + 1 }
-                              )}
-                            >
-                              <HugeiconsIcon
-                                icon={Cancel01Icon}
-
-                                className="h-4 w-4"
-                              />
-                            </Button>
-                          </div>
-                        ))}
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="self-start"
-                          onClick={() => setArgs((prev) => [...prev, ''])}
-                        >
-                          <HugeiconsIcon
-                            icon={Add01Icon}
-
-                            className="h-3.5 w-3.5"
-                          />
-                          {t('settings:mcpServers.form.args.addButton')}
-                        </Button>
-                        {refusal('args')}
-                        {(argsHoldSecret(args) ||
-                          args.some((a) => holdsMask(a))) && (
-                          <div
-                            className={ENTER}
-                            data-testid={TEST_IDS.mcpServers.argsSecretNotice}
-                          >
-                            <SettingsNotice icon={ViewIcon}>
-                              {t('settings:mcpServers.form.args.secretNotice')}
-                            </SettingsNotice>
-                          </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-9 w-9 shrink-0"
+                        onClick={() =>
+                          setArgs((prev) => prev.filter((_, j) => j !== i))
+                        }
+                        aria-label={t(
+                          'settings:mcpServers.form.args.removeAria',
+                          { index: i + 1 }
                         )}
-                      </div>
-                    </SettingsRow>
-                    <SettingsRow
-                      label={t('settings:mcpServers.form.env.label')}
-                      description={t(
-                        'settings:mcpServers.form.env.description'
-                      )}
-                      layout="vertical"
+                      >
+                        <HugeiconsIcon
+                          icon={Cancel01Icon}
+
+                          className="h-4 w-4"
+                        />
+                      </Button>
+                    </div>
+                  ))}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="self-start"
+                    onClick={() => setArgs((prev) => [...prev, ''])}
+                  >
+                    <HugeiconsIcon
+                      icon={Add01Icon}
+
+                      className="h-3.5 w-3.5"
+                    />
+                    {t('settings:mcpServers.form.args.addButton')}
+                  </Button>
+                  {refusal('args')}
+                  {(argsHoldSecret(args) || args.some((a) => holdsMask(a))) && (
+                    <div
+                      className={ENTER}
+                      data-testid={TEST_IDS.mcpServers.argsSecretNotice}
                     >
-                      <Input
-                        value={envStr}
-                        onChange={(e) => {
-                          setEnvStr(e.target.value)
-                          edited('env')
-                        }}
-                        placeholder='{"GITHUB_TOKEN": "ghp_..."}'
-                        className="font-mono text-xs"
-                        data-testid={TEST_IDS.mcpServers.envInput}
-                      />
-                      {holdsMask(envStr) && maskedHint}
-                      {reenterFields('env')}
-                      {refusal('env')}
-                    </SettingsRow>
-                  </>
-                ) : (
-                  <>
-                    <SettingsRow
-                      label={t('settings:mcpServers.form.url.label')}
-                      description={t(
-                        'settings:mcpServers.form.url.description',
-                        {
-                          protocol: transportType === 'sse' ? 'SSE' : 'HTTP'
-                        }
-                      )}
-                      layout="vertical"
-                    >
-                      <DestinationInput
-                        value={url}
-                        onChange={(e) => {
-                          setUrl(e.target.value)
-                          edited('url')
-                        }}
-                        placeholder={t('settings:examplePlaceholder', {
-                          example: 'https://mcp.example.com/sse'
-                        })}
-                        guarded={
-                          holdsMask(headersStr) || holdsMask(extraConfigStr)
-                        }
-                        isDirty={
-                          !!editing &&
-                          (url !== (editing.url ?? '') ||
-                            transportType !== editing.transportType)
-                        }
-                        hint={t('settings:mcpServers.form.urlHint')}
-                      />
-                      {refusal('url')}
-                    </SettingsRow>
-                    <SettingsRow
-                      label={t('settings:mcpServers.form.headers.label')}
-                      description={t(
-                        'settings:mcpServers.form.headers.description'
-                      )}
-                      layout="vertical"
-                    >
-                      {/* A Monaco JSON editor, like `extraConfig` above: syntax
+                      <SettingsNotice icon={ViewIcon}>
+                        {t('settings:mcpServers.form.args.secretNotice')}
+                      </SettingsNotice>
+                    </div>
+                  )}
+                </div>
+              </SettingsRow>
+              <SettingsRow
+                label={t('settings:mcpServers.form.env.label')}
+                description={t('settings:mcpServers.form.env.description')}
+                layout="vertical"
+              >
+                <Input
+                  value={envStr}
+                  onChange={(e) => {
+                    setEnvStr(e.target.value)
+                    edited('env')
+                  }}
+                  placeholder='{"GITHUB_TOKEN": "ghp_..."}'
+                  className="font-mono text-xs"
+                  data-testid={TEST_IDS.mcpServers.envInput}
+                />
+                {holdsMask(envStr) && maskedHint}
+                {reenterFields('env')}
+                {refusal('env')}
+              </SettingsRow>
+            </>
+          ) : (
+            <>
+              <SettingsRow
+                label={t('settings:mcpServers.form.url.label')}
+                description={t('settings:mcpServers.form.url.description', {
+                  protocol: 'HTTP'
+                })}
+                layout="vertical"
+              >
+                <DestinationInput
+                  value={url}
+                  onChange={(e) => {
+                    setUrl(e.target.value)
+                    edited('url')
+                  }}
+                  placeholder={t('settings:examplePlaceholder', {
+                    example: 'https://mcp.example.com/mcp'
+                  })}
+                  guarded={holdsMask(headersStr) || holdsMask(extraConfigStr)}
+                  isDirty={
+                    !!editing &&
+                    (url !== (editing.url ?? '') ||
+                      transportType !== editing.transportType)
+                  }
+                  hint={t('settings:mcpServers.form.urlHint')}
+                />
+                {refusal('url')}
+              </SettingsRow>
+              <SettingsRow
+                label={t('settings:mcpServers.form.headers.label')}
+                description={t('settings:mcpServers.form.headers.description')}
+                layout="vertical"
+              >
+                {/* A Monaco JSON editor, like `extraConfig` above: syntax
                           highlighting and inline validation for the headers
                           object, themed with the app. The value is still the
                           headers JSON string wired to the same state, so the
                           mask ("••••" for a saved value, posted back unchanged)
                           and the save handler are untouched. */}
-                      <div className="border-border overflow-hidden rounded-md border">
-                        <Suspense
-                          fallback={
-                            <div className="flex h-32 items-center justify-center">
-                              <HugeiconsIcon
-                                icon={Loading03Icon}
+                <div className="border-border overflow-hidden rounded-md border">
+                  <Suspense
+                    fallback={
+                      <div className="flex h-32 items-center justify-center">
+                        <HugeiconsIcon
+                          icon={Loading03Icon}
 
-                                className="text-muted-foreground h-4 w-4 animate-spin"
-                              />
-                            </div>
-                          }
-                        >
-                          <CodeEditor
-                            className="h-32"
-                            value={headersStr}
-                            onChange={(value: string) => {
-                              setHeadersStr(value)
-                              edited('headers')
-                            }}
-                            monacoEditorOption={{
-                              language: 'json',
-                              lineNumbers: 'off',
-                              minimap: { enabled: false },
-                              scrollBeyondLastLine: false,
-                              folding: false
-                            }}
-                          />
-                        </Suspense>
+                          className="text-muted-foreground h-4 w-4 animate-spin"
+                        />
                       </div>
-                      {holdsMask(headersStr) && maskedHint}
-                      {reenterFields('headers')}
-                      {refusal('headers')}
-                    </SettingsRow>
-                  </>
-                )}
-
-                <SettingsRow
-                  label={t('settings:mcpServers.form.description.label')}
-                  description={t(
-                    'settings:mcpServers.form.description.description'
-                  )}
-                  layout="vertical"
-                >
-                  <Input
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder={t(
-                      'settings:mcpServers.form.description.placeholder'
-                    )}
-                  />
-                </SettingsRow>
-
-                <SettingsRow
-                  label={t('settings:mcpServers.form.extraConfig.label')}
-                  description={t(
-                    'settings:mcpServers.form.extraConfig.description'
-                  )}
-                  layout="vertical"
-                >
-                  <div className="border-border overflow-hidden rounded-md border">
-                    <Suspense
-                      fallback={
-                        <div className="flex h-32 items-center justify-center">
-                          <HugeiconsIcon
-                            icon={Loading03Icon}
-
-                            className="text-muted-foreground h-4 w-4 animate-spin"
-                          />
-                        </div>
-                      }
-                    >
-                      <CodeEditor
-                        className="h-32"
-                        value={extraConfigStr}
-                        onChange={(value: string) => {
-                          setExtraConfigStr(value)
-                          edited('extraConfig')
-                        }}
-                        monacoEditorOption={{
-                          language: 'json',
-                          lineNumbers: 'off',
-                          minimap: { enabled: false },
-                          scrollBeyondLastLine: false,
-                          folding: false
-                        }}
-                      />
-                    </Suspense>
-                  </div>
-                  {reenterFields('extraConfig')}
-                  {refusal('extraConfig')}
-                </SettingsRow>
-
-                {refused && !shownFields.includes(refused) && refusal(refused)}
-
-                <div className="flex gap-2 pt-1">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="flex-1"
-                    onClick={resetForm}
+                    }
                   >
-                    {t('action.cancel')}
-                  </Button>
-                  <Button
-                    size="sm"
-                    className="flex-1"
-                    onClick={handleSave}
-                    disabled={!canSave || saving}
-                  >
-                    {saving && (
-                      <HugeiconsIcon
-                        icon={Loading03Icon}
-
-                        className="mr-1 h-3.5 w-3.5 animate-spin"
-                      />
-                    )}
-                    {editing
-                      ? t('settings:mcpServers.form.updateButton')
-                      : t('settings:mcpServers.form.registerButton')}
-                  </Button>
+                    <CodeEditor
+                      className="h-32"
+                      value={headersStr}
+                      onChange={(value: string) => {
+                        setHeadersStr(value)
+                        edited('headers')
+                      }}
+                      monacoEditorOption={{
+                        language: 'json',
+                        lineNumbers: 'off',
+                        minimap: { enabled: false },
+                        scrollBeyondLastLine: false,
+                        folding: false
+                      }}
+                    />
+                  </Suspense>
                 </div>
-              </SettingsSection>
-            )}
-          </div>
-        </TabsContent>
+                {holdsMask(headersStr) && maskedHint}
+                {reenterFields('headers')}
+                {refusal('headers')}
+              </SettingsRow>
+            </>
+          )}
 
-        {/* ── JSON Tab (read-only) ───────────────────────────────────── */}
-        <TabsContent value="json" className="mt-6">
-          <div className="flex flex-col gap-2">
-            <p className="text-muted-foreground text-xs">
-              {t('settings:mcpServers.json.description')}
-            </p>
-            <div className="border-border overflow-hidden rounded-lg border">
+          <SettingsRow
+            label={t('settings:mcpServers.form.description.label')}
+            description={t('settings:mcpServers.form.description.description')}
+            layout="vertical"
+          >
+            <Input
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder={t(
+                'settings:mcpServers.form.description.placeholder'
+              )}
+            />
+          </SettingsRow>
+
+          <SettingsRow
+            label={t('settings:mcpServers.form.extraConfig.label')}
+            description={t('settings:mcpServers.form.extraConfig.description')}
+            layout="vertical"
+          >
+            <div className="border-border overflow-hidden rounded-md border">
               <Suspense
                 fallback={
-                  <div className="flex h-80 items-center justify-center">
+                  <div className="flex h-32 items-center justify-center">
                     <HugeiconsIcon
                       icon={Loading03Icon}
 
-                      className="text-muted-foreground h-5 w-5 animate-spin"
+                      className="text-muted-foreground h-4 w-4 animate-spin"
                     />
                   </div>
                 }
               >
                 <CodeEditor
-                  className="h-80"
-                  value={jsonValue}
-                  monacoEditorOption={{ readOnly: true }}
+                  className="h-32"
+                  value={extraConfigStr}
+                  onChange={(value: string) => {
+                    setExtraConfigStr(value)
+                    edited('extraConfig')
+                  }}
+                  monacoEditorOption={{
+                    language: 'json',
+                    lineNumbers: 'off',
+                    minimap: { enabled: false },
+                    scrollBeyondLastLine: false,
+                    folding: false
+                  }}
                 />
               </Suspense>
             </div>
+            {reenterFields('extraConfig')}
+            {refusal('extraConfig')}
+          </SettingsRow>
+
+          {refused && !shownFields.includes(refused) && refusal(refused)}
+
+          <div className="flex gap-2 pt-1">
+            <Button
+              variant="outline"
+              size="sm"
+              className="flex-1"
+              onClick={resetForm}
+            >
+              {t('action.cancel')}
+            </Button>
+            <Button
+              size="sm"
+              className="flex-1"
+              onClick={handleSave}
+              disabled={!canSave || saving}
+            >
+              {saving && (
+                <HugeiconsIcon
+                  icon={Loading03Icon}
+
+                  className="mr-1 h-3.5 w-3.5 animate-spin"
+                />
+              )}
+              {editing
+                ? t('settings:mcpServers.form.updateButton')
+                : t('settings:mcpServers.form.registerButton')}
+            </Button>
           </div>
-        </TabsContent>
-      </Tabs>
+        </SettingsSection>
+      )}
+      {tokenSetup && (
+        <McpTokenSetup
+          preset={tokenSetup.preset}
+          pending={creating}
+          onClose={() => setTokenSetup(null)}
+          onAdd={(token) =>
+            addRecommendation(tokenSetup.preset, tokenSetup.description, token)
+          }
+        />
+      )}
 
       <AlertDialog
         open={deleting !== null}

@@ -36,7 +36,7 @@ export function IconTile({
   return (
     <div
       className={cn(
-        'bg-muted text-foreground flex size-10 shrink-0 items-center justify-center rounded-xl [&_svg]:size-5',
+        'bg-muted text-foreground flex size-8 shrink-0 items-center justify-center rounded-md [&_svg]:size-5',
         className
       )}
     >
@@ -72,7 +72,7 @@ export function SettingsIntro({
   return (
     <div
       className={cn(
-        'text-muted-foreground [&_strong]:text-foreground -mt-4 flex flex-col gap-2 text-sm leading-relaxed text-pretty [&_a]:underline [&_a]:underline-offset-4 [&_code]:font-mono [&_code]:text-ui [&_strong]:font-medium [&_ul]:flex [&_ul]:list-disc [&_ul]:flex-col [&_ul]:gap-1 [&_ul]:pl-4',
+        'text-muted-foreground [&_strong]:text-foreground -mt-4 flex flex-col gap-2 text-sm leading-relaxed text-pretty select-none [&_a]:underline [&_a]:underline-offset-4 [&_code]:font-mono [&_code]:text-ui [&_strong]:font-medium [&_ul]:flex [&_ul]:list-disc [&_ul]:flex-col [&_ul]:gap-1 [&_ul]:pl-4',
         className
       )}
     >
@@ -145,6 +145,7 @@ export function SettingsItem({
   title,
   description,
   actions,
+  wrapActions,
   className,
   style,
   children,
@@ -155,15 +156,25 @@ export function SettingsItem({
   title: React.ReactNode
   description?: React.ReactNode
   actions?: React.ReactNode
+  wrapActions?: boolean
   children?: React.ReactNode
 } & Omit<React.ComponentProps<'div'>, 'title'>) {
   return (
     <div
-      className={cn('flex flex-col gap-3', className)}
+      className={cn(
+        'flex flex-col gap-3',
+        wrapActions && '@container',
+        className
+      )}
       style={style}
       {...props}
     >
-      <div className="flex items-center gap-3.5">
+      <div
+        className={cn(
+          'flex items-center gap-3.5',
+          wrapActions && 'flex-wrap @sm:flex-nowrap'
+        )}
+      >
         {icon && <IconTile>{icon}</IconTile>}
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex min-w-0 items-center gap-2 text-sm font-medium">
@@ -176,7 +187,14 @@ export function SettingsItem({
           )}
         </div>
         {actions && (
-          <div className="flex shrink-0 items-center gap-2">{actions}</div>
+          <div
+            className={cn(
+              'flex shrink-0 items-center gap-2',
+              wrapActions && 'basis-full @sm:basis-auto'
+            )}
+          >
+            {actions}
+          </div>
         )}
       </div>
       {children}

@@ -5,6 +5,33 @@ import { expressionVariables, parseExpression } from './expression'
 export { evaluateExpression } from './expression'
 export const MARKUP_UI_VERSION = 2
 export const MEDIA_UI_VERSION = 3
+export const ICON_UI_VERSION = 4
+export const SERIES_UI_VERSION = 5
+
+export const MARKUP_ICON_NAMES = [
+  'plane',
+  'train',
+  'hotel',
+  'map-pin',
+  'calendar',
+  'clock',
+  'globe',
+  'check',
+  'alert',
+  'info',
+  'arrow-left',
+  'arrow-right',
+  'external-link',
+  'download',
+  'link',
+  'mail',
+  'database',
+  'chart',
+  'code',
+  'book',
+  'wallet',
+  'user'
+] as const
 
 const label = z.string().trim().min(1).max(120)
 const body = z.string().trim().min(1).max(600)
@@ -36,6 +63,12 @@ const registry = {
   Grid: z.strictObject({ gap, columns: z.enum(['2', '3']).optional() }),
   Heading: z.strictObject({ text: label }),
   Text: z.strictObject({ text: body }),
+  Icon: z.strictObject({
+    name: z.enum(MARKUP_ICON_NAMES),
+    size: z.enum(['small', 'medium', 'large']).optional(),
+    tone,
+    label: label.optional()
+  }),
   Divider: z.strictObject({}),
   Media: z.strictObject({
     ref: z.string().regex(/^m-[a-f0-9]{10}-[1-9]\d{0,4}$/u),
@@ -90,6 +123,7 @@ const registry = {
     suffix: z.string().max(12).optional()
   }),
   LineChart: z.strictObject({ label, suffix: z.string().max(12).optional() }),
+  Series: z.strictObject({ label, tone }),
   Point: z.strictObject({ label, value: formula, tone }),
   Diagram: z.strictObject({ label, width: positive, height: positive }),
   Rect: z.strictObject({
@@ -166,13 +200,15 @@ function parseAttributes(raw: string): Record<string, string> | null {
 }
 
 function isChild(parent: string, child: Tag): boolean {
-  if (chart.has(parent)) return child === 'Point'
+  if (chart.has(parent)) return child === 'Point' || child === 'Series'
+  if (parent === 'Series') return child === 'Point'
   if (parent === 'Diagram') return shape.has(child)
   if (parent === 'Quiz') return child === 'Question'
   if (parent === 'Question') return child === 'Option'
   return (
     layout.has(parent) &&
     child !== 'Point' &&
+    child !== 'Series' &&
     child !== 'Question' &&
     child !== 'Option' &&
     !shape.has(child)
@@ -236,6 +272,7 @@ export function compileMarkupUI(
     const parent = parents.at(-1)
     if (closing) {
       if (selfClosing || attributes.trim() || parent?.type !== name) return null
+      if (name === 'Series' && parent.children.length === 0) return null
       parents.pop()
       if (parent.pendingQuiz) {
         if (!validQuiz(parent.pendingQuiz)) return null
@@ -255,7 +292,9 @@ export function compileMarkupUI(
         name !== 'UI' ||
         selfClosing ||
         (props.version !== String(MARKUP_UI_VERSION) &&
-          props.version !== String(MEDIA_UI_VERSION)) ||
+          props.version !== String(MEDIA_UI_VERSION) &&
+          props.version !== String(ICON_UI_VERSION) &&
+          props.version !== String(SERIES_UI_VERSION)) ||
         Object.keys(props).length !== 1
       )
         return null
@@ -265,6 +304,8 @@ export function compileMarkupUI(
     }
     if (!Object.hasOwn(registry, name) || ++count > 96) return null
     const type = name as Tag
+    if (type === 'Icon' && version < ICON_UI_VERSION) return null
+    if (type === 'Series' && version < SERIES_UI_VERSION) return null
     if (
       version === MARKUP_UI_VERSION &&
       (type === 'Media' || type === 'Path' || quiz.has(type))
@@ -274,6 +315,7 @@ export function compileMarkupUI(
     const container =
       layout.has(type) ||
       chart.has(type) ||
+      type === 'Series' ||
       type === 'Diagram' ||
       type === 'Quiz' ||
       type === 'Question'
@@ -281,6 +323,23 @@ export function compileMarkupUI(
     const data = registry[type].safeParse(props)
     if (!data.success) return null
     const node = { type, props: data.data, children: [] } as MarkupUINode
+    if (
+      chart.has(parent.type) &&
+      parent.children.length > 0 &&
+      parent.children[0].type !== type
+    )
+      return null
+    if (
+      (node.type === 'Series' ||
+        (node.type === 'Point' && parent.type === 'Series')) &&
+      parent.children.some(
+        (child) =>
+          (child.type === 'Series' || child.type === 'Point') &&
+          child.props.label.normalize() === node.props.label.normalize()
+      )
+    )
+      return null
+    if (node.type === 'Series' && parent.children.length >= 6) return null
     if (node.type === 'Slider') {
       if (defaults.has(node.props.bind)) return null
       defaults.set(node.props.bind, node.props.default)

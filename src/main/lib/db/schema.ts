@@ -266,13 +266,13 @@ export const mcpServer = pgTable('mcp_server', {
   id: uuid('id').primaryKey().notNull().defaultRandom(),
   name: text('name').notNull(),
   description: text('description').default(''),
-  // Transport type: stdio (local command), sse (legacy remote), streamable-http (recommended remote)
+  // Transport type: stdio (local command) or streamable-http (remote)
   transportType: varchar('transportType').notNull().default('stdio'),
   // stdio fields
   command: text('command').default(''),
   args: jsonb('args').$type<string[]>().default([]),
   env: jsonb('env').$type<Record<string, string>>(),
-  // Remote fields (sse / streamable-http)
+  // Remote fields (streamable-http)
   url: text('url'),
   headers: jsonb('headers').$type<Record<string, string>>(),
   // Arbitrary extra fields merged into the JSON export (e.g. oauth, httpUrl)

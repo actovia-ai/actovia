@@ -44,6 +44,9 @@ vi.mock('react-router', () => ({
 vi.mock('@/hooks/use-upload', () => ({
   useUpload: () => ({ uploadFile: vi.fn() })
 }))
+vi.mock('@/hooks/use-mcp', () => ({
+  useMcpServers: () => ({ data: [], isLoading: false })
+}))
 vi.mock('@/hooks/use-audio', () => ({
   useAudio: () => ({ data: null, loading: false, speechToText: vi.fn() })
 }))

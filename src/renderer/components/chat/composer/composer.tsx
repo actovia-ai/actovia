@@ -21,6 +21,7 @@ import { VoiceBeam } from 'voice-glow'
 
 import { toast } from '@/components/ui/toast'
 import { UseChatHelpers } from '@/hooks/use-chat'
+import { useMcpServers } from '@/hooks/use-mcp'
 import { useUpload } from '@/hooks/use-upload'
 import {
   pastedFiles,
@@ -43,6 +44,11 @@ import { Button } from '../../ui/button'
 import { Textarea } from '../../ui/textarea'
 import { ComposerCommandMenu, useComposerCommands } from './composer-commands'
 import { compactFieldWidth, wrapsPastOneLine } from './composer-layout'
+import {
+  ComposerMcpMentionMenu,
+  type McpServerMention,
+  useComposerMcpMentions
+} from './composer-mcp-mentions'
 import { ActiveToolPills, ComposerToolsButton } from './composer-tools'
 import { ComposerTurnButton } from './composer-turn-button'
 import { FilePreview } from './file-preview'
@@ -72,7 +78,7 @@ function InputBox({
   mode?: 'chat' | 'draft'
   placeholder?: string
 }) {
-  const { t } = useTranslation('chat')
+  const { t } = useTranslation(['chat', 'settings', 'philharmonic'])
   const [input, setInput] = useAtom(
     mode === 'draft' ? scheduleInputAtom : chatInputAtom
   )
@@ -109,6 +115,12 @@ function InputBox({
   const [expanded, setExpanded] = useState(false)
   // The microphone while a voice message is being recorded, for the glow.
   const [voiceStream, setVoiceStream] = useState<MediaStream | null>(null)
+  const [mcpMentions, setMcpMentions] = useState<McpServerMention[]>([])
+  const { data: mcpServers } = useMcpServers({ enabled: mode === 'chat' })
+
+  useEffect(() => {
+    setMcpMentions([])
+  }, [chatId])
 
   // Sizes the field to its text and decides the layout. Measured at the
   // width the field has beside the buttons whatever width it has now, else a
@@ -139,6 +151,7 @@ function InputBox({
     setInput(event.target.value)
     setCaret(event.target.selectionStart)
     commandMenu.reset()
+    mentionMenu.reset()
   }
 
   const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
@@ -165,11 +178,12 @@ function InputBox({
         navigate('/')
         setAttachments(undefined)
         setQuote(null)
+        setMcpMentions([])
       }
       setInput('')
       setCaret(0)
     },
-    [navigate, setAttachments, setQuote, setInput, stop]
+    [navigate, setAttachments, setQuote, setMcpMentions, setInput, stop]
   )
   const commandMenu = useComposerCommands({
     text: mode === 'chat' ? input : '',
@@ -191,6 +205,24 @@ function InputBox({
           ],
     onCommand: runCommand
   })
+  const mentionMenu = useComposerMcpMentions({
+    text: mode === 'chat' ? input : '',
+    caret,
+    servers: mcpServers ?? [],
+    mentions: mcpMentions,
+    noDescription: (name) =>
+      t('composerTools.mcpDialog.noDescription', { name }),
+    onMention: (mention, start, end) => {
+      setMcpMentions((previous) => [...previous, mention])
+      setInput(input.slice(0, start) + input.slice(end))
+      setCaret(start)
+      requestAnimationFrame(() => {
+        textareaRef.current?.focus()
+        textareaRef.current?.setSelectionRange(start, start)
+      })
+    }
+  })
+  const activeMenu = commandMenu.open ? commandMenu : mentionMenu
 
   const submitForm = useCallback(() => {
     // URL update is handled by Chat's onFinish to avoid interrupting the stream.
@@ -217,11 +249,13 @@ function InputBox({
 
     sendMessage({
       text: quote === null ? input : composeQuoted(quote, input),
-      attachments: attachments ?? []
+      attachments: attachments ?? [],
+      mcpServerIds: mcpMentions.map((mention) => mention.id)
     })
 
     setAttachments(undefined)
     setInput('')
+    setMcpMentions([])
     if (quote !== null) setQuote(null)
   }, [
     attachments,
@@ -231,9 +265,11 @@ function InputBox({
     mode,
     chatId,
     input,
+    mcpMentions,
     quote,
     sendMessage,
     setAttachments,
+    setMcpMentions,
     setInput,
     setQuote
   ])
@@ -258,13 +294,7 @@ function InputBox({
   }, [focusRequest])
 
   return (
-    <BorderBeam
-      size={resolvedTheme === 'light' ? 'pulse-outside' : 'pulse-inner'}
-      borderRadius={PILL_RADIUS}
-      // Steps aside while recording: the voice glow wears the same colours,
-      // and only the change from the idle beam to one that moves with the
-      // voice says Actovia is listening.
-      active={voiceStream === null && !reduce}
+    <div
       className={cn(
         'relative mx-auto flex w-[calc(100%-3rem)] flex-col max-w-(--chat-measure)',
         mode === 'chat' && !id && 'mb-4'
@@ -275,7 +305,23 @@ function InputBox({
         title={t('composer.commands')}
         empty={t('composer.noCommands')}
       />
-      {/*
+      <ComposerMcpMentionMenu
+        menu={mentionMenu}
+        title={t('composerTools.mcpTools')}
+        empty={t('settings:mcpServers.directory.noMatches')}
+        testId={TEST_IDS.composer.mcpMentionMenu}
+        optionTestId={TEST_IDS.composer.mcpMentionOption}
+      />
+      <BorderBeam
+        size={resolvedTheme === 'light' ? 'pulse-outside' : 'pulse-inner'}
+        borderRadius={PILL_RADIUS}
+        // Steps aside while recording: the voice glow wears the same colours,
+        // and only the change from the idle beam to one that moves with the
+        // voice says Actovia is listening.
+        active={voiceStream === null && !reduce}
+        className="relative flex w-full flex-col"
+      >
+        {/*
         Lit only while recording, from the recorder's own stream, and faded
         out when it stops. Always mounted, so the field inside keeps its focus.
         Its wrapper clips to the pill (left visible, its bloom showed as a
@@ -286,129 +332,155 @@ function InputBox({
         Reduced motion is the library's: no breathing, flow or hue drift, only
         the level.
       */}
-      <VoiceBeam
-        stream={voiceStream}
-        active={voiceStream !== null}
-        theme={resolvedTheme === 'light' ? 'light' : 'dark'}
-        borderRadius={PILL_RADIUS}
-        sensitivity={4.5}
-        strength={1}
-        className="rounded-[28px] shadow-[0_2px_6px_rgb(0_0_0/0.04),0_10px_28px_rgb(0_0_0/0.06)]"
-      >
-        <div className="border-border/60 focus-within:border-border/90 z-1 flex flex-col gap-1.5 rounded-[28px] border bg-transparent px-2.5 py-2 backdrop-blur-md transition-colors">
-          {quote !== null && (
-            <div
-              data-testid={TEST_IDS.composer.quote}
-              className="bg-muted/60 text-muted-foreground flex items-start gap-2 rounded-[20px] py-2 pr-1.5 pl-3 text-sm"
-            >
-              <HugeiconsIcon
-                icon={ArrowTurnForwardIcon}
+        <VoiceBeam
+          stream={voiceStream}
+          active={voiceStream !== null}
+          theme={resolvedTheme === 'light' ? 'light' : 'dark'}
+          borderRadius={PILL_RADIUS}
+          sensitivity={4.5}
+          strength={1}
+          className="rounded-[28px] shadow-[0_2px_6px_rgb(0_0_0/0.04),0_10px_28px_rgb(0_0_0/0.06)]"
+        >
+          <div className="border-border/60 focus-within:border-border/90 z-1 flex flex-col gap-1.5 rounded-[28px] border bg-transparent px-2.5 py-2 backdrop-blur-md transition-colors">
+            {quote !== null && (
+              <div
+                data-testid={TEST_IDS.composer.quote}
+                className="bg-muted/60 text-muted-foreground flex items-start gap-2 rounded-[20px] py-2 pr-1.5 pl-3 text-sm"
+              >
+                <HugeiconsIcon
+                  icon={ArrowTurnForwardIcon}
 
-                className="mt-0.5 size-4 shrink-0"
-              />
-              <p
-                title={quote}
-                className="line-clamp-2 min-w-0 flex-1 wrap-break-word whitespace-pre-wrap"
-              >
-                {quote}
-              </p>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="size-6 shrink-0 rounded-full [&_svg]:size-3.5"
-                aria-label={t('ask.remove')}
-                data-testid={TEST_IDS.composer.quoteRemove}
-                onClick={() => setQuote(null)}
-              >
-                <HugeiconsIcon icon={Cancel01Icon} />
-              </Button>
-            </div>
-          )}
-          <FilePreview />
-          <ActiveToolPills allowDeepResearch={mode !== 'draft'} />
-          {/*
+                  className="mt-0.5 size-4 shrink-0"
+                />
+                <p
+                  title={quote}
+                  className="line-clamp-2 min-w-0 flex-1 wrap-break-word whitespace-pre-wrap"
+                >
+                  {quote}
+                </p>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="size-6 shrink-0 rounded-full [&_svg]:size-3.5"
+                  aria-label={t('ask.remove')}
+                  data-testid={TEST_IDS.composer.quoteRemove}
+                  onClick={() => setQuote(null)}
+                >
+                  <HugeiconsIcon icon={Cancel01Icon} />
+                </Button>
+              </div>
+            )}
+            <FilePreview />
+            {mcpMentions.length > 0 && (
+              <div className="flex flex-wrap gap-1 px-1 pb-1">
+                {mcpMentions.map((mention) => (
+                  <button
+                    type="button"
+                    key={mention.id}
+                    data-testid={TEST_IDS.composer.mcpMention}
+                    aria-label={t('philharmonic:controls.removeMention', {
+                      name: mention.name
+                    })}
+                    onClick={() =>
+                      setMcpMentions((previous) =>
+                        previous.filter((item) => item.id !== mention.id)
+                      )
+                    }
+                    className="bg-primary/10 text-primary-ink rounded-full px-2.5 py-1 text-xs"
+                  >
+                    @{mention.name} <span aria-hidden>×</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <ActiveToolPills allowDeepResearch={mode !== 'draft'} />
+            {/*
           Two named rows: the field alone on the first, `+`, the middle and
           the round button on the second. Compact, the field takes the middle
           and the first row, empty, is no height; expanded, it takes the first
           row and the middle is left to the buttons' spacing. The same three
           children either way, so the field keeps its focus across the change.
         */}
-          <div
-            ref={rowRef}
-            data-expanded={expanded || undefined}
-            className="grid grid-cols-[auto_1fr_auto] items-end gap-x-1 [grid-template-areas:'field_field_field'_'leading_middle_trailing']"
-          >
-            <div ref={leadingRef} className="flex [grid-area:leading]">
-              <ComposerToolsButton allowDeepResearch={mode !== 'draft'} />
-            </div>
-            {/*
+            <div
+              ref={rowRef}
+              data-expanded={expanded || undefined}
+              className="grid grid-cols-[auto_1fr_auto] items-end gap-x-1 [grid-template-areas:'field_field_field'_'leading_middle_trailing']"
+            >
+              <div ref={leadingRef} className="flex [grid-area:leading]">
+                <ComposerToolsButton allowDeepResearch={mode !== 'draft'} />
+              </div>
+              {/*
             Match the chat body on a 24px line, so one line is the 32px row.
             Override the base Textarea size on both sides of its md breakpoint.
           */}
-            <Textarea
-              ref={textareaRef}
-              data-testid={TEST_IDS.composer.textarea}
-              placeholder={
-                voiceStream === null
-                  ? (placeholder ?? t('composer.placeholder'))
-                  : t('composer.listening')
-              }
-              value={input}
-              {...(mode === 'chat' ? commandMenu.inputProps : {})}
-              onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
-              onChange={handleInput}
-              className={cn(
-                'text-chat max-h-[45dvh] min-h-8 w-full min-w-0 resize-none rounded-none border-none bg-transparent! px-1 py-1 leading-6 shadow-none focus-visible:ring-0 md:text-chat',
-                expanded ? 'mb-1 [grid-area:field]' : '[grid-area:middle]'
-              )}
-              rows={1}
-              autoFocus
-              onKeyDown={(event) => {
-                if (isTypingRef.current || event.nativeEvent.isComposing) return
-                if (commandMenu.onKeyDown(event)) return
-                if (event.key === 'Enter' && !event.shiftKey) {
-                  event.preventDefault()
-
-                  if (isTypingRef.current) {
-                    return
-                  }
-
-                  if (status === 'streaming') {
-                    toast.add({
-                      type: 'warning',
-                      title: t('composer.pleaseWaitTitle'),
-                      description: t('composer.pleaseWaitDescription')
-                    })
-                  } else {
-                    submitForm()
-                  }
+              <Textarea
+                ref={textareaRef}
+                data-testid={TEST_IDS.composer.textarea}
+                placeholder={
+                  voiceStream === null
+                    ? (placeholder ?? t('composer.placeholder'))
+                    : t('composer.listening')
                 }
-              }}
-              onCompositionStart={() => {
-                isTypingRef.current = true
-              }}
-              onCompositionEnd={() => {
-                isTypingRef.current = false
-              }}
-              onPaste={handlePaste}
-            />
-            <div
-              ref={trailingRef}
-              className="flex justify-end [grid-area:trailing]"
-            >
-              <ComposerTurnButton
-                status={status}
-                input={input}
-                setInput={setInput}
-                stop={stop}
-                submit={submitForm}
-                onRecordingStream={setVoiceStream}
+                value={input}
+                {...(mode === 'chat' ? activeMenu.inputProps : {})}
+                onSelect={(event) =>
+                  setCaret(event.currentTarget.selectionStart)
+                }
+                onChange={handleInput}
+                className={cn(
+                  'text-chat max-h-[45dvh] min-h-8 w-full min-w-0 resize-none rounded-none border-none bg-transparent! px-1 py-1 leading-6 shadow-none focus-visible:ring-0 md:text-chat',
+                  expanded ? 'mb-1 [grid-area:field]' : '[grid-area:middle]'
+                )}
+                rows={1}
+                autoFocus
+                onKeyDown={(event) => {
+                  if (isTypingRef.current || event.nativeEvent.isComposing)
+                    return
+                  if (activeMenu.onKeyDown(event)) return
+                  if (event.key === 'Enter' && !event.shiftKey) {
+                    event.preventDefault()
+
+                    if (isTypingRef.current) {
+                      return
+                    }
+
+                    if (status === 'streaming') {
+                      toast.add({
+                        type: 'warning',
+                        title: t('composer.pleaseWaitTitle'),
+                        description: t('composer.pleaseWaitDescription')
+                      })
+                    } else {
+                      submitForm()
+                    }
+                  }
+                }}
+                onCompositionStart={() => {
+                  isTypingRef.current = true
+                }}
+                onCompositionEnd={() => {
+                  isTypingRef.current = false
+                }}
+                onPaste={handlePaste}
               />
+              <div
+                ref={trailingRef}
+                className="flex justify-end [grid-area:trailing]"
+              >
+                <ComposerTurnButton
+                  status={status}
+                  input={input}
+                  setInput={setInput}
+                  stop={stop}
+                  submit={submitForm}
+                  onRecordingStream={setVoiceStream}
+                />
+              </div>
             </div>
           </div>
-        </div>
-      </VoiceBeam>
-    </BorderBeam>
+        </VoiceBeam>
+      </BorderBeam>
+    </div>
   )
 }
 

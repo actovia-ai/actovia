@@ -14,10 +14,17 @@ import { getMcpServerById, setMcpOAuthConfig } from '../../db/mcp-queries'
  * row's `headers` and `env` — nothing new to register.
  */
 export interface McpOAuthState {
+  /** Optional public HTTPS metadata document and its registered loopback URL. */
+  clientMetadataUrl?: string
+  redirectUri?: string
   /** The dynamically-registered (or pre-registered) client, RFC 7591. */
   clientInformation?: OAuthClientInformationFull | OAuthClientInformationMixed
   /** Access / refresh tokens from the authorization server. */
   tokens?: OAuthTokens
+  /** Exact resource indicator for which these tokens were issued. */
+  resource?: string
+  requestedScopes?: string[]
+  requiredScopes?: string[]
   /** The server has challenged a request and requires OAuth authorization. */
   required?: boolean
 }
@@ -45,7 +52,11 @@ export async function saveMcpOAuthState(
   state: McpOAuthState
 ): Promise<void> {
   const hasState =
-    !!state.clientInformation || !!state.tokens || state.required === true
+    !!state.clientInformation ||
+    !!state.clientMetadataUrl ||
+    !!state.redirectUri ||
+    !!state.tokens ||
+    state.required === true
   await setMcpOAuthConfig(
     serverId,
     hasState ? (state as unknown as Record<string, unknown>) : undefined
@@ -60,11 +71,26 @@ export async function clearMcpOAuthState(serverId: string): Promise<void> {
 /** Whether a server currently has stored OAuth tokens. */
 export async function hasMcpOAuthTokens(serverId: string): Promise<boolean> {
   const state = await loadMcpOAuthState(serverId)
-  return !!state?.tokens?.access_token
+  return !!(
+    state?.tokens?.access_token &&
+    state.tokens.issuer &&
+    state.resource
+  )
 }
 
 /** Remember an actual OAuth challenge without classifying every remote URL. */
-export async function markMcpOAuthRequired(serverId: string): Promise<void> {
+export async function markMcpOAuthRequired(
+  serverId: string,
+  scopes?: string[]
+): Promise<void> {
   const state = (await loadMcpOAuthState(serverId)) ?? {}
-  await saveMcpOAuthState(serverId, { ...state, required: true })
+  const requiredScopes = scopes?.length
+    ? [...new Set([...(state.requiredScopes ?? []), ...scopes])]
+    : state.requiredScopes
+  if (state.required && requiredScopes === state.requiredScopes) return
+  await saveMcpOAuthState(serverId, {
+    ...state,
+    required: true,
+    requiredScopes
+  })
 }

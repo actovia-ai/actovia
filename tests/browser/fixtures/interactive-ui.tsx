@@ -111,28 +111,39 @@ const finished =
     '{"type":"row","id":"unsupported","title":"Unknown protocol","body":"Sample"}',
     '```'
   ].join('\n')
-const markup = MARKUP_UI_PROMPT.slice(
-  MARKUP_UI_PROMPT.lastIndexOf('```actovia-ui'),
-  MARKUP_UI_PROMPT.lastIndexOf('</UI>')
-)
+const calculator = MARKUP_UI_PROMPT.match(
+  /```actovia-ui\n[\s\S]*?\n```/gu
+)!.find((example) => example.includes('bind="input"'))!
+const markup = calculator
+  .slice(0, calculator.lastIndexOf('</UI>'))
+  .replace('version="2"', 'version="5"')
 const markupEnd = [
   '<Card title="Measured throughput">',
   '<BarChart label="Tokens per second" suffix=" t/s">',
   '<Point label="Standard" value="400" tone="neutral" />',
   '<Point label="Turbo" value="2200" tone="positive" />',
   '</BarChart>',
+  '<BarChart label="Week-over-week change" suffix="%">',
+  '<Series label="First team"><Point label="May" value="-2" /><Point label="June" value="4" /></Series>',
+  '<Series label="Second team"><Point label="June" value="5" /></Series>',
+  '</BarChart>',
   '<LineChart label="Three samples"><Point label="First" value="400" /><Point label="Second" value="700" /><Point label="Third" value="900" /></LineChart>',
+  '<LineChart label="Usage scenarios" suffix="M">',
+  '<Series label="Projected"><Point label="May" value="input" /><Point label="June" value="input + 20" /></Series>',
+  '<Series label="Measured"><Point label="May" value="145" /><Point label="June" value="170" /></Series>',
+  '</LineChart>',
   '<Diagram label="Core connects to renderers" width="320" height="70"><Rect x="10" y="15" width="100" height="40" /><Label x="60" y="35" text="Core" /><Line x1="110" y1="35" x2="210" y2="35" /><Rect x="210" y="15" width="100" height="40" /><Label x="260" y="35" text="Renderer" /></Diagram>',
   '</Card></UI>',
   '```'
 ].join('\n')
 const mixed = [
   '```actovia-ui',
-  '<UI version="3">',
-  '<Row><Media ref="m-1111111111-1" size="compact" ratio="square" alt="Station entrance" /><Stack><Heading text="Arriving in Ueno" /><Text text="The pictured entrance is closest to the station." /></Stack></Row>',
+  '<UI version="4">',
+  '<Row><Media ref="m-1111111111-1" size="compact" ratio="square" alt="Station entrance" /><Stack><Row gap="small"><Icon name="train" /><Heading text="Arriving in Ueno" /></Row><Text text="The pictured entrance is closest to the station." /></Stack></Row>',
   '<Row><Media ref="m-1111111111-2" size="compact" /><Stack gap="small"><Heading text="See the transfer on foot" /><Text text="Watch how to get from the entrance to the platform." /></Stack></Row>',
   '<Grid><Diagram label="Platform directions" width="180" height="100"><Circle cx="10" cy="10" radius="3" /><Path d="M 10 10 L 60 10 L 60 40" /><Rect x="34" y="42" width="112" height="52" text="Platform 4" detail="Southbound" /></Diagram><Media ref="m-1111111111-2" /></Grid>',
   '<Media ref="m-2222222222-1" />',
+  '<Icon name="info" label="Transfer information" size="small" tone="accent" />',
   '</UI>',
   '```'
 ].join('\n')

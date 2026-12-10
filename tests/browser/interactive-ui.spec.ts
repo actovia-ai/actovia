@@ -99,6 +99,18 @@ test('composable UI updates a calculator and preserves inputs as charts arrive',
   await expect(page.getByText('$98.08', { exact: true })).toBeVisible()
   const bar = page.getByRole('figure', { name: 'Tokens per second' })
   await expect(bar.getByText('2,200 t/s')).toBeVisible()
+  await expect(bar.locator('.recharts-bar-rectangle')).toHaveCount(2)
+  const change = page.getByRole('figure', { name: 'Week-over-week change' })
+  const groupedBars = change.locator('.recharts-bar-rectangle path')
+  await expect(groupedBars).toHaveCount(3)
+  const fills = await groupedBars.evaluateAll((bars) =>
+    bars.map((bar) => getComputedStyle(bar).fill)
+  )
+  expect(new Set(fills).size).toBe(2)
+  await expect(change.getByText('-2%', { exact: true })).toBeVisible()
+  const scenarios = page.getByRole('figure', { name: 'Usage scenarios' })
+  await expect(scenarios.locator('.recharts-line-curve')).toHaveCount(2)
+  await expect(scenarios.getByText('190M', { exact: true })).toBeVisible()
   await expect(
     page.getByRole('figure', { name: 'Three samples' })
   ).toBeVisible()
@@ -107,6 +119,7 @@ test('composable UI updates a calculator and preserves inputs as charts arrive',
   ).toBeVisible()
   await page.getByRole('button', { name: 'Reset', exact: true }).click()
   await expect(page.getByText('$95.84', { exact: true })).toBeVisible()
+  await expect(scenarios.getByText('180M', { exact: true })).toBeVisible()
   const canvas = page.locator('[data-interactive="interactive-ui"]').last()
   await canvas.screenshot({
     path: testInfo.outputPath('interactive-markup.png')
@@ -130,7 +143,7 @@ test('composable UI updates a calculator and preserves inputs as charts arrive',
   })
 })
 
-test('combines search media and inline SVG in flexible layouts', async ({
+test('combines search media, icons and inline SVG in flexible layouts', async ({
   page
 }, testInfo) => {
   const requests: string[] = []
@@ -145,6 +158,13 @@ test('combines search media and inline SVG in flexible layouts', async ({
   await page.goto('/__test/settings?interactive-ui')
   const advance = page.getByRole('button', { name: 'Advance stream' })
   for (let i = 0; i < 5; i++) await advance.click()
+  const stationTitle = page.getByText('Arriving in Ueno')
+  await expect(
+    stationTitle.locator('..').locator('svg[aria-hidden="true"]')
+  ).toBeVisible()
+  await expect(
+    page.getByRole('img', { name: 'Transfer information' })
+  ).toHaveAttribute('width', '16')
   const diagram = page.getByRole('img', { name: 'Platform directions' })
   await expect(diagram.locator('path')).toHaveAttribute(
     'd',
@@ -301,7 +321,7 @@ test('the Interactive UI preference autosaves and survives reopening Settings', 
   }
 })
 
-test('one reply can interleave separate v3 blocks with prose or use prose alone', async ({
+test('one reply can interleave separate blocks with prose or use prose alone', async ({
   page
 }) => {
   await page.route('https://illustrations.example.test/**', (route) =>

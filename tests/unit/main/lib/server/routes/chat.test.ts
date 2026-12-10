@@ -32,7 +32,8 @@ vi.mock('@main/lib/ai/context-management', () => ({
 }))
 
 vi.mock('@main/lib/ai/mcp', () => ({
-  getMcpTools: vi.fn(async () => [])
+  getMcpTools: vi.fn(async () => []),
+  getMcpToolsByIds: vi.fn(async () => [])
 }))
 
 vi.mock('@main/lib/ai/memory/manager', () => ({
@@ -113,6 +114,7 @@ vi.mock('@main/lib/media/store', () => ({
 
 const { default: chat } = await import('@main/lib/server/routes/chat')
 const { getSystemPrompt } = await import('@main/lib/ai/prompts')
+const { getMcpTools, getMcpToolsByIds } = await import('@main/lib/ai/mcp')
 const { saveMessages, searchChats } = await import('@main/lib/db/queries')
 const saveMessagesMock = vi.mocked(saveMessages)
 
@@ -223,6 +225,32 @@ describe('POST /api/v1/chat', () => {
     )
   })
 
+  it('selects markup v4 for clients that advertise icons alongside their v3 fallback', async () => {
+    const response = await postChat(
+      { interactiveUI: 3, interactiveUIIcons: true },
+      'less'
+    )
+    await response.text()
+    expect(getSystemPrompt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        interactiveUI: 4,
+        interactiveUIIntensity: 'less'
+      })
+    )
+  })
+
+  it('selects markup v5 for clients that advertise chart series', async () => {
+    const response = await postChat({
+      interactiveUI: 3,
+      interactiveUIIcons: true,
+      interactiveUIChartSeries: true
+    })
+    await response.text()
+    expect(getSystemPrompt).toHaveBeenCalledWith(
+      expect.objectContaining({ interactiveUI: 5 })
+    )
+  })
+
   it('passes reasoningEffort through to the kernel as the reasoning level', async () => {
     const response = await postChat({ reasoningEffort: 'high' })
     await response.text() // drain the SSE stream so start() finishes
@@ -236,6 +264,23 @@ describe('POST /api/v1/chat', () => {
       reasoning: 'high',
       userMessage: { id: RUN_ID, runId: RUN_ID, role: 'user' }
     })
+  })
+
+  it('scopes MCP tools to the server ids selected for this run', async () => {
+    const mcpServerIds = ['11111111-1111-4111-8111-111111111112']
+    const response = await postChat({ mcpServerIds })
+    await response.text()
+
+    expect(getMcpToolsByIds).toHaveBeenCalledWith(mcpServerIds)
+    expect(getMcpTools).not.toHaveBeenCalled()
+  })
+
+  it('keeps all active MCP servers available when older clients omit the selection', async () => {
+    const response = await postChat({})
+    await response.text()
+
+    expect(getMcpTools).toHaveBeenCalledTimes(1)
+    expect(getMcpToolsByIds).not.toHaveBeenCalled()
   })
 
   it('omits reasoning when reasoningEffort is "off"', async () => {

@@ -717,7 +717,60 @@
     }
   },
   "mcpServers": {
+    "appearance": {
+      "brand": "Marque",
+      "search": "Rechercher des marques",
+      "empty": "Aucune marque trouvée",
+      "label": "Logo",
+      "description": "Choisissez une marque ou utilisez le favicon d’un site public.",
+      "website": "Site web",
+      "invalid": "Saisissez un site public, par exemple example.com."
+    },
+    "directory": {
+      "guide": "Guide de configuration",
+      "setupToken": "Configurer avec un jeton",
+      "accessToken": "Jeton d’accès personnel",
+      "tokenHelp": "Saisissez un jeton d’accès personnel GitHub pour le serveur en lecture seule.",
+      "groups": {
+        "workspace": "Espace de travail",
+        "development": "Développement",
+        "design": "Design et web",
+        "business": "Activité",
+        "travel": "Voyage"
+      },
+      "addCustom": "Ajouter un serveur personnalisé",
+      "search": "Rechercher des serveurs MCP",
+      "installed": "Serveurs installés",
+      "noMatches": "Aucun serveur correspondant"
+    },
+    "recommendations": {
+      "gmail": "Gmail requiert un client OAuth Google Cloud.",
+      "googleWorkspace": "Drive, Agenda et Docs requièrent un client OAuth Google Cloud.",
+      "outlook": "Les outils de messagerie sont provisionnés via Microsoft Agent 365.",
+      "github": "Consultez les dépôts, demandes de fusion et tickets en lecture seule.",
+      "supabase": "Interrogez les schémas et projets Supabase en lecture seule.",
+      "context7": "Recherchez la documentation des bibliothèques et des exemples de code.",
+      "vercel": "Vercel autorise les clients approuvés.",
+      "figma": "Figma autorise les clients de son catalogue MCP.",
+      "canva": "Créez et modifiez des designs, puis exportez des ressources depuis Canva.",
+      "cloudflare": "Accès étendu aux API des produits Cloudflare grâce à l’exécution de code.",
+      "booking": "Recherchez des hébergements, attractions, voitures de location, vols et activités ; réservez sur Booking.com.",
+      "hubspot": "Recherchez et mettez à jour les contacts, entreprises et transactions CRM dans HubSpot.",
+      "microsoftLearn": "Recherchez la documentation officielle et les guides des produits Microsoft.",
+      "stripe": "Consultez les clients, paiements et factures Stripe.",
+      "paypal": "Accédez aux services et opérations PayPal via OAuth.",
+      "skyscanner": "L’accès officiel au MCP est réservé aux partenaires approuvés.",
+      "tripadvisor": "Découvrez et comparez des hôtels, restaurants et attractions avec Tripadvisor.",
+      "ibkr": "Consultez les données autorisées de votre portefeuille et de votre compte.",
+      "title": "Serveurs recommandés",
+      "linear": "Recherchez des tickets et des projets dans Linear avec le serveur en lecture seule.",
+      "notion": "Retrouvez des pages et travaillez sur le contenu de votre espace Notion.",
+      "sentry": "Analysez les erreurs et les performances dans Sentry.",
+      "added": "Ajouté"
+    },
     "serverCard": {
+      "local": "Local",
+      "remote": "Distant",
       "toolCount_one": "{{count}} outil",
       "toolCount_other": "{{count}} outils",
       "editAria": "Modifier le serveur",
@@ -733,7 +786,7 @@
       "signOut": "Se déconnecter"
     },
     "intro": "Enregistrez des serveurs <2>MCP</2> (locaux ou distants), puis activez l'interrupteur pour utiliser leurs outils dans la conversation.",
-    "activeSummary": "Actuellement <strong>{{totalToolCount}} outils</strong> actifs provenant de <strong>{{activeCount}} serveurs</strong>.",
+    "activeSummary": "Serveurs actifs <strong>{{activeCount}}</strong> · Outils <strong>{{totalToolCount}}</strong>",
     "tabs": {
       "servers": "Serveurs",
       "json": "JSON"
@@ -755,8 +808,7 @@
         "description": "Comment se connecter au serveur MCP",
         "options": {
           "stdio": "Stdio (commande locale)",
-          "streamableHttp": "HTTP en flux continu (distant)",
-          "sse": "SSE (distant, ancien protocole)"
+          "streamableHttp": "HTTP en flux continu (distant)"
         }
       },
       "name": {
@@ -805,7 +857,8 @@
       "reenterFields": "Saisissez-les à nouveau : les valeurs enregistrées ont été effacées ou ne peuvent pas être lues : {{fields}}"
     },
     "json": {
-      "description": "Vue en lecture seule de la configuration actuelle. Utilisez l'onglet Serveurs pour apporter des modifications."
+      "preview": "Aperçu JSON",
+      "description": "Configuration des serveurs en lecture seule. Les secrets enregistrés sont masqués."
     },
     "toast": {
       "invalidHeaders": "JSON des en-têtes invalide",

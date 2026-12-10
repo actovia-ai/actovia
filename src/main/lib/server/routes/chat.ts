@@ -1,4 +1,9 @@
-import { MARKUP_UI_VERSION, MEDIA_UI_VERSION } from '@actovia-ai/interactive-ui'
+import {
+  ICON_UI_VERSION,
+  MARKUP_UI_VERSION,
+  MEDIA_UI_VERSION,
+  SERIES_UI_VERSION
+} from '@actovia-ai/interactive-ui'
 import { ErrorCode } from '@actovia/shared/constants/error-codes'
 import { SETTING_DEFAULTS } from '@actovia/shared/constants/setting-defaults'
 import { TOOL_NAMES } from '@actovia/shared/constants/tool-names'
@@ -24,7 +29,7 @@ import type { ContextMessageKind } from '../../ai/context-management/context-ass
 import { decideApproval } from '../../ai/kernel/pending-approvals'
 import { RunRecorder } from '../../ai/kernel/record'
 import { runAgent } from '../../ai/kernel/run'
-import { getMcpTools } from '../../ai/mcp'
+import { getMcpTools, getMcpToolsByIds } from '../../ai/mcp'
 import {
   loadRelevantMemories,
   loadRunMemoryBlocks
@@ -247,9 +252,12 @@ chat.post('/', async (c) => {
     message,
     messages,
     advancedTools,
+    mcpServerIds,
     reasoningEffort,
     protocol,
-    interactiveUI
+    interactiveUI,
+    interactiveUIIcons,
+    interactiveUIChartSeries
   } = validateSchema(
     postRequestBodySchema,
     await c.req.json(),
@@ -431,7 +439,8 @@ chat.post('/', async (c) => {
         })
       : Promise.resolve(new Map<string, string>())
 
-  const mcpPromise = getMcpTools()
+  const mcpPromise =
+    mcpServerIds === undefined ? getMcpTools() : getMcpToolsByIds(mcpServerIds)
   // Sources are numbered through the chat, not per run.
   const sourceRankPromise = highestSourceRank(id)
 
@@ -473,8 +482,13 @@ chat.post('/', async (c) => {
   })
   const personalityPrompt = buildPersonalityPrompt(setting)
   const skillsIndex = await getActiveSkillsIndex()
+  let requestedUI = interactiveUI
+  if (interactiveUI === MEDIA_UI_VERSION) {
+    if (interactiveUIChartSeries) requestedUI = SERIES_UI_VERSION
+    else if (interactiveUIIcons) requestedUI = ICON_UI_VERSION
+  }
   const interactiveUICapability =
-    isDeepResearch || c.get('scheduled') ? undefined : interactiveUI
+    isDeepResearch || c.get('scheduled') ? undefined : requestedUI
   const interactiveUIIntensity = setting.interactiveUIIntensity ?? 'auto'
   logger.info('chat', 'skill injection', {
     deepResearch: isDeepResearch,
@@ -630,7 +644,9 @@ chat.post('/', async (c) => {
             case 'run_end':
               if (
                 interactiveUICapability === MARKUP_UI_VERSION ||
-                interactiveUICapability === MEDIA_UI_VERSION
+                interactiveUICapability === MEDIA_UI_VERSION ||
+                interactiveUICapability === ICON_UI_VERSION ||
+                interactiveUICapability === SERIES_UI_VERSION
               ) {
                 const { valid, invalid } = countInteractiveUIOutput(
                   event.messages

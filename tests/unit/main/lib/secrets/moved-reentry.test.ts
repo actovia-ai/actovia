@@ -180,7 +180,7 @@ describe('MCP secrets cleared by a destination move', () => {
   async function remote() {
     const row = await mcpQueries.createMcpServer({
       name: 'remote',
-      transportType: 'sse',
+      transportType: 'streamable-http',
       url: 'https://mcp.example.com/sse',
       headers: { Authorization: HEADER, 'X-Trace': 'yes-please' }
     })
@@ -199,7 +199,7 @@ describe('MCP secrets cleared by a destination move', () => {
     const row = await shownMcp(id)
     await send('PUT', `/api/v1/mcp/${id}`, {
       name: row.name,
-      transportType: 'sse',
+      transportType: 'streamable-http',
       url: 'https://elsewhere.example.com/sse',
       headers: row.headers
     })
@@ -216,7 +216,7 @@ describe('MCP secrets cleared by a destination move', () => {
     const row = await shownMcp(id)
     await send('PUT', `/api/v1/mcp/${id}`, {
       name: row.name,
-      transportType: 'sse',
+      transportType: 'streamable-http',
       url: 'https://elsewhere.example.com/sse',
       headers: row.headers
     })
@@ -260,7 +260,7 @@ describe('MCP secrets cleared by a destination move', () => {
     const row = await shownMcp(id)
     await send('PUT', `/api/v1/mcp/${id}`, {
       name: row.name,
-      transportType: 'sse',
+      transportType: 'streamable-http',
       url: 'https://elsewhere.example.com/sse',
       headers: row.headers
     })
