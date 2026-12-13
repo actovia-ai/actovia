@@ -34,6 +34,7 @@ import {
 import {
   createTask,
   getActiveAgents,
+  getTaskById,
   getUpcomingOneOffTasks,
   updateTask
 } from '../../db/philharmonic-queries'
@@ -155,6 +156,8 @@ export interface RunPmArgs {
   signal?: AbortSignal
   /** What started the round, for its decision trail. */
   trigger?: 'user' | 'scheduled' | 'report'
+  /** The one-off task firing for a parked plan step, if any. */
+  wakeTaskId?: string
 }
 
 export async function runPmCoordinator(args: RunPmArgs): Promise<void> {
@@ -293,6 +296,7 @@ async function coordinate(args: RunPmArgs): Promise<void> {
   // when the previous one is completed/aborted.
   let activePlan = await getActivePlanByConversationId(conversationId)
   if (activePlan && activePlan.plan.status === 'completed') activePlan = null
+  let workedOnPlan = args.trigger === 'report' || !!args.wakeTaskId
   // The plan in flight, as the PM must see it to continue it (a wake-up round
   // after waitForQuota starts with nothing else in view).
   const nameOf = (id: string | null) =>
@@ -381,6 +385,7 @@ async function coordinate(args: RunPmArgs): Promise<void> {
       const input = t.input as Record<string, unknown> | null
       return (
         t.conversationId === conversationId &&
+        t.id !== args.wakeTaskId &&
         input?.kind === 'quota-wait' &&
         input?.stepId === stepId
       )
@@ -451,6 +456,7 @@ async function coordinate(args: RunPmArgs): Promise<void> {
           throw new Error('No active plan to revise.')
         await updatePlanSummary(current.plan.id, summary)
         current.plan.summary = summary
+        workedOnPlan = true
         emit({
           type: 'plan_created',
           conversationId,
@@ -484,6 +490,7 @@ async function coordinate(args: RunPmArgs): Promise<void> {
         }))
       })
       activePlan = created
+      workedOnPlan = true
       emit({
         type: 'plan_created',
         conversationId,
@@ -507,6 +514,7 @@ async function coordinate(args: RunPmArgs): Promise<void> {
         output: output ?? undefined,
         note: note ?? undefined
       })
+      workedOnPlan = true
       emit({
         type: 'plan_step_updated',
         conversationId,
@@ -544,6 +552,7 @@ async function coordinate(args: RunPmArgs): Promise<void> {
         intent,
         assignedAgentId
       })
+      workedOnPlan = true
       emit({
         type: 'plan_step_appended',
         conversationId,
@@ -555,31 +564,16 @@ async function coordinate(args: RunPmArgs): Promise<void> {
     createDelegateTaskTool(
       roster,
       async ({ employeeId, instructions, stepId, mode = 'await', scope }) => {
-        const attemptKey = stepId || instructions.trim()
-        const attempts = delegationAttempts.get(attemptKey) ?? 0
-        if (controls.failureLimit > 0 && attempts >= controls.failureLimit)
-          return `Not started: this step has already been attempted ${controls.failureLimit} times. Stop and ask the owner for the missing decision or evidence; do not delegate it again.`
-        delegationAttempts.set(attemptKey, attempts + 1)
         // A CLI that has rejected this employee's model starts no process.
         const blocked = quotaBlock(employeeId)
         if (blocked) return blocked
+        const attemptKey = stepId || instructions.trim()
+        const attempts = delegationAttempts.get(attemptKey) ?? 0
+        if (controls.failureLimit > 0 && attempts >= controls.failureLimit)
+          return `Not started: this step reached its limit of ${controls.failureLimit} delegations this round. Use your own tools to investigate or finish it if possible. Record the blocker and continue independent work.`
+        delegationAttempts.set(attemptKey, attempts + 1)
         if (roster.some((r) => r.id === employeeId)) await joinGroup(employeeId)
         if (stepId) await cancelQuotaWait(stepId)
-        // Bind to a plan step if provided. Mark running before kicking off
-        // the employee loop, done/failed afterwards.
-        if (stepId) {
-          const ran = await updateStep(stepId, { status: 'running' })
-          emit({
-            type: 'plan_step_updated',
-            conversationId,
-            stepId,
-            patch: {
-              status: ran.status,
-              startedAt: ran.startedAt ? ran.startedAt.toISOString() : null
-            }
-          })
-          await mirrorActivePlan()
-        }
         const childTask = await createTask({
           conversationId,
           title: `Delegated: ${instructions.slice(0, 80)}`,
@@ -592,6 +586,28 @@ async function coordinate(args: RunPmArgs): Promise<void> {
           maxRetries: 1,
           retryCount: 0
         })
+        // Bind to a plan step if provided. Mark running before kicking off
+        // the employee loop so later PM rounds can identify in-flight work.
+        if (stepId) {
+          const ran = await updateStep(stepId, {
+            status: 'running',
+            taskId: childTask.id
+          }).catch(async (error) => {
+            await updateTask(childTask.id, { status: 'failed' })
+            throw error
+          })
+          workedOnPlan = true
+          emit({
+            type: 'plan_step_updated',
+            conversationId,
+            stepId,
+            patch: {
+              status: ran.status,
+              startedAt: ran.startedAt ? ran.startedAt.toISOString() : null
+            }
+          })
+          await mirrorActivePlan()
+        }
         const onFollowUp = async ({ output }: { output: string }) => {
           if (signal?.aborted) return
           await pmRunRegistry.run(conversationId, async (reportSignal) => {
@@ -793,6 +809,8 @@ async function coordinate(args: RunPmArgs): Promise<void> {
         const input = t.input as Record<string, unknown> | null
         return (
           t.conversationId === conversationId &&
+          t.id !== args.wakeTaskId &&
+          t.status === 'pending' &&
           input?.kind === 'quota-wait' &&
           input?.stepId === stepId
         )
@@ -814,6 +832,7 @@ async function coordinate(args: RunPmArgs): Promise<void> {
         })
       const note = `waiting for ${emp.name}'s ${quotaWindowLabel(w)} quota — ${reason}`
       const step = await updateStep(stepId, { status: 'pending', note })
+      workedOnPlan = true
       emit({
         type: 'plan_step_updated',
         conversationId,
@@ -821,7 +840,7 @@ async function coordinate(args: RunPmArgs): Promise<void> {
         patch: { status: step.status, note: step.note }
       })
       await mirrorActivePlan()
-      return `Step parked. You will be woken at ${formatWhen(runAt)}. End your turn now with one line for the owner saying what waits and why.`
+      return `Step parked. You will be woken at ${formatWhen(runAt)}. Continue steps that can run while this one waits.`
     }),
     createWatchForTool(
       async ({ stepId, path, intervalSec, deadline, reason }) => {
@@ -860,6 +879,7 @@ async function coordinate(args: RunPmArgs): Promise<void> {
           status: 'pending',
           note: `watching ${path} — ${reason}`
         })
+        workedOnPlan = true
         emit({
           type: 'plan_step_updated',
           conversationId,
@@ -867,7 +887,7 @@ async function coordinate(args: RunPmArgs): Promise<void> {
           patch: { status: step.status, note: step.note }
         })
         await mirrorActivePlan()
-        return `Step parked. Watching ${path} until ${formatWhen(until)}.`
+        return `Step parked. Watching ${path} until ${formatWhen(until)}. Continue any independent steps.`
       }
     ),
     ...(kb ? [searchKnowledgeBase(kb, setting.knowledgeBase)] : []),
@@ -1000,7 +1020,50 @@ async function coordinate(args: RunPmArgs): Promise<void> {
   }
 
   let finalText = ''
-  let lastTurnHadTools = true
+  let stoppedNormally = false
+  let continuedUnfinishedPlan = false
+  const ownerMessages = (): AgentMessage[] =>
+    pmRunRegistry.takeSteering(conversationId).map((input) => ({
+      role: 'user',
+      content: buildUserContent(
+        withGroupMentions(input.text, input.mentions),
+        input.attachments
+      ),
+      timestamp: Date.now()
+    }))
+
+  const unfinishedSteps = async () => {
+    const current = await getActivePlanByConversationId(conversationId)
+    if (current?.plan.status !== 'active') return []
+    const open = current.steps.filter(
+      (step) => step.status !== 'done' && step.status !== 'skipped'
+    )
+    if (open.length === 0) return []
+
+    const parked = new Set(
+      (await getUpcomingOneOffTasks())
+        .filter(
+          (task) =>
+            task.conversationId === conversationId &&
+            task.id !== args.wakeTaskId &&
+            (task.status === 'pending' || task.status === 'running') &&
+            (task.input?.kind === 'quota-wait' || task.input?.kind === 'watch')
+        )
+        .map((task) => task.input?.stepId)
+    )
+    const ready = await Promise.all(
+      open
+        .filter((step) => !parked.has(step.id))
+        .map(async (step) => {
+          const task = step.taskId ? await getTaskById(step.taskId) : null
+          return task?.status === 'pending' || task?.status === 'running'
+            ? null
+            : step
+        })
+    )
+    return ready.filter((step) => step !== null)
+  }
+
   try {
     const stream = agentLoop(
       [userMessage as AgentMessage],
@@ -1080,20 +1143,43 @@ async function coordinate(args: RunPmArgs): Promise<void> {
           )
           return budget.after(context)
         },
-        finishTurn: async () =>
-          budget.reason ? { action: 'end' as const } : undefined,
-        getSteeringMessages: async () => {
-          const pending = pmRunRegistry.takeSteering(conversationId)
-          if (!pending.length && !lastTurnHadTools)
-            pmRunRegistry.closeSteering(conversationId)
-          return pending.map((input) => ({
-            role: 'user' as const,
-            content: buildUserContent(
-              withGroupMentions(input.text, input.mentions),
-              input.attachments
-            ),
-            timestamp: Date.now()
-          }))
+        finishTurn: ({ message }) => {
+          stoppedNormally = message.stopReason === 'stop'
+          if (budget.reason) return { action: 'end' as const }
+        },
+        getSteeringMessages: () => Promise.resolve(ownerMessages()),
+        getFollowUpMessages: async () => {
+          const pending = ownerMessages()
+          if (pending.length > 0) return pending
+          if (
+            stoppedNormally &&
+            workedOnPlan &&
+            !continuedUnfinishedPlan &&
+            !signal?.aborted
+          ) {
+            const ready = await unfinishedSteps().catch((error) => {
+              logger.warn('philharmonic', 'Unable to check unfinished steps', {
+                conversationId,
+                error
+              })
+              return []
+            })
+            // Owner instructions can arrive while we read the plan and tasks.
+            const latest = ownerMessages()
+            if (latest.length > 0) return latest
+            if (ready.length > 0 && !signal?.aborted) {
+              continuedUnfinishedPlan = true
+              return [
+                {
+                  role: 'user',
+                  content: `<plan_continuation>\nThe active plan still has these unfinished steps outside scheduled waits and active delegations: ${ready.map((step) => `${step.id} (${step.status})`).join(', ')}. Continue any work you can execute or verify now. Resolve routine uncertainty with the tools or reasonable assumptions, and ask the owner only for a confirmed dependency that requires them.\n</plan_continuation>`,
+                  timestamp: Date.now()
+                }
+              ]
+            }
+          }
+          pmRunRegistry.closeSteering(conversationId)
+          return []
         }
       },
       signal,
@@ -1125,10 +1211,6 @@ async function coordinate(args: RunPmArgs): Promise<void> {
         })
       } else if (event.type === 'message_end') {
         const msg = event.message as Message & { role: 'assistant' }
-        if (msg.role === 'assistant')
-          lastTurnHadTools = msg.content.some(
-            (part) => part.type === 'toolCall'
-          )
         if (msg.role === 'assistant') {
           if (msg.stopReason === 'error') {
             throw new Error(

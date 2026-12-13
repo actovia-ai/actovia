@@ -36,7 +36,7 @@ export function createCreatePlanTool(
     name: 'createPlan',
     label: 'Create Plan',
     description:
-      'Lay out the execution plan for this Group before delegating anything. Call this ONCE per user request, even if you only see one step right now. Each step needs a clear title; "intent" explains why; "assignedAgentId" is optional and only when you already know who.',
+      'Record an ordered plan for substantial work before delegating. Use it after initial discovery and continue an existing plan for work already in progress. Include how you will verify the deliverable. Assign an employee only when you already know who will do the step.',
     parameters: Type.Object({
       summary: Type.String({
         description: 'one-line statement of what the Group is trying to do'
@@ -76,7 +76,7 @@ export function createCreatePlanTool(
         content: [
           {
             type: 'text' as const,
-            text: `Plan saved (planId: ${created.planId}). Use these stepIds when delegating:\n${lines.join('\n')}\n\nNow execute the plan: call updatePlanStep(stepId, status='running'), delegateTask with the stepId, then updatePlanStep with status='done' and the output summary.`
+            text: `Plan saved (planId: ${created.planId}):\n${lines.join('\n')}\n\nExecute the available steps now. Use stepId when delegating, mark your own steps running, and record the outcome after verifying each step.`
           }
         ],
         details: created
@@ -92,7 +92,7 @@ export function createUpdatePlanStepTool(
     name: 'updatePlanStep',
     label: 'Update Plan Step',
     description:
-      'Record progress on a plan step. Call BEFORE a delegation (status="running") and AFTER (status="done" with a one-paragraph output). Use "skipped" when a step is no longer needed and "failed" when the employee could not deliver.',
+      'Record progress on a plan step. Mark your own work running before starting. Delegation marks a step running. Mark it done with a summary after verification. Use failed with evidence when an attempt fails, or skipped if the step is no longer required.',
     parameters: Type.Object({
       stepId: Type.String({ description: 'id from createPlan' }),
       status: Type.String({

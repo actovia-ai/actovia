@@ -116,9 +116,10 @@ describe('Group runtime controls', () => {
       isError: true,
       result: { details: {} }
     } as never)
-    expect(budget.before(context as never)).toMatchObject({ terminate: true })
+    expect(budget.before(context as never)).toMatchObject({ block: true })
+    expect(budget.reason).toBe('')
   })
-  it('bounds runs and trips on three identical failures', () => {
+  it('blocks a failing operation, allows a different approach, and stops if the block is ignored', () => {
     const budget = loopBudget(10)
     const context = {
       toolCall: { name: 'terminal' },
@@ -132,6 +133,14 @@ describe('Group runtime controls', () => {
         result: { content: [], details: {} }
       } as never)
     }
+    expect(budget.before(context)).toMatchObject({ block: true })
+    expect(budget.reason).toBe('')
+    expect(
+      budget.before({
+        toolCall: { name: 'terminal' },
+        args: { command: 'different approach' }
+      } as never)
+    ).toBeUndefined()
     expect(budget.before(context)).toMatchObject({
       block: true,
       terminate: true

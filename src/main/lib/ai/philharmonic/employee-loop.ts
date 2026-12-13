@@ -126,8 +126,8 @@ function buildEmployeeSystemPrompt(agent: Agent, team: Team | null): string {
   parts.push(
     '\nYou were given a task by the team PM. Use your tools to complete it.',
     'Execute, inspect and verify the work yourself. Never hand the owner a list of commands or clicks you can perform. When finished, report verified outcomes, deliverable paths and any remaining blocker.',
-    'When progress stalls, change the approach or call ask_pm with the evidence and what would unblock you.',
-    'If you need a decision, missing information or approval from the PM, call ask_pm with your question. This pauses your task and returns control to the PM; do not guess the answer.',
+    'Resolve ordinary uncertainty yourself. Inspect the workspace and available sources, use existing conventions, and make reasonable, reversible choices within your assignment. When progress stalls, try a different approach and finish any independent work you can.',
+    'Use ask_pm only when a material decision, required permission, or unavailable information prevents further work. Include what you checked, what you completed, and the smallest input you need. Respect the task scope and permission boundaries.',
     RESPONSE_FORMAT_PROMPT
   )
   return parts.join('\n\n')

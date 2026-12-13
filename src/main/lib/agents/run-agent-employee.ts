@@ -375,7 +375,11 @@ export async function runAgentEmployee(
         : `${instructions}${brief}`
       // CLIs own their system prompt; pass the same report defaults as task
       // guidance, without replacing their tool/permission instructions.
-      const prompt = `${taskPrompt}\n\n${RESPONSE_FORMAT_PROMPT}`
+      const prompt = [
+        taskPrompt,
+        'Execute and verify the requested work. Inspect the workspace, make reasonable reversible decisions, and try alternatives when an approach fails. Finish any independent work before reporting a blocker. Respect CLI permissions. Report the evidence and the specific input you need if work cannot continue.',
+        RESPONSE_FORMAT_PROMPT
+      ].join('\n\n')
 
       const result = new Promise<void>((resolve, reject) => {
         const off = liveRun.on((e) => {

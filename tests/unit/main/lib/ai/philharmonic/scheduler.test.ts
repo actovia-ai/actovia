@@ -276,12 +276,15 @@ describe('watch notifications', () => {
     getDueOneOffTasks.mockResolvedValueOnce([
       due('2099-01-01T00:00:00Z')
     ] as never)
+    getTaskById.mockResolvedValueOnce(due('2099-01-01T00:00:00Z') as never)
     await runDueOneOffTasks(vi.fn())
     expect(notify).toHaveBeenCalledExactlyOnceWith({
       title: 'A Group watch is ready',
       body: 'File watch'
     })
-    expect(runPmCoordinator).toHaveBeenCalledTimes(1)
+    expect(runPmCoordinator).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ wakeTaskId: 'watch' })
+    )
   })
   it('explains a deadline separately from the file becoming ready', async () => {
     getDueOneOffTasks.mockResolvedValueOnce([

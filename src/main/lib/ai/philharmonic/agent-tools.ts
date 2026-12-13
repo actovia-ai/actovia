@@ -9,7 +9,7 @@ export function createAskPmTool(
     name: 'ask_pm',
     label: 'Ask PM',
     description:
-      'Ask the PM when blocked on missing instructions, a decision or approval. This ends your current task with a blocked report. The PM can answer or ask the owner, then delegate again with the answer. Do not invent an answer or continue the blocked work.',
+      'Return a blocker to the PM only after checking available sources and completing independent work. Include what you tried, current progress, and the specific decision, permission, or missing information needed. This ends the employee turn.',
     parameters: Type.Object({
       question: Type.String({
         minLength: 1,
@@ -93,9 +93,24 @@ export function createEscalateToUserTool(
     options: string[]
   }) => Promise<string>
 ): AgentTool {
+  const asked = new Set<string>()
   const schema = Type.Object({
+    reason: Type.Union(
+      [
+        Type.Literal('owner_decision'),
+        Type.Literal('permission'),
+        Type.Literal('missing_access_or_information')
+      ],
+      { description: 'Why the owner must intervene.' }
+    ),
+    evidence: Type.String({
+      minLength: 1,
+      description:
+        'What you verified and why a safe assumption or another available path cannot unblock the work.'
+    }),
     question: Type.String({
-      description: 'The question to ask the user'
+      minLength: 1,
+      description: 'The smallest standalone question that unblocks the work.'
     }),
     options: Type.Array(Type.String(), {
       description:
@@ -108,18 +123,37 @@ export function createEscalateToUserTool(
     name: 'escalateToUser',
     label: 'Escalate to User',
     description:
-      'Escalate to the user when you encounter a blocker, need clarification, or need approval to proceed. Provide a clear question and optional predefined options.',
+      'Pause for a material owner decision, permission, or unavailable access or information. Check available sources and complete independent work first. Use safe defaults for routine choices. Permission requests must precede the action they authorize.',
     parameters: schema,
+    executionMode: 'sequential',
     execute: async (
       _toolCallId: string,
-      params: { question: string; options: string[] }
+      {
+        evidence,
+        question,
+        options
+      }: { evidence: string; question: string; options?: string[] }
     ) => {
-      const response = await onEscalate(params)
+      const text = question?.trim()
+      if (!evidence?.trim() || !text)
+        throw new Error(
+          'Provide the verified blocker and the question that resolves it.'
+        )
+      const key = text.normalize('NFKC').toLowerCase().replace(/\s+/gu, ' ')
+      if (asked.has(key))
+        throw new Error(
+          'This question was already asked this round. If the decision has changed, specify what changed.'
+        )
+      const response = await onEscalate({
+        question: text,
+        options: options ?? []
+      })
+      asked.add(key)
       return {
         content: [
           { type: 'text' as const, text: `User responded: ${response}` }
         ],
-        details: { question: params.question, response }
+        details: { question: text, response }
       }
     }
   } as AgentTool

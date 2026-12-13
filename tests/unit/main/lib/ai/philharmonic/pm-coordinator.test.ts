@@ -1,3 +1,4 @@
+import type { AgentLoopConfig, AgentTool } from '@earendil-works/pi-agent-core'
 import { PM_SYSTEM_PROMPT } from '@main/lib/ai/philharmonic/pm-prompt'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -109,6 +110,7 @@ const getActiveAgents = vi.fn(async () => [
 const createConversationMessage = vi.fn(async (d) => ({ id: 'm', ...d }))
 const getMessagesByConversationId = vi.fn(async () => [])
 const createTask = vi.fn(async (d) => ({ id: 't1', ...d }))
+const getTaskById = vi.fn(async (_id: string): Promise<unknown> => null)
 const getUpcomingOneOffTasks = vi.fn(async (): Promise<unknown[]> => [])
 const updateTask = vi.fn(async (id: string, d: unknown) => ({
   id,
@@ -117,6 +119,7 @@ const updateTask = vi.fn(async (id: string, d: unknown) => ({
 vi.mock('@main/lib/db/philharmonic-queries', () => ({
   getActiveAgents,
   createTask,
+  getTaskById,
   getUpcomingOneOffTasks,
   updateTask
 }))
@@ -185,6 +188,119 @@ function fakeStream(events: unknown[]) {
 
 const { runPmCoordinator } =
   await import('@main/lib/ai/philharmonic/pm-coordinator')
+
+describe('runPmCoordinator — unfinished plan continuation', () => {
+  it.each(['working', 'status', 'steering', 'waiting', 'waking'] as const)(
+    'checks ready work on a %s round',
+    async (mode) => {
+      const plans = await import('@main/lib/db/plan-queries')
+      const { pmRunRegistry } =
+        await import('@main/lib/ai/philharmonic/pm-run-registry')
+      vi.mocked(plans.getActivePlanByConversationId).mockResolvedValue({
+        plan: {
+          id: 'p1',
+          summary: 'Prepare and verify the report',
+          status: 'active'
+        },
+        steps: [
+          {
+            id: 'verify-report',
+            status: mode === 'waiting' || mode === 'waking' ? 'done' : 'pending'
+          },
+          { id: 'waiting-for-quota', status: 'pending' },
+          { id: 'waiting-for-file', status: 'pending' },
+          { id: 'employee-running', status: 'running', taskId: 'delegated' }
+        ]
+      } as never)
+      getUpcomingOneOffTasks.mockResolvedValueOnce([
+        {
+          id: 'quota-task',
+          conversationId: 'c1',
+          status: mode === 'waking' ? 'running' : 'pending',
+          input: { kind: 'quota-wait', stepId: 'waiting-for-quota' }
+        },
+        {
+          id: 'watch-task',
+          conversationId: 'c1',
+          status: 'running',
+          input: { kind: 'watch', stepId: 'waiting-for-file' }
+        }
+      ])
+      getTaskById.mockImplementationOnce(() => {
+        if (mode === 'steering') {
+          expect(
+            pmRunRegistry.steer('c1', { text: 'Change the report scope' })
+          ).toBe(true)
+        }
+        return Promise.resolve({ status: 'running' })
+      })
+      vi.mocked(plans.updateStep).mockResolvedValueOnce({
+        id: 'verify-report',
+        status: 'pending',
+        note: 'Ready for review'
+      } as never)
+      const outcomes: unknown[] = []
+      const assistant = {
+        role: 'assistant',
+        stopReason: 'stop',
+        content: [{ type: 'text', text: 'Here is the progress so far.' }]
+      }
+      agentLoopMock.mockImplementationOnce(async function* (
+        _messages: unknown,
+        context: { tools: AgentTool[] },
+        config: AgentLoopConfig
+      ) {
+        if (mode !== 'status' && mode !== 'waking') {
+          await context.tools
+            .find((tool) => tool.name === 'updatePlanStep')!
+            .execute('progress', {
+              stepId: 'verify-report',
+              note: 'Ready for review'
+            })
+        }
+        yield { type: 'message_end', message: assistant }
+        await config.finishTurn!({ message: assistant } as never)
+        outcomes.push(await config.getFollowUpMessages!())
+        if (mode === 'working')
+          outcomes.push(await config.getFollowUpMessages!())
+      })
+      try {
+        await runPmCoordinator({
+          conversationId: 'c1',
+          userText:
+            mode === 'status'
+              ? 'How is the report going?'
+              : 'Finish the report',
+          ...(mode === 'waking'
+            ? { trigger: 'scheduled', wakeTaskId: 'quota-task' }
+            : {}),
+          emit: vi.fn()
+        })
+        if (mode === 'working') {
+          expect(JSON.stringify(outcomes[0])).toContain('verify-report')
+          expect(JSON.stringify(outcomes[0])).not.toMatch(
+            /waiting-for-|employee-running/u
+          )
+          expect(outcomes[1]).toEqual([])
+        } else if (mode === 'steering') {
+          expect(JSON.stringify(outcomes[0])).toContain(
+            'Change the report scope'
+          )
+          expect(JSON.stringify(outcomes[0])).not.toContain('plan_continuation')
+        } else if (mode === 'waking') {
+          expect(JSON.stringify(outcomes[0])).toContain('waiting-for-quota')
+          expect(JSON.stringify(outcomes[0])).not.toContain('waiting-for-file')
+        } else expect(outcomes[0]).toEqual([])
+      } finally {
+        vi.mocked(plans.getActivePlanByConversationId).mockResolvedValue(null)
+        getUpcomingOneOffTasks.mockReset().mockResolvedValue([])
+        getTaskById.mockReset().mockResolvedValue(null)
+        vi.mocked(plans.updateStep).mockReset()
+        pmRunRegistry.clear('c1')
+      }
+    }
+  )
+})
 
 describe('runPmCoordinator', () => {
   it('persists the PM final message and emits bubbles', async () => {
@@ -407,8 +523,27 @@ describe('runPmCoordinator — the group’s members', () => {
     const escalate = context.tools.find(
       (tool: { name: string }) => tool.name === 'escalateToUser'
     )
-    vi.mocked(askUserRegistry.wait).mockResolvedValueOnce('answer')
-    await escalate.execute('ask', { question: 'Which account?', options: [] })
+    const wait = vi.mocked(askUserRegistry.wait)
+    wait.mockClear().mockResolvedValueOnce('answer')
+    await expect(
+      escalate.execute('routine', { question: 'Which format?' })
+    ).rejects.toThrow('verified blocker')
+    await escalate.execute('ask', {
+      reason: 'owner_decision',
+      evidence:
+        'The project has two accounts and the brief does not identify the one to use.',
+      question: 'Which account?',
+      options: []
+    })
+    await expect(
+      escalate.execute('repeat', {
+        reason: 'owner_decision',
+        evidence:
+          'The project has two accounts and the brief does not identify the one to use.',
+        question: ' WHICH account? '
+      })
+    ).rejects.toThrow('already asked')
+    expect(wait).toHaveBeenCalledTimes(1)
     expect(emit).not.toHaveBeenCalledWith(
       expect.objectContaining({ type: 'ask_user' })
     )
@@ -926,6 +1061,7 @@ describe('runPmCoordinator — the quota in view', () => {
       {
         id: 't-wait',
         conversationId: 'c1',
+        status: 'pending',
         input: { kind: 'quota-wait', stepId: 's1', employeeId: 'opus-id' }
       }
     ])
@@ -994,7 +1130,7 @@ describe('runPmCoordinator — the quota in view', () => {
       '- [done] step 2 (id: s2): Fix the docs — assigned: unassigned'
     )
     expect(system).toContain(
-      "Exception: while a plan is active and this message continues it — a [Scheduled] 'Quota reset' round, or the owner answering about the plan in flight — do not call createPlan; continue the active plan with updatePlanStep and delegateTask."
+      'If a message or scheduled wake-up continues an active plan, work from that plan.'
     )
   })
 

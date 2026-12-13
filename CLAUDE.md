@@ -1279,6 +1279,7 @@ Philharmonic runs multi-agent "Groups" (teams of agents collaborating on tasks).
 - Main process: `src/main/lib/ai/philharmonic/` (employee loop, execution engine, agent memory/tools, knowledge-base tools)
 - Renderer: `src/renderer/components/philharmonic/`
 - Route: `/api/v1/philharmonic`
+- **PM execution** (`pm-coordinator.ts`): When a working round is about to stop, the PM can make one more pass over unfinished plan steps. A pending quota or file watch task owns its wake-up, and a staff task still running or queued is left with the employee. New owner messages take priority. `escalateToUser` requires a specific blocker and the evidence checked. The repeat-failure limit blocks a failing operation and gives the agent a chance to continue using its other tools.
 - **What a phone needs of it** (actovia-ios's Philharmonic, spec
   `../ios/docs/superpowers/specs/2026-10-23-ios-philharmonic-design.md`): every
   Philharmonic SSE stream (`/conversations/:id/sse`, `/sse`, `/tasks/:id/sse`)

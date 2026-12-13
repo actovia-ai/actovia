@@ -255,9 +255,10 @@ describe('runAgentEmployee', () => {
     )
     const { RESPONSE_FORMAT_PROMPT } =
       await import('@main/lib/ai/response-format-prompt')
-    expect(run.sent).toEqual([
-      `You review.\n\nBuild a page\n\n${RESPONSE_FORMAT_PROMPT}`
-    ])
+    expect(run.sent).toHaveLength(1)
+    expect(run.sent[0]).toMatch(/^You review\.\n\nBuild a page\n\n/u)
+    expect(run.sent[0]).toContain('make reasonable reversible decisions')
+    expect(run.sent[0]).toContain(RESPONSE_FORMAT_PROMPT)
     expect(starts[0]).toMatchObject({
       binPath: '/bin/claude',
       cwd: '/x/notes',

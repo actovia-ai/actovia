@@ -88,11 +88,15 @@ export async function runScheduledRound(
     })
     await updateTask(taskId, { lastRunAt: new Date() })
 
+    const kind = template.input?.kind
     await pmRunRegistry.run(template.conversationId, (signal) =>
       runPmCoordinator({
         conversationId: template.conversationId!,
         userText: `${template.title}\n\n${template.description ?? ''}`.trim(),
         trigger: 'scheduled',
+        ...(kind === 'quota-wait' || kind === 'watch'
+          ? { wakeTaskId: taskId }
+          : {}),
         emit,
         signal
       })
