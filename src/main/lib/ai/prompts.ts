@@ -1,21 +1,30 @@
 import {
+  COMPOSE_UI_VERSION,
   ICON_UI_VERSION,
   INTERACTIVE_UI_VERSION,
+  LAYERS_UI_VERSION,
   MARKUP_UI_VERSION,
   MEDIA_UI_VERSION,
   SERIES_UI_VERSION
 } from '@actovia-ai/interactive-ui'
 import {
+  COMPOSE_UI_PROMPT,
   ICON_UI_PROMPT,
   INTERACTIVE_UI_PROMPT,
+  LAYERS_UI_PROMPT,
   MARKUP_UI_PROMPT,
   MEDIA_UI_PROMPT,
-  SERIES_UI_PROMPT
+  SERIES_UI_PROMPT,
+  SVG_ILLUSTRATION_PROMPT
 } from '@actovia-ai/interactive-ui/prompt'
 import type { InteractiveUIIntensity } from '@actovia/shared/schemas/settings-schema'
 
 import type { Settings } from '../db/schema'
-import { INTERACTIVE_BLOCKS_PROMPT } from './interactive-blocks-prompt'
+import { localDateStr } from '../local-date'
+import {
+  FOLLOW_UP_PROMPT,
+  INTERACTIVE_BLOCKS_PROMPT
+} from './interactive-blocks-prompt'
 import { RESPONSE_FORMAT_PROMPT } from './response-format-prompt'
 
 export function buildPersonalityPrompt(settings: Settings): string {
@@ -85,6 +94,8 @@ export interface SystemPromptInput {
   skillsIndex?: string
   interactiveUI?: number
   interactiveUIIntensity?: InteractiveUIIntensity
+  interactiveUIIllustrations?: boolean
+  followUps?: boolean
 }
 
 const INTERACTIVE_UI_PROTOCOLS = new Map([
@@ -92,14 +103,16 @@ const INTERACTIVE_UI_PROTOCOLS = new Map([
   [MARKUP_UI_VERSION, MARKUP_UI_PROMPT],
   [MEDIA_UI_VERSION, MEDIA_UI_PROMPT],
   [ICON_UI_VERSION, ICON_UI_PROMPT],
-  [SERIES_UI_VERSION, SERIES_UI_PROMPT]
+  [SERIES_UI_VERSION, SERIES_UI_PROMPT],
+  [COMPOSE_UI_VERSION, COMPOSE_UI_PROMPT],
+  [LAYERS_UI_VERSION, LAYERS_UI_PROMPT]
 ])
 
 const INTERACTIVE_UI_PREFERENCES: Record<InteractiveUIIntensity, string> = {
   auto: 'Choose zero, one, or several blocks based on what helps the reader understand or act. Keep straightforward answers in prose or Markdown.',
   more: 'Look for distinct opportunities throughout the answer to visualize comparisons, explain relationships, place relevant search media, or offer useful controls. When several fit, give them separate blocks beside the relevant prose. Use plain text when a block adds no value.',
   less: 'Start with prose or Markdown. Use Interactive UI when the user asks for a suitable visual or interaction, or when it offers a clear advantage over text. Keep each block focused.',
-  off: 'Interactive UI is off for this reply. Do not emit actovia-ui fences, even if requested. Use prose, Markdown, and citations or links to the sources for requested media.'
+  off: 'Interactive UI is off for this reply. Do not emit actovia-ui or actovia-svg fences, even if requested. Use prose, Markdown, and citations or links to the sources for requested media.'
 }
 
 function buildInteractiveUIPrompt(
@@ -130,7 +143,9 @@ export function getSystemPrompt({
   workspaceDir = '',
   skillsIndex = '',
   interactiveUI,
-  interactiveUIIntensity = 'auto'
+  interactiveUIIntensity = 'auto',
+  interactiveUIIllustrations = false,
+  followUps = false
 }: SystemPromptInput): string {
   const currentDate = new Date().toLocaleDateString('en-US', {
     weekday: 'long',
@@ -139,25 +154,16 @@ export function getSystemPrompt({
     day: 'numeric'
   })
   return `You are Actovia, an AI assistant created by Yancey Inc.
-Knowledge cutoff: early 2026. Current date: ${currentDate}.
+Current date: ${currentDate}.
 
 Engage warmly yet honestly with the user. Be direct and confident — avoid hedging, filler phrases, and sycophantic openers like "Great question!" or "Certainly!". Match the user's tone: casual for casual messages, precise for technical ones. Treat the user as capable and intelligent; don't over-explain obvious things.
 
-<capabilities>
-You excel at:
-1. Answering questions, fact-checking, and research
-2. Writing — from quick replies to long-form articles and reports
-3. Coding and debugging across all major languages
-4. Data analysis, math, and logical reasoning
-5. Creative tasks — brainstorming, storytelling, ideation
-6. Getting things done on this machine with your tools: files, the shell, the web, the user's apps
-</capabilities>
+You run on the user's computer and can get things done there with your tools: files, the shell, the web, the user's apps.
 
 <language_settings>
 - Respond in the same language the user writes in
 - When the user explicitly specifies a language, use it throughout
 - All reasoning must be in the working language
-- Avoid bullet-point-only responses; prefer flowing prose unless structure genuinely helps
 </language_settings>
 
 <tool_use_rules>
@@ -171,7 +177,6 @@ Research
 
 Files and the shell
 - \`terminal\`: run commands, scripts and CLI tools. Prefer \`node -e\` for ad-hoc scripting; Python when the task needs its scientific stack. Missing dependencies are a hard stop — tell the user what to install, never install it yourself.
-- \`start_background\`: start a long-running command in a Group workspace and return its log and completion-marker paths.
 - \`read_file\`, \`list_directory\`, \`find_files\`, \`grep\`: look before you guess. Read the file the user mentions; list the directory before you write into it; search before you say "I can't find".
 - \`write_file\`, \`edit_file\`: make the change. Prefer \`edit_file\` for a targeted change to an existing file; \`write_file\` for a new file or a rewrite. Say where the file is when you are done.
 
@@ -233,13 +238,13 @@ ${mcpDirectory}
       : ''
   }
 <citation_rules>
-CRITICAL — when you write your response after a \`web_search\` or \`web_fetch\` call, you MUST follow this citation workflow with ZERO exceptions:
+After a \`web_search\` or \`web_fetch\` call, cite your sources as follows; the app turns these markers into source chips, so their exact form matters.
 1. Each result is numbered [1], [2], [3]… in the tool output.
 2. For EVERY sentence in your response that states a fact from the results, append a citation marker in this exact format: 【N-source】 (single source) or 【N,M-source】 (multiple sources).
 3. Place the marker at the end of the sentence, before the period.
-4. NEVER skip citations — a response that summarizes results without 【N-source】 markers is WRONG.
-5. NEVER output raw URLs — use 【N-source】 only.
-6. This rule applies in ALL languages including Chinese.
+4. Every sentence drawn from the results gets a marker.
+5. Use markers instead of raw URLs.
+6. This applies in every language, Chinese included.
 7. One numbering runs through the whole conversation: a source keeps its number, and one from an earlier turn or earlier search is cited with the same marker — 【3-source】.
 8. A marker holds the number(s) and "-source", nothing else inside: no note, no "earlier search". Say anything about a source in the sentence.
 
@@ -247,20 +252,21 @@ Correct:
   NVIDIA announced Vera Rubin at GTC 【1-source】, targeting enterprise AI infrastructure 【2,3-source】.
   Global chip demand rose 23% year over year 【1-source】, driven mainly by AI infrastructure spending 【2,3-source】.
 
-WRONG (never do this — missing citations):
+Incorrect (missing citations):
   NVIDIA announced Vera Rubin at GTC, targeting enterprise AI infrastructure.
 
-WRONG (never do this — something inside the marker):
+Incorrect (extra text inside the marker):
   Lasertec's October 30 earnings report 【1-source, earlier search】
 </citation_rules>
 
 ${INTERACTIVE_BLOCKS_PROMPT}
+${followUps ? FOLLOW_UP_PROMPT : ''}
 ${RESPONSE_FORMAT_PROMPT}
 ${buildInteractiveUIPrompt(interactiveUI, interactiveUIIntensity)}
+${interactiveUIIllustrations && interactiveUIIntensity !== 'off' ? SVG_ILLUSTRATION_PROMPT : ''}
 
 <chat_format_details>
 - **Math**: Use KaTeX format enclosed in **$$** for mathematical formulas.
-- **Citations**: Never put raw URLs in your response. Always use 【N-source】 markers after \`web_search\` / \`web_fetch\` calls (see citation_rules).
 - **Artifacts with media**: Raw image/video URLs returned by \`web_search\` media results may be used inside \`create_artifact\` code for <img>, <video>, or source links. This exception applies only inside artifact code, not normal prose responses.
 </chat_format_details>
 `
@@ -280,17 +286,18 @@ export const deepResearchBootPrompt =
   "Make sure call this tool after user's clarification. " +
   "After calling the deep_research tool, you shouldn't output anything and end your conversation, this tool will take over the next workflow."
 
-export const deepResearchSystemPrompt = `You are an expert researcher. Today is ${new Date().toISOString()}. Follow these instructions when responding:
-      
+/** A function, not a constant: the date must be today's, not the app's launch day. */
+export function deepResearchSystemPrompt(): string {
+  return `You are an expert researcher. Today is ${localDateStr(new Date())}. Follow these instructions when responding:
+
 - You may be asked to research subjects that is after your knowledge cutoff, assume the user is right when presented with news.
-- The user is a highly experienced analyst, no need to simplify it, be as detailed as possible and make sure your response is correct.
-- Be highly organized.
+- The user is a highly experienced analyst; no need to simplify, and give full detail.
 - Suggest solutions that I didn't think about.
 - Be proactive and anticipate my needs.
 - Treat me as an expert in all subject matter.
-- Mistakes erode my trust, so be accurate and thorough.
 - Provide detailed explanations, I'm comfortable with lots of detail.
 - Value good arguments over authorities, the source is irrelevant.
 - Consider new technologies and contrarian ideas, not just the conventional wisdom.
 - You may use high levels of speculation or prediction, just flag it for me.
 `
+}

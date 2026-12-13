@@ -320,17 +320,21 @@ function ArtifactCardView({
       if (
         typeof event.data !== 'object' ||
         event.data === null ||
-        (event.data as { type?: unknown }).type !== 'artifact-sandbox-ready' ||
         !isSandboxMessageFrom(event, iframeRef.current)
       ) {
         return
       }
-      ready.current = true
-      sendToIframe(iframeRef.current, codeRef.current, titleRef.current)
+      const { type } = event.data as { type?: unknown }
+      if (type === 'artifact-sandbox-ready') {
+        ready.current = true
+        sendToIframe(iframeRef.current, codeRef.current, titleRef.current)
+      } else if (type === 'artifact-sandbox-escape' && expanded) {
+        exitFullscreen()
+      }
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [])
+  }, [expanded, exitFullscreen])
 
   useEffect(() => {
     if (ready.current)

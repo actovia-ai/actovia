@@ -47,6 +47,7 @@ import {
 } from '../../db/plan-queries'
 import { lastRoundStartedAt } from '../../db/pm-round-queries'
 import { getSettings } from '../../db/queries'
+import type { Agent } from '../../db/schema'
 import { getAllTeams } from '../../db/team-queries'
 import { mainT } from '../../i18n'
 import { resolveKnowledgeBase } from '../../knowledge-base/resolve-knowledge-base'
@@ -54,13 +55,14 @@ import { logger } from '../../logger'
 import { notifyIfBackground } from '../../philharmonic-notifications'
 import { emitToConversation } from '../../server/routes/philharmonic-sse'
 import { closeAutomationTools } from '../calling-tools/automation-lifecycle'
-import { mcpDirectory, mcpToolbox } from '../calling-tools/mcp-toolbox'
+import { mcpToolbox } from '../calling-tools/mcp-toolbox'
 import { searchKnowledgeBase } from '../calling-tools/search-knowledge-base'
 import type { ContextMessageKind } from '../context-management/context-assembler'
 import { estimateMessageTokens } from '../context-management/token-counter'
 import { streamFn } from '../kernel/models'
 import { getMcpTools } from '../mcp'
 import { trustedContextWindow } from '../providers/resolve-model'
+import { listInstalledSkills } from '../skills/skills-manager'
 import {
   bindCallingTools,
   generateTitleFromText,
@@ -71,6 +73,7 @@ import { logToolFailure } from '../utils/log-tool-failure'
 import { reflectOnReviewedTask } from './agent-memory'
 import { createEscalateToUserTool } from './agent-tools'
 import { archiveOutput, type ArchiveEntry } from './archive'
+import { isDelegatableTool } from './delegation-scope'
 import type { SseEmitter } from './employee-loop'
 import { runDelegatedTask } from './execution-engine'
 import { groupBriefTool, initializeGroupBrief } from './group-brief'
@@ -85,10 +88,11 @@ import {
   createCreatePlanTool,
   createUpdatePlanStepTool
 } from './plan-tools'
-import { PM_SYSTEM_PROMPT, pmMcpSection } from './pm-prompt'
+import { PM_MCP_PROMPT, PM_SYSTEM_PROMPT } from './pm-prompt'
 import { pmRunRegistry } from './pm-run-registry'
 import {
   createDelegateTaskTool,
+  createInspectWorkforceTool,
   createRecruitEmployeeTool,
   createWatchForTool,
   createWaitForQuotaTool,
@@ -98,32 +102,6 @@ import { autoCreateEmployee, recruitmentModelOptions } from './recruit'
 import { createRoundRecorder } from './round-recorder'
 import { groupBeforeToolCall } from './sensitive-guard'
 import { groupWorkspace } from './workspace'
-
-function rosterText(
-  agents: {
-    name: string
-    teamId: string | null
-    description: string | null
-    runtime: string
-    provider: string | null
-    model: string | null
-  }[],
-  teamNameById: Map<string, string>
-): string {
-  if (agents.length === 0) return '(no employees yet)'
-  return agents
-    .map((a) => {
-      const teamName = a.teamId ? teamNameById.get(a.teamId) : null
-      const model =
-        a.runtime === 'actovia'
-          ? a.provider && a.model
-            ? ` (${a.provider} · ${a.model})`
-            : ''
-          : ` (${CLI_NAMES[cliOf(a.runtime)]}, model: ${a.model || 'CLI default'})`
-      return `- ${a.name}${model}${teamName ? ` [${teamName}]` : ''}: ${a.description ?? 'no description'}`
-    })
-    .join('\n')
-}
 
 /** The owner's local time, as the PM reads it (English: the model reads it). */
 const formatWhen = (d: Date) =>
@@ -234,17 +212,23 @@ async function coordinate(args: RunPmArgs): Promise<void> {
       ? generateTitleFromText({ text: userText, model, apiKey })
       : null
   // Who the PM may delegate to; a recruit joins it (see createDelegateTaskTool).
-  const roster = employees.map((e) => ({
+  const teamNameById = new Map(allTeams.map((t) => [t.id, t.name]))
+  const rosterEntry = (e: Agent) => ({
     id: e.id,
     name: e.name,
+    runtime: e.runtime,
     provider: e.provider,
     model: e.model,
+    team: e.teamId ? (teamNameById.get(e.teamId) ?? null) : null,
+    tools: e.toolAllowList,
+    mcpServers: e.mcpServerNames,
+    skills: e.skillSlugs,
     description:
       e.runtime === 'actovia'
         ? e.description
         : `${e.description ?? ''} [Coding agent — ${CLI_NAMES[cliOf(e.runtime)]} (model: ${e.model || 'CLI default'}) on the owner's machine; it works in this group's folder${conversationRow?.projectId ? '' : ' — UNAVAILABLE: this group has no folder yet'}. Give it whole tasks with a clear "done"; its reply says what it changed.]`.trim()
-  }))
-  const teamNameById = new Map(allTeams.map((t) => [t.id, t.name]))
+  })
+  const roster = employees.map((employee) => rosterEntry(employee))
 
   // The quota of every CLI an employee runs on, read fresh where it can be
   // without spending any (spec 2026-10-16 §4): the PM deals with it in view.
@@ -374,8 +358,8 @@ async function coordinate(args: RunPmArgs): Promise<void> {
     }
   }
 
-  // P1-7: createReport pushes here; attached as message parts at turn end so
-  // ArtifactCard can render on history reload, not just from the live stream.
+  // archive_output pushes here; attached as message parts at turn end so the
+  // Archive panel has them on history reload, not just from the live stream.
   const pendingArchives: ArchiveEntry[] = []
 
   // The window that stops an employee's CLI from running it now, as the
@@ -419,12 +403,16 @@ async function coordinate(args: RunPmArgs): Promise<void> {
     TOOL_NAMES.computerUse,
     TOOL_NAMES.browserUse
   ])
-  const operationalTools = bindCallingTools({
+  const groupTools = bindCallingTools({
     advancedTools: [],
     setting,
     groupId: conversationId,
     workspaceDir: workspace.dir
-  }).filter((tool) => operationalNames.has(tool.name))
+  })
+  const operationalTools = groupTools.filter((tool) =>
+    operationalNames.has(tool.name)
+  )
+  const recruitmentModels = recruitmentModelOptions(setting)
   const delegationAttempts = new Map<string, number>()
   const router = modelRouter(setting, { model, apiKey })
   const controls = resolvePhilharmonicSettings(setting.agents)
@@ -433,6 +421,24 @@ async function coordinate(args: RunPmArgs): Promise<void> {
     groupBriefTool(conversationId),
     ...operationalTools,
     ...router.tools,
+    createInspectWorkforceTool(roster, async () => ({
+      tools: groupTools
+        .map((tool) => tool.name)
+        .filter((name) => isDelegatableTool(name))
+        .toSorted(),
+      mcpServers: mcpServers.map((server) => ({
+        name: server.mcpServerName,
+        description: server.description?.slice(0, 160)
+      })),
+      skills: (await listInstalledSkills()).map(
+        ({ slug, displayName, isActive }) => ({
+          slug,
+          displayName,
+          isActive
+        })
+      ),
+      models: recruitmentModels
+    })),
     {
       name: 'revisePlan',
       label: 'Revise Plan',
@@ -548,7 +554,7 @@ async function coordinate(args: RunPmArgs): Promise<void> {
     }),
     createDelegateTaskTool(
       roster,
-      async ({ employeeId, instructions, stepId, mode = 'await' }) => {
+      async ({ employeeId, instructions, stepId, mode = 'await', scope }) => {
         const attemptKey = stepId || instructions.trim()
         const attempts = delegationAttempts.get(attemptKey) ?? 0
         if (controls.failureLimit > 0 && attempts >= controls.failureLimit)
@@ -581,7 +587,7 @@ async function coordinate(args: RunPmArgs): Promise<void> {
           status: 'pending',
           priority: 'medium',
           assignedAgentId: employeeId,
-          input: null,
+          input: scope ? { scope } : null,
           output: null,
           maxRetries: 1,
           retryCount: 0
@@ -609,6 +615,7 @@ async function coordinate(args: RunPmArgs): Promise<void> {
             agentId: employeeId,
             conversationId,
             instructions,
+            scope,
             emit,
             signal,
             onFollowUp
@@ -683,6 +690,7 @@ async function coordinate(args: RunPmArgs): Promise<void> {
               agentId: employeeId,
               conversationId,
               instructions,
+              scope,
               emit,
               signal,
               onFollowUp
@@ -744,7 +752,7 @@ async function coordinate(args: RunPmArgs): Promise<void> {
       }
     ),
     createRecruitEmployeeTool(
-      recruitmentModelOptions(setting),
+      recruitmentModels,
       async ({ role, skills, name, provider, model: employeeModel }) => {
         const emp = await autoCreateEmployee({
           role,
@@ -754,13 +762,7 @@ async function coordinate(args: RunPmArgs): Promise<void> {
           model: employeeModel
         })
         await joinGroup(emp.id)
-        roster.push({
-          id: emp.id,
-          name: emp.name,
-          description: emp.description,
-          provider: emp.provider,
-          model: emp.model
-        })
+        roster.push(rosterEntry(emp))
         return {
           id: emp.id,
           name: emp.name,
@@ -881,23 +883,32 @@ async function coordinate(args: RunPmArgs): Promise<void> {
     )
   ]
 
+  const roundState = [quotaText ? `Quota:\n${quotaText}` : '', planText]
+    .filter(Boolean)
+    .join('\n\n')
   const userMessage: Message = {
     role: 'user',
-    content: buildUserContent(
-      withGroupMentions(userText, args.mentions),
-      attachments
-    ),
+    content: [
+      ...buildUserContent(
+        withGroupMentions(userText, args.mentions),
+        attachments
+      ),
+      ...(roundState
+        ? [
+            {
+              type: 'text' as const,
+              text: `Group state for this round:\n${roundState}`
+            }
+          ]
+        : [])
+    ],
     timestamp: Date.now()
   }
 
-  const mcpDirectoryText = mcpServers.length > 0 ? mcpDirectory(mcpServers) : ''
   const pmSystemPrompt =
     PM_SYSTEM_PROMPT +
     workspace.prompt +
-    `\n\nEmployees:\n${rosterText(employees, teamNameById)}` +
-    (quotaText ? `\n\nQuota:\n${quotaText}` : '') +
-    (planText ? `\n\n${planText}` : '') +
-    (mcpServers.length > 0 ? pmMcpSection(mcpDirectoryText) : '')
+    (mcpServers.length > 0 ? PM_MCP_PROMPT : '')
   const contextMessages: Message[] = [
     ...(history as Message[]).filter((m) => m.role !== 'system'),
     userMessage
@@ -932,7 +943,7 @@ async function coordinate(args: RunPmArgs): Promise<void> {
     parts: measureContext({
       systemPrompt: pmSystemPrompt,
       skillsIndex: '',
-      mcpDirectory: mcpDirectoryText,
+      mcpDirectory: '',
       tools,
       memoryTexts: [],
       messages: contextMessages,
@@ -1035,7 +1046,7 @@ async function coordinate(args: RunPmArgs): Promise<void> {
             parts: measureContext({
               systemPrompt: pmSystemPrompt,
               skillsIndex: '',
-              mcpDirectory: mcpDirectoryText,
+              mcpDirectory: '',
               tools,
               memoryTexts: [],
               messages,

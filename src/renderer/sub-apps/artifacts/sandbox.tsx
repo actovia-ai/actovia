@@ -277,7 +277,13 @@ export function ArtifactSandbox() {
   }, [])
 
   useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && !event.repeat) {
+        window.parent.postMessage({ type: 'artifact-sandbox-escape' }, '*')
+      }
+    }
     window.addEventListener('message', handleMessage)
+    window.addEventListener('keydown', handleKeyDown)
     // Handshake: tell the parent we're ready to receive render messages.
     // Without this, the parent's `onLoad` can fire before this listener is
     // attached, dropping the initial render message and stranding the UI on
@@ -291,6 +297,7 @@ export function ArtifactSandbox() {
       : null
     return () => {
       window.removeEventListener('message', handleMessage)
+      window.removeEventListener('keydown', handleKeyDown)
       size.current?.disconnect()
       size.current = null
     }

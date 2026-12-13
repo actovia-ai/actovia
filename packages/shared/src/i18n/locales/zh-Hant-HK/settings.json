@@ -116,6 +116,7 @@
   },
   "common": {
     "searchPlaceholder": "搜尋設定…",
+    "searchNoResults": "找不到相符的設定",
     "backToApp": "返回應用程式"
   },
   "keyboardShortcuts": {

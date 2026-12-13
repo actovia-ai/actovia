@@ -62,24 +62,27 @@ export function settingsTabHref(label: SettingsLabel): string {
  */
 export function useSettingsTab(): [
   SettingsLabel,
-  (label: SettingsLabel) => void
+  (label: SettingsLabel, setting?: string) => void,
+  string | null
 ] {
   const [params, setParams] = useSearchParams()
   const active = settingsTabFromSlug(params.get('tab'))
 
   const setTab = useCallback(
-    (label: SettingsLabel) => {
+    (label: SettingsLabel, setting?: string) => {
       setParams(
         (prev) => {
           const next = new URLSearchParams(prev)
           next.set('tab', SETTINGS_TAB_SLUGS[label])
+          if (setting) next.set('setting', setting)
+          else next.delete('setting')
           return next
         },
-        { replace: true }
+        { replace: true, state: setting ? { fromSettingsSearch: true } : null }
       )
     },
     [setParams]
   )
 
-  return [active, setTab]
+  return [active, setTab, params.get('setting')]
 }

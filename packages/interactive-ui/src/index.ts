@@ -6,11 +6,14 @@ export {
   MARKUP_UI_VERSION,
   MEDIA_UI_VERSION,
   ICON_UI_VERSION,
-  SERIES_UI_VERSION
+  SERIES_UI_VERSION,
+  COMPOSE_UI_VERSION,
+  LAYERS_UI_VERSION
 } from './markup'
 export type { MarkupUI, MarkupUINode } from './markup'
 
 export const INTERACTIVE_UI_FENCE = 'actovia-ui'
+export const SVG_ILLUSTRATION_FENCE = 'actovia-svg'
 export const INTERACTIVE_UI_VERSION = 1
 export const MAX_NODES = 16
 
@@ -121,15 +124,19 @@ export function compileInteractiveUI(
     : null
 }
 
-const OPEN = `\`\`\`${INTERACTIVE_UI_FENCE}`
 const CLOSE = /(?:^|\n)```[\t ]*\r?$/u
 
 /** Called for a code node already recognized by Markdown. The raw bytes are
  * needed because Markdown adds a trailing newline to code nodes. */
-export function readInteractiveUIFence(raw: string) {
+export function readInteractiveUIFence(
+  raw: string,
+  language:
+    | typeof INTERACTIVE_UI_FENCE
+    | typeof SVG_ILLUSTRATION_FENCE = INTERACTIVE_UI_FENCE
+) {
   const newline = raw.indexOf('\n')
   const opening = newline === -1 ? raw : raw.slice(0, newline)
-  if (opening.trimEnd() !== OPEN) return null
+  if (opening.trimEnd() !== `\`\`\`${language}`) return null
   if (newline === -1) return { body: '', closed: false }
   const body = raw.slice(newline + 1)
   const close = CLOSE.exec(body.trimEnd())

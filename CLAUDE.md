@@ -17,7 +17,7 @@ every `ACTOVIA_*` variable, the Windows `Actovia.exe`, the LAN certificate
 subject `CN=Actovia` (devices pin its fingerprint), the `actovia://` and
 `actovia-artifact://` schemes, the `actovia-*` fences and `x-actovia-presence`,
 the DB enum value `'actovia'`, the `actovia-color-tone` localStorage key,
-`~/Actovia Projects`, the `actovia-input` helper, `@actovia/shared`,
+`~/Actovia Projects`, `@actovia/shared`,
 `ACTOVIA_REPO` and the assets repository’s `brand/Actovia.icon`. `productName` derives the Keychain
 item "Actovia Safe Storage", Electron `userData` and the single-instance lock,
 so **never call `app.setName` or change `productName`** without migrating that
@@ -41,18 +41,14 @@ you must uphold.
   standing cause: a flaky PGlite WASM teardown (`RuntimeError: Aborted()`
   during an `invoke_viiiiii`/wasm abort in `@electric-sql/pglite`) under
   the parallel-worker test isolation — a race in PGlite's WASM teardown,
-  not a bug in one specific test file. It has surfaced attributed to
-  `src/main/lib/ai/context-management/index.test.ts` and to
-  `src/main/lib/jobs/worker.test.ts` on different runs of an unrelated,
+  not a bug in one specific test file. It has surfaced attributed to a
+  context-management test and to
+  `tests/unit/main/lib/jobs/worker.test.ts` on different runs of an unrelated,
   passing (785/785) suite — before invoking `--no-verify` for this,
   confirm all tests actually passed and the only failure is this
   unhandled-rejection-during-teardown pattern, then retry `bun run test`
   once (it's intermittent and often passes clean on a second run) before
-  reaching for `--no-verify`. (A second, long-standing exception — an
-  orphan `TEST_IDS.providerModels.modelSelect` id — was resolved
-  2026-09-18 when `model-picker.tsx`'s i18n pass applied the id to its
-  `ComboboxInput`, satisfying the linkage test the Playwright spec had
-  been waiting on since before this id existed.)
+  reaching for `--no-verify`.
 - **Reuse UI primitives.** Prefer existing `@/components/ui` (shadcn) components
   over hand-rolled equivalents (e.g. shadcn `Select`, `InputOTP`).
 - **Copy language.** New user-facing strings are keys in
@@ -270,7 +266,7 @@ A macOS build is signed with the owner's **Developer ID** when
 `APPLE_SIGNING_IDENTITY` names a keychain identity (ISSUE-82,
 `forge.config.ts`: `osxSign` — hardened runtime and
 `build/entitlements.mac.plist` on every Mach-O in the bundle, the DuckDB
-`.node` / dylib and `resources/bin/actovia-input` included — and
+`.node` / dylib included — and
 `osxNotarize` when an App Store Connect API key, `APPLE_API_KEY` (the .p8
 file's path) + `APPLE_API_KEY_ID` + `APPLE_API_ISSUER`, or an Apple ID,
 `APPLE_ID` + `APPLE_APP_SPECIFIC_PASSWORD` + `APPLE_TEAM_ID`, is in the
@@ -585,7 +581,8 @@ production bundles omit it.
 `docs/migration-plan.md` records how the business code was ported from
 universal-client and every place it deliberately diverges (React Compiler left
 off, seven oxlint style rules downgraded to warnings, auto-updater state machine
-rebuilt on `update-electron-app`, …). Read it before changing build/packaging code.
+rebuilt on `update-electron-app`, since replaced by electron-updater — see
+"Updates and code signing", …). Read it before changing build/packaging code.
 
 ### Backend Server Architecture
 
@@ -1011,11 +1008,11 @@ use `create_artifact` and its sandbox.
 
 **MCP toolbox** (`calling-tools/mcp-toolbox.ts`): MCP servers are not bound
 tool by tool (providers cap the tools array — OpenAI at 128 — and one server
-can exceed it alone). Two tools stand in for all of them: `list_mcp_tools({
-server?, query? })` returns each tool's server, name, description and
-parameter schema; `call_mcp_tool({ server, tool, arguments })` forwards the
-call and returns the result unchanged; the prompt's `<mcp_servers>` block
-carries one line per connected server so the model knows what exists.
+can exceed it alone). `list_mcp_tools` returns paginated names and short
+descriptions, filtered by server, literal query or ripgrep regex. An exact
+server and tool lookup returns its full parameter schema. `call_mcp_tool`
+forwards the call and returns the result unchanged. Chat's
+`<mcp_servers>` prompt block carries a compact directory of connected servers.
 
 **Prompt cache** (spec
 `docs/superpowers/specs/2026-10-01-chat-history-and-context-design.md` §A):
@@ -1356,14 +1353,20 @@ Philharmonic runs multi-agent "Groups" (teams of agents collaborating on tasks).
   user instruction after the PM answers. The database update is conditional
   on the title still being the default, and the saved title lands before the
   existing `message_end` refresh so both the sidebar and active header update.
-- **MCP and skills**: the PM holds the MCP toolbox (`list_mcp_tools` /
-  `call_mcp_tool`) over every active server, with an `<mcp_servers>` block
-  (`pmMcpSection()` in `pm-prompt.ts`), so it files, reads and moves issues
-  itself — a lookup or one change needs no plan. An Actovia-runtime employee
-  gets its picked servers (all active when none picked) and the same block;
-  coding-agent employees use their CLI's own configuration. A recruit keeps
-  only installed skill slugs (`recruit.ts`), so an invented one never empties
-  its picks
+- **Workforce and task access** (ISSUE-430): employees can be created in
+  Workforce or recruited by the PM. `inspectWorkforce` returns their current
+  roles, capabilities and available resources on demand. A PM delegation
+  records its `scope` on the task and an Actovia worker receives the intersection
+  of the requested tools, servers and skills and its configured access.
+  An empty scope grants no task resources. Scoped workers receive the
+  task briefing and retain `ask_pm` for blockers. Coding-agent employees
+  execute with their CLI configuration and permission mode.
+- **MCP discovery and cache**: the PM can use the owner's active MCP servers.
+  `list_mcp_tools` searches compact metadata by literal query or a regex
+  backed by `@vscode/ripgrep`. Exact server and tool lookup returns that
+  tool's full schema. `call_mcp_tool` runs it. The PM gets live quota and plan
+  state with the current turn. Employee and MCP inventories are loaded by
+  discovery tools so their changing contents stay out of the system prefix.
 - **Questions and blocked employees** (ISSUE-309): `ask-user-registry.ts`
   holds a FIFO per Group with a UUID for each question. Only the head emits
   `ask_user`; reconnect replays that head including its optional `questionId`.
@@ -1830,6 +1833,11 @@ brave-search.
 
 ### When Working with the Chat Render Path
 
+- Desktop and Web opt into Interactive UI v7 through `interactiveUILayers`. A `Toggle` defines a binary binding, `showIf` controls the visibility of content and diagram nodes, and `Layer` groups annotations on one diagram. In v6 a `Select` defines a numeric binding alongside sliders, and `Details` renders an inline disclosure. Inputs share state within their fence. Use the Artifact sandbox for custom HTML or executable logic. A focused Artifact iframe forwards Escape over its existing parent bridge.
+- Desktop and Web advertise `interactiveUIIllustrations` for static `actovia-svg` fences. This lets the model draw paths, shapes, labels and styles with SVG independently of the control catalog. The Markdown renderer waits for fence closure, validates the XML through `lib/svg-illustration.ts`, and displays it as a bounded image with the SVG title as alt text. Invalid fences keep their source rendering.
+- Desktop and Web opt into follow-up suggestions with `followUps`. `messages.tsx` removes the optional final `actovia-follow-ups` fence from the rendered and copied answer. The latest complete answer can offer a visible request in chat or a request to create a Scheduled task. Questionnaire, confirmation and pending approval take priority over suggestions.
+- The chat outline reads visible positions on animation frames and binary-searches the cached question nodes. The transcript and viewport resize observers account for late layout. The [scrolling guide](docs/message-scrolling.md) covers this behavior and the corresponding SwiftUI design.
+
 A reply streams at up to ~25 frames a second and every frame gives `<Chat>` a
 new `messages` array, so anything that re-renders per frame is paid for
 hundreds of times per answer. What keeps it cheap — all of it guarded by
@@ -2289,7 +2297,7 @@ Reusable AI utilities that should be used (and tested) instead of inline impleme
 ### Adding a New Tool
 
 1. Create tool file in `src/main/lib/ai/calling-tools/my-tool.ts`
-2. Define Zod schema for inputs
+2. Add the name to `TOOL_NAMES` first, then define the parameters as a TypeBox schema (`Type` / `StringEnum` from `@earendil-works/pi-ai`)
 3. Implement the execute function
 4. Register it in `src/main/lib/ai/calling-tools/index.ts`
 5. Wire it into the chat tool-binding logic
@@ -2697,7 +2705,10 @@ Renderer:
   bottom: intro, primary action, content
   sections, and anything destructive last in a section of its own, behind an
   `AlertDialog`. `settings-form.tsx` keys the page wrapper by tab so each page
-  arrives with `PAGE_ENTER`
+  arrives with `PAGE_ENTER`. The sidebar searches page titles and the translated
+  headings and rows indexed in `settings-search.ts`. Search links use `?tab=`
+  with an optional `&setting=` translation key. The selected page scrolls to
+  the matching row or heading and moves keyboard focus there.
 - `src/renderer/components/settings/settings-form/devices.tsx` — Settings →
   Integrations → Devices: pair a device by QR code, revoke, reset (the UI of
   `src/main/lib/lan/`). The pairing card is `devices-pairing.tsx`: an invitation,

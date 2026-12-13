@@ -108,6 +108,10 @@ export const postRequestBodySchema = z
     interactiveUI: z.int().positive().optional(),
     interactiveUIIcons: z.boolean().optional(),
     interactiveUIChartSeries: z.boolean().optional(),
+    interactiveUIComposition: z.boolean().optional(),
+    interactiveUILayers: z.boolean().optional(),
+    interactiveUIIllustrations: z.boolean().optional(),
+    followUps: z.boolean().optional(),
     // 2: `done` carries the run and the attempt states, for the client to
     // merge, instead of the whole conversation.
     protocol: z.literal(2).optional()

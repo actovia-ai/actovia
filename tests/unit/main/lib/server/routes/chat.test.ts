@@ -251,6 +251,36 @@ describe('POST /api/v1/chat', () => {
     )
   })
 
+  it('negotiates composition and follow-ups independently of the legacy UI fallback', async () => {
+    const response = await postChat({
+      interactiveUI: 3,
+      interactiveUIIcons: true,
+      interactiveUIChartSeries: true,
+      interactiveUIComposition: true,
+      followUps: true
+    })
+    await response.text()
+    expect(getSystemPrompt).toHaveBeenCalledWith(
+      expect.objectContaining({ interactiveUI: 6, followUps: true })
+    )
+  })
+
+  it('negotiates layers and freeform illustrations for clients that can render both', async () => {
+    const response = await postChat({
+      interactiveUI: 3,
+      interactiveUIComposition: true,
+      interactiveUILayers: true,
+      interactiveUIIllustrations: true
+    })
+    await response.text()
+    expect(getSystemPrompt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        interactiveUI: 7,
+        interactiveUIIllustrations: true
+      })
+    )
+  })
+
   it('passes reasoningEffort through to the kernel as the reasoning level', async () => {
     const response = await postChat({ reasoningEffort: 'high' })
     await response.text() // drain the SSE stream so start() finishes

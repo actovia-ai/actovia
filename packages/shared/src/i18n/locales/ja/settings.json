@@ -116,6 +116,7 @@
   },
   "common": {
     "searchPlaceholder": "設定を検索…",
+    "searchNoResults": "一致する設定がありません",
     "backToApp": "アプリに戻る"
   },
   "keyboardShortcuts": {

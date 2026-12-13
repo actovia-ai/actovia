@@ -44,14 +44,17 @@ vi.mock('@main/lib/ai/utils/employee-model', () => ({
   })
 }))
 const getMcpTools = vi.fn(async (): Promise<unknown[]> => [])
+const getMcpToolsByNames = vi.fn(async (): Promise<unknown[]> => [])
 vi.mock('@main/lib/ai/mcp', () => ({
   getMcpTools: () => getMcpTools(),
-  getMcpToolsByNames: async () => []
+  getMcpToolsByNames
 }))
 vi.mock('@main/lib/db/team-queries', () => ({ getTeamById: async () => null }))
+const getActiveSkillsContent = vi.fn(async () => '')
+const getSkillsContentBySlugs = vi.fn(async () => 'SKILL-X')
 vi.mock('@main/lib/ai/skills/skills-manager', () => ({
-  getActiveSkillsContent: async () => '',
-  getSkillsContentBySlugs: async () => 'SKILL-X'
+  getActiveSkillsContent,
+  getSkillsContentBySlugs
 }))
 const updateTaskExecution = vi.fn()
 const getAgentMemories = vi.fn(
@@ -84,6 +87,78 @@ function fakeStream(events: unknown[]) {
 }
 
 describe('runEmployeeLoop', () => {
+  it('limits a delegation to the intersection of the request and configured access', async () => {
+    getMcpToolsByNames.mockResolvedValueOnce([
+      { mcpServerName: 'linear', tools: [] }
+    ])
+    bindCallingTools.mockReturnValueOnce(
+      [
+        'terminal',
+        'read_file',
+        'lcm_grep',
+        'list_mcp_tools',
+        'call_mcp_tool'
+      ].map((name) => ({ name }))
+    )
+    getEmployeeReports.mockClear()
+    getAgentMemories.mockClear()
+    agentLoopMock.mockReturnValueOnce(fakeStream([]))
+    await runEmployeeLoop({
+      agent: {
+        id: 'a',
+        name: 'Avery',
+        toolAllowList: [
+          'read_file',
+          'lcm_grep',
+          'list_mcp_tools',
+          'call_mcp_tool'
+        ],
+        mcpServerNames: ['linear'],
+        skillSlugs: ['triage']
+      } as never,
+      instructions: 'Triage one issue',
+      executionId: 'e',
+      conversationId: 'c',
+      emit: vi.fn(),
+      scope: {
+        tools: ['terminal', 'read_file', 'lcm_grep'],
+        mcpServers: ['linear', 'github'],
+        skills: ['triage', 'other']
+      }
+    })
+    expect(getMcpToolsByNames).toHaveBeenLastCalledWith(['linear'])
+    expect(getSkillsContentBySlugs).toHaveBeenLastCalledWith(['triage'], false)
+    expect(getEmployeeReports).not.toHaveBeenCalled()
+    expect(getAgentMemories).not.toHaveBeenCalled()
+    expect(
+      agentLoopMock.mock.calls
+        .at(-1)?.[1]
+        .tools.map((tool: { name: string }) => tool.name)
+    ).toEqual(['read_file', 'list_mcp_tools', 'call_mcp_tool', 'ask_pm'])
+  })
+
+  it('does not inherit resources when an Actovia delegation has empty grants', async () => {
+    getMcpTools.mockClear()
+    getActiveSkillsContent.mockClear()
+    bindCallingTools.mockReturnValueOnce([{ name: 'terminal' }])
+    agentLoopMock.mockReturnValueOnce(fakeStream([]))
+    await runEmployeeLoop({
+      agent: { id: 'a', name: 'Avery' } as never,
+      instructions: 'Summarize the task briefing',
+      executionId: 'e',
+      conversationId: 'c',
+      emit: vi.fn(),
+      scope: { tools: [], mcpServers: [], skills: [] }
+    })
+    expect(
+      agentLoopMock.mock.calls
+        .at(-1)?.[1]
+        .tools.map((tool: { name: string }) => tool.name)
+    ).toEqual(['ask_pm'])
+    expect(getMcpTools).not.toHaveBeenCalled()
+    expect(getActiveSkillsContent).not.toHaveBeenCalled()
+  })
+
   it('logs a failed tool against the employee task execution', async () => {
     agentLoopMock.mockImplementationOnce((_messages, _context, config) => ({
       async *[Symbol.asyncIterator]() {

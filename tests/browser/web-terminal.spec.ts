@@ -240,6 +240,11 @@ test('web Artifact renders and responds to input inside an isolated sandbox', as
   await expect(frame.getByText('Parent isolated')).toBeVisible()
   await frame.getByRole('button', { name: 'Count 0' }).click()
   await expect(frame.getByRole('button', { name: 'Count 1' })).toBeVisible()
+  const expand = page.getByRole('button', { name: 'Enter fullscreen' })
+  await expand.click()
+  await frame.getByRole('button', { name: 'Count 1' }).press('Escape')
+  await expect(expand).toBeVisible()
+  await expect(frame.getByRole('button', { name: 'Count 1' })).toBeVisible()
   expect(await page.locator('iframe').getAttribute('sandbox')).toBe(
     'allow-scripts'
   )

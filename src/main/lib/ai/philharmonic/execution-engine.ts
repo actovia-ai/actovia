@@ -16,6 +16,7 @@ import {
   updateTaskExecution
 } from '../../db/philharmonic-queries'
 import { logger } from '../../logger'
+import type { DelegationScope } from './delegation-scope'
 import { runEmployeeLoop, type SseEmitter } from './employee-loop'
 import { DEFAULT_POLICY, withRetry } from './retry'
 import { acquireStaffSlot } from './staff-slots'
@@ -49,6 +50,7 @@ type DelegationArgs = {
   agentId: string
   conversationId: string
   instructions: string
+  scope?: DelegationScope
   emit: SseEmitter
   signal?: AbortSignal
   onFollowUp?: (outcome: DelegatedOutput) => Promise<void>
@@ -90,6 +92,12 @@ async function executeDelegatedTask(
     await updateTask(taskId, { status: 'failed' })
     throw new Error(`Employee ${agent?.name ?? agentId} is not active`)
   }
+  if (args.scope && agent.runtime !== 'actovia') {
+    await updateTask(taskId, { status: 'failed' })
+    throw new Error(
+      'This employee now uses a CLI runtime. Choose an Actovia employee for task-scoped access.'
+    )
+  }
 
   const taskRow = await getTaskById(taskId)
   // task.maxRetries is the number of retries beyond the first attempt.
@@ -118,6 +126,7 @@ async function executeDelegatedTask(
                 return runEmployeeLoop({
                   agent,
                   instructions,
+                  scope: args.scope,
                   executionId: execution.id,
                   conversationId,
                   emit,

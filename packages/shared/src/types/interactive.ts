@@ -197,6 +197,72 @@ export const trimTrailingBlanks = (s: string) => {
   return s.slice(0, end)
 }
 
+export const FOLLOW_UP_FENCE = 'actovia-follow-ups'
+
+const followUpsSchema = z
+  .array(
+    z.strictObject({
+      type: z.enum(['prompt', 'schedule']),
+      text: oneLine(1, 220)
+        .transform((value) => value.trim())
+        .pipe(z.string().min(1))
+    })
+  )
+  .min(1)
+  .max(3)
+  .refine((items) => distinct(items.map((item) => item.text)))
+
+export type FollowUp = z.infer<typeof followUpsSchema>[number]
+
+/** Separate the optional final suggestion fence from the answer. An unfinished
+ * fence stays out of the transcript until the run has finished. */
+export function splitFollowUps(markdown: string): {
+  body: string
+  followUps: FollowUp[]
+} {
+  if (!markdown.includes(FOLLOW_UP_FENCE))
+    return { body: markdown, followUps: [] }
+
+  const lines = markdown.split(/\r?\n/u)
+  let open: ReturnType<typeof fenceRun> = null
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    const run = fenceRun(line)
+    if (open) {
+      if (
+        run?.char === open.char &&
+        run.length >= open.length &&
+        blank(run.rest)
+      ) {
+        open = null
+      }
+      continue
+    }
+    if (trimTrailingBlanks(line) !== '```' + FOLLOW_UP_FENCE) {
+      open = run
+      continue
+    }
+
+    const tail = lines.slice(i + 1)
+    const close = tail.findIndex((value) => /^`{3,}[ \t]*$/u.test(value))
+    if (close !== -1 && tail.slice(close + 1).some((value) => value.trim())) {
+      return { body: markdown, followUps: [] }
+    }
+
+    const body = lines.slice(0, i).join('\n').trimEnd()
+    if (close === -1) return { body, followUps: [] }
+    const json = tail.slice(0, close).join('\n')
+    if (json.length > 1600) return { body, followUps: [] }
+    try {
+      const parsed = followUpsSchema.safeParse(JSON.parse(json))
+      return { body, followUps: parsed.data ?? [] }
+    } catch {
+      return { body, followUps: [] }
+    }
+  }
+  return { body: markdown, followUps: [] }
+}
+
 /**
  * A reply's block: its first `actovia-ask` / `actovia-confirm` fence that opens a
  * line at the left margin — not inside another fence, a list or a quote — and

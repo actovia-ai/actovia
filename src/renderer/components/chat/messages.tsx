@@ -14,6 +14,7 @@ import type {
   TurnBlock
 } from '@actovia/shared/types/chat'
 import type { ChatPageQuestion } from '@actovia/shared/types/chat-page'
+import { splitFollowUps } from '@actovia/shared/types/interactive'
 import type { WebSearchResult } from '@actovia/shared/types/web-search'
 import { isLocked, runAttemptInfos } from '@actovia/shared/utils/attempts'
 import { splitThinkingTagsInContent } from '@actovia/shared/utils/thinking-tags'
@@ -355,7 +356,6 @@ function buildAssistantTurn(
   turnMessages: ChatMessage[]
 ): AssistantTurn {
   const steps: TimelineStep[] = []
-  const texts: string[] = []
   const answer = createBlocks()
   let timestamp = 0
   const pendingToolCalls: AssistantTurn['pendingToolCalls'] = []
@@ -422,7 +422,6 @@ function buildAssistantTurn(
           if (narrates) {
             steps.push({ type: 'narration', text: block.text })
           } else {
-            texts.push(block.text)
             answer.text(block.text)
           }
         }
@@ -525,13 +524,23 @@ function buildAssistantTurn(
       }
     }
   }
-  const body = texts.join('\n\n')
+  const lastBlock = answer.blocks.at(-1)
+  const followUpBlock =
+    lastBlock?.kind === 'text' ? splitFollowUps(lastBlock.text) : null
+  if (lastBlock?.kind === 'text' && followUpBlock)
+    lastBlock.text = followUpBlock.body
+  const body = answer.blocks
+    .flatMap((block) =>
+      block.kind === 'text' && block.text ? [block.text] : []
+    )
+    .join('\n\n')
   return {
     runId,
     messages: turnMessages,
     steps,
     blocks: answer.blocks,
     body,
+    followUps: followUpBlock?.followUps,
     timestamp,
     pendingToolCalls,
     toolCards,
@@ -852,7 +861,6 @@ function Messages({
   const isLoading = status === 'streaming' || status === 'submitted'
   const { data: settings } = useSettings()
   const chatBoxRef = useRef<HTMLDivElement>(null)
-  const isAtBottom = useRef(true)
   const [showScrollButton, setShowScrollButton] = useState(false)
 
   // Discover only reshapes the landing screen when it's the true home route
@@ -912,7 +920,6 @@ function Messages({
     const $el = chatBoxRef.current
     if (!$el) return
     $el.scrollTo({ top: $el.scrollHeight, behavior })
-    isAtBottom.current = true
     setShowScrollButton(false)
   }, [])
 
@@ -948,7 +955,6 @@ function Messages({
     if (!$el) return
     const atBottom =
       $el.scrollHeight - $el.scrollTop - $el.clientHeight < AT_BOTTOM_THRESHOLD
-    isAtBottom.current = atBottom
     setShowScrollButton(!atBottom)
     nearTop()
   }, [nearTop])
@@ -1001,7 +1007,7 @@ function Messages({
           </div>
         )}
 
-        <div className="w-full max-w-(--chat-measure)">
+        <div className="w-full max-w-(--chat-measure)" data-chat-transcript="">
           {showOlderSpinner && (
             <div
               className="text-muted-foreground flex justify-center pb-6"

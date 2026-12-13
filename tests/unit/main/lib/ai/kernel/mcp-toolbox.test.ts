@@ -88,6 +88,30 @@ describe('mcp toolbox', () => {
     expect((await list.execute('t', { server: 'fs' })).details).toHaveLength(0)
   })
 
+  it('greps tool metadata and keeps argument schemas behind exact lookup', async () => {
+    const [list] = mcpToolbox(servers)
+    const result = await list.execute('t', {
+      pattern: '^github\\s+SEARCH_|open a gitHub issue'
+    })
+    expect(result.details).toEqual([
+      {
+        server: 'github',
+        tool: 'create_issue',
+        description: 'Open a GitHub issue'
+      },
+      { server: 'github', tool: 'search_code', description: 'Search a repo' }
+    ])
+    expect((await list.execute('t', { pattern: '^no-match' })).details).toEqual(
+      []
+    )
+    await expect(list.execute('t', { pattern: '(' })).rejects.toThrow(
+      /regex parse error/u
+    )
+    await expect(
+      list.execute('t', { pattern: 'create_.*', query: 'create' })
+    ).rejects.toThrow('Choose one')
+  })
+
   it('call_mcp_tool forwards to the named tool and returns its result unchanged', async () => {
     const [, call] = mcpToolbox(servers)
     const r = await call.execute('t2', {

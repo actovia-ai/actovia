@@ -2,6 +2,96 @@ import { TEST_IDS } from '@actovia/shared/constants/test-ids'
 import type { Settings } from '@actovia/shared/schemas/settings-schema'
 import { expect, test } from '@playwright/test'
 
+test('a freely drawn SVG appears inline as a bounded image after its fence closes', async ({
+  page
+}, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 900 })
+  const externalRequests: string[] = []
+  await page.route('https://illustrations.example.test/**', async (route) => {
+    externalRequests.push(route.request().url())
+    await route.abort()
+  })
+  await page.goto('/__test/settings?inline-illustration')
+  const illustration = page.getByTestId(
+    TEST_IDS.chat.interactiveUi.illustration
+  )
+  await expect(illustration).toHaveCount(0)
+  await expect(page.locator('pre')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Finish illustration' }).click()
+  await expect(illustration).toHaveAccessibleName(
+    '明治在活动区追逐光点的路线示意'
+  )
+  await expect(illustration).toHaveJSProperty('naturalWidth', 360)
+  expect(
+    await illustration.evaluate((image) => image.getBoundingClientRect().right)
+  ).toBeLessThanOrEqual(320)
+  await expect(page.locator('pre')).toContainText('Remote content example')
+  expect(externalRequests).toEqual([])
+  await illustration.screenshot({
+    path: testInfo.outputPath('inline-illustration.png'),
+    animations: 'disabled'
+  })
+})
+
+test('Set-of-Mark switches diagram annotations and the legend together', async ({
+  page
+}, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 900 })
+  await page.goto('/__test/settings?set-of-mark')
+  const toggle = page.getByTestId(TEST_IDS.chat.interactiveUi.toggle)
+  const diagram = page.getByRole('img', { name: 'Account form mockup' })
+  const legend = page.getByText('e1 – username', { exact: false })
+  await expect(toggle).toHaveRole('switch')
+  await expect(toggle).toHaveAccessibleName('Show Ref')
+  await expect(toggle).not.toBeChecked()
+  await expect(diagram.getByText('Username')).toBeVisible()
+  await expect(diagram.getByText('e1', { exact: true })).toHaveCount(0)
+  await expect(legend).toHaveCount(0)
+  const before = await diagram.boundingBox()
+  await toggle.press('Space')
+  await expect(toggle).toBeChecked()
+  await expect(legend).toBeVisible()
+  for (const ref of ['e1', 'e2', 'e3', 'e4']) {
+    await expect(diagram.getByText(ref, { exact: true })).toBeVisible()
+  }
+  await expect(
+    diagram.locator('rect[fill="none"][stroke="currentColor"]')
+  ).toHaveCount(4)
+  expect(await diagram.boundingBox()).toEqual(before)
+  expect(
+    await diagram.evaluate((svg) => svg.getBoundingClientRect().right)
+  ).toBeLessThanOrEqual(320)
+  await page.locator('[data-interactive="interactive-ui"]').screenshot({
+    path: testInfo.outputPath('set-of-mark.png'),
+    animations: 'disabled'
+  })
+  await toggle.press('Space')
+  await expect(diagram.getByText('e1', { exact: true })).toHaveCount(0)
+  await page.getByText('Show Ref', { exact: true }).click()
+  await expect(toggle).toBeChecked()
+  await page.getByRole('button', { name: 'Reset mockup' }).click()
+  await expect(toggle).not.toBeChecked()
+  await expect(legend).toHaveCount(0)
+})
+
+test('a discrete input drives metrics across a composed card and its disclosure', async ({
+  page
+}) => {
+  await page.goto('/__test/settings?interactive-composition')
+  const select = page.getByTestId(TEST_IDS.chat.interactiveUi.select)
+  const details = page.getByTestId(TEST_IDS.chat.interactiveUi.details)
+  await expect(select).toHaveAccessibleName('Billing plan')
+  await expect(page.getByText('$228.00')).toBeVisible()
+  await expect(page.getByText('Monthly cost')).toBeHidden()
+  await select.selectOption({ label: 'Team' })
+  await expect(page.getByText('$588.00')).toBeVisible()
+  await details.press('Enter')
+  await expect(page.getByText('$49.00')).toBeVisible()
+  await page.getByRole('button', { name: 'Reset plan' }).click()
+  await expect(page.getByText('$19.00')).toBeVisible()
+  await expect(select).toHaveValue('19')
+})
+
 for (const theme of ['light', 'dark']) {
   test(`Interactive UI streams, keeps local state and fits the chat in ${theme}`, async ({
     page

@@ -29,7 +29,13 @@ function ShortcutRow({
   // control on the right. A shortcut that can't be turned off says so in
   // the switch's slot, so the keys stay in one column.
   return (
-    <div className="flex items-center gap-4">
+    <div
+      className="flex items-center gap-4"
+      data-setting-label={t(shortcut.labelKey)}
+      role="group"
+      aria-label={t(shortcut.labelKey)}
+      tabIndex={-1}
+    >
       <span
         className={cn(
           'flex-1 text-sm font-medium transition-colors',

@@ -21,6 +21,27 @@ test('loads the bundled Noto Sans SC font for Latin and Chinese', async ({
   expect(font.loadedFamilies).toContain('Noto Sans SC Variable')
 })
 
+test('renders a visible space after half-width punctuation in chat prose', async ({
+  page
+}) => {
+  await page.goto('/__test/settings?reading')
+  const paragraph = page.getByText(/content in focus, with a clear rhythm/u)
+  await expect(paragraph).toBeVisible()
+  const width = await paragraph.evaluate(async (element) => {
+    await document.fonts.ready
+    const node = [...element.childNodes].find((child) =>
+      child.textContent?.includes('focus, with')
+    )
+    if (!node) return 0
+    const offset = node.textContent!.indexOf('focus, with') + 'focus,'.length
+    const range = document.createRange()
+    range.setStart(node, offset)
+    range.setEnd(node, offset + 1)
+    return range.getBoundingClientRect().width
+  })
+  expect(width).toBeGreaterThan(2)
+})
+
 test('desktop controls suppress selection while editable fields and chat text stay selectable', async ({
   page
 }) => {
@@ -44,7 +65,7 @@ test('desktop controls suppress selection while editable fields and chat text st
   await page.evaluate(() => {
     document.documentElement.dataset.actoviaClient = 'desktop'
   })
-  const search = page.getByRole('textbox', { name: /search settings/i })
+  const search = page.getByTestId(TEST_IDS.settings.search)
   await search.fill('Personality')
   await search.press('ControlOrMeta+a')
   expect(await search.evaluate((el: HTMLInputElement) => el.selectionEnd)).toBe(

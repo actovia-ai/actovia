@@ -57,16 +57,19 @@ async function renderSkillsSection(
 
 /**
  * Prompt block for the given skill slugs (a Philharmonic agent's picks),
- * regardless of their active flag. An empty string means "nothing to
- * inject"; a real block is `\n\n<active_skills>…</active_skills>`.
+ * regardless of their active flag unless the caller is using the active
+ * defaults. An empty string means there are no instructions to inject.
  */
 export async function getSkillsContentBySlugs(
-  slugs: string[]
+  slugs: string[],
+  activeOnly = false
 ): Promise<string> {
   const lock = await readLockfile()
   const entries = slugs.flatMap((slug) => {
     const info = lock.skills[slug]
-    return info ? [{ slug, installPath: info.installPath }] : []
+    return info && (!activeOnly || info.isActive)
+      ? [{ slug, installPath: info.installPath }]
+      : []
   })
   return renderSkillsSection(entries)
 }

@@ -116,6 +116,7 @@
   },
   "common": {
     "searchPlaceholder": "설정 검색…",
+    "searchNoResults": "일치하는 설정이 없습니다",
     "backToApp": "앱으로 돌아가기"
   },
   "keyboardShortcuts": {

@@ -54,7 +54,7 @@ export async function generateSerpQueries(
   const result = await completeSimple(
     model,
     {
-      systemPrompt: deepResearchSystemPrompt,
+      systemPrompt: deepResearchSystemPrompt(),
       messages: [
         {
           role: 'user',

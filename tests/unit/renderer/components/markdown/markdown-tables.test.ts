@@ -24,14 +24,15 @@ describe('Markdown tables', () => {
     }
   })
 
-  it('gives table headers a quiet surface and stronger type hierarchy', () => {
+  it('separates table headers with a divider and stronger type hierarchy', () => {
     const html = renderToStaticMarkup(
       createElement(Markdown, {
         src: '| Target | State |\n| --- | --- |\n| Debug | Pending |'
       })
     )
 
-    expect(html).toMatch(/<thead[^>]*class="[^"]*\bbg-muted\/50\b/u)
+    expect(html).toMatch(/<thead[^>]*class="[^"]*\bborder-b\b/u)
     expect(html).toMatch(/<th[^>]*class="[^"]*\bfont-medium\b/u)
+    expect(html).toMatch(/<td[^>]*class="[^"]*\bfont-normal\b/u)
   })
 })

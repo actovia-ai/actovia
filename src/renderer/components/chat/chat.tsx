@@ -112,6 +112,10 @@ export function Chat({
       interactiveUI: MEDIA_UI_VERSION,
       interactiveUIIcons: true,
       interactiveUIChartSeries: true,
+      interactiveUIComposition: true,
+      interactiveUILayers: true,
+      interactiveUIIllustrations: true,
+      followUps: true,
       advancedTools: getAdvancedTools(),
       reasoningEffort: getReasoningEffort()
     }),

@@ -75,7 +75,7 @@ export async function processSerpResult(
   const result = await completeSimple(
     model,
     {
-      systemPrompt: deepResearchSystemPrompt,
+      systemPrompt: deepResearchSystemPrompt(),
       messages: [
         {
           role: 'user',

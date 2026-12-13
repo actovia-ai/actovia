@@ -116,6 +116,7 @@
   },
   "common": {
     "searchPlaceholder": "Поиск в настройках…",
+    "searchNoResults": "Подходящие настройки не найдены",
     "backToApp": "Вернуться в приложение"
   },
   "keyboardShortcuts": {

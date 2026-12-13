@@ -46,10 +46,17 @@ function RowHead({
   children
 }: RowProps & { hint?: string; children?: React.ReactNode }) {
   const { t } = useTranslation('settings')
+  const label = t(tool.labelKey)
   return (
-    <div className="flex items-center justify-between gap-4">
+    <div
+      className="flex items-center justify-between gap-4"
+      data-setting-label={label}
+      role="group"
+      aria-label={label}
+      tabIndex={-1}
+    >
       <div className="flex min-w-0 flex-col gap-1">
-        <FieldLabel>{t(tool.labelKey)}</FieldLabel>
+        <FieldLabel>{label}</FieldLabel>
         <FieldDescription>{t(tool.descriptionKey)}</FieldDescription>
         {hint && <p className="text-destructive text-xs">{hint}</p>}
       </div>

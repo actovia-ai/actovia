@@ -1,5 +1,7 @@
 import {
+  COMPOSE_UI_VERSION,
   ICON_UI_VERSION,
+  LAYERS_UI_VERSION,
   MARKUP_UI_VERSION,
   MEDIA_UI_VERSION,
   SERIES_UI_VERSION
@@ -257,7 +259,11 @@ chat.post('/', async (c) => {
     protocol,
     interactiveUI,
     interactiveUIIcons,
-    interactiveUIChartSeries
+    interactiveUIChartSeries,
+    interactiveUIComposition,
+    interactiveUILayers,
+    interactiveUIIllustrations,
+    followUps
   } = validateSchema(
     postRequestBodySchema,
     await c.req.json(),
@@ -484,7 +490,9 @@ chat.post('/', async (c) => {
   const skillsIndex = await getActiveSkillsIndex()
   let requestedUI = interactiveUI
   if (interactiveUI === MEDIA_UI_VERSION) {
-    if (interactiveUIChartSeries) requestedUI = SERIES_UI_VERSION
+    if (interactiveUILayers) requestedUI = LAYERS_UI_VERSION
+    else if (interactiveUIComposition) requestedUI = COMPOSE_UI_VERSION
+    else if (interactiveUIChartSeries) requestedUI = SERIES_UI_VERSION
     else if (interactiveUIIcons) requestedUI = ICON_UI_VERSION
   }
   const interactiveUICapability =
@@ -503,7 +511,10 @@ chat.post('/', async (c) => {
         workspaceDir: getChatWorkspaceDir(id),
         skillsIndex,
         interactiveUI: interactiveUICapability,
-        interactiveUIIntensity
+        interactiveUIIntensity,
+        interactiveUIIllustrations:
+          interactiveUIIllustrations && !c.get('scheduled'),
+        followUps: followUps && !c.get('scheduled')
       }) + personalityPrompt
 
   // What fills this request, part by part (ISSUE-235): the recorder scales
@@ -646,7 +657,9 @@ chat.post('/', async (c) => {
                 interactiveUICapability === MARKUP_UI_VERSION ||
                 interactiveUICapability === MEDIA_UI_VERSION ||
                 interactiveUICapability === ICON_UI_VERSION ||
-                interactiveUICapability === SERIES_UI_VERSION
+                interactiveUICapability === SERIES_UI_VERSION ||
+                interactiveUICapability === COMPOSE_UI_VERSION ||
+                interactiveUICapability === LAYERS_UI_VERSION
               ) {
                 const { valid, invalid } = countInteractiveUIOutput(
                   event.messages

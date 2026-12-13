@@ -4,12 +4,183 @@ const shapeColor = {
   neutral: 'text-muted-foreground',
   accent: 'text-primary-ink',
   positive: 'text-emerald-700 dark:text-emerald-400',
-  caution: 'text-amber-800 dark:text-amber-300'
+  caution: 'text-amber-800 dark:text-amber-300',
+  negative: 'text-destructive'
+}
+const strokeColor = {
+  neutral: 'stroke-muted-foreground',
+  accent: 'stroke-primary-ink',
+  positive: 'stroke-emerald-700 dark:stroke-emerald-400',
+  caution: 'stroke-amber-800 dark:stroke-amber-300',
+  negative: 'stroke-destructive'
+}
+
+function DiagramShapes({
+  nodes,
+  values
+}: {
+  nodes: MarkupUINode[]
+  values: ReadonlyMap<string, number>
+}) {
+  return nodes.map((shape, index) => {
+    if (shape.showIf && !values.get(shape.showIf)) return null
+    switch (shape.type) {
+      case 'Layer':
+        return (
+          <g key={index}>
+            <DiagramShapes nodes={shape.children} values={values} />
+          </g>
+        )
+      case 'Badge': {
+        const { x, y, text, tone } = shape.props
+        const width = Math.max(22, text.length * 10 + 10)
+        return (
+          <g
+            key={index}
+            transform={`translate(${x} ${y})`}
+            className={shapeColor[tone ?? 'accent']}
+          >
+            <rect width={width} height={16} rx={3} fill="currentColor" />
+            <text
+              x={width / 2}
+              y={8}
+              textAnchor="middle"
+              dominantBaseline="central"
+              className="fill-white text-[11px] font-semibold dark:fill-black"
+            >
+              {text}
+            </text>
+          </g>
+        )
+      }
+      case 'Rect': {
+        const {
+          tone,
+          text,
+          detail,
+          rx,
+          stroke,
+          fill,
+          dash,
+          opacity,
+          x,
+          y,
+          width: boxWidth,
+          height: boxHeight
+        } = shape.props
+        return (
+          <g key={index} opacity={opacity}>
+            <rect
+              x={x}
+              y={y}
+              width={boxWidth}
+              height={boxHeight}
+              rx={rx ?? 6}
+              fill={
+                fill === 'none'
+                  ? 'none'
+                  : text && fill === undefined
+                    ? 'color-mix(in oklab, var(--card) 88%, currentColor)'
+                    : 'currentColor'
+              }
+              fillOpacity={text || fill ? undefined : '0.12'}
+              stroke="currentColor"
+              strokeDasharray={dash === 'dashed' ? '4 3' : undefined}
+              className={[
+                shapeColor[tone ?? 'accent'],
+                stroke && strokeColor[stroke]
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            />
+            {text && boxWidth > 16 && boxHeight > 12 && (
+              <foreignObject
+                x={x + 8}
+                y={y + 4}
+                width={boxWidth - 16}
+                height={boxHeight - 8}
+              >
+                <div className="grid h-full content-center overflow-hidden text-center text-[14px] leading-none wrap-anywhere">
+                  <div className="line-clamp-2 font-semibold" title={text}>
+                    {text}
+                  </div>
+                  {detail && (
+                    <div
+                      className="text-muted-foreground line-clamp-2 text-[12px]"
+                      title={detail}
+                    >
+                      {detail}
+                    </div>
+                  )}
+                </div>
+              </foreignObject>
+            )}
+          </g>
+        )
+      }
+      case 'Line': {
+        const { tone, ...coordinates } = shape.props
+        return (
+          <line
+            key={index}
+            {...coordinates}
+            stroke="currentColor"
+            vectorEffect="non-scaling-stroke"
+            className={shapeColor[tone ?? 'neutral']}
+          />
+        )
+      }
+      case 'Circle': {
+        const { tone, radius, cx, cy } = shape.props
+        return (
+          <circle
+            key={index}
+            cx={cx}
+            cy={cy}
+            r={radius}
+            stroke="currentColor"
+            fill="currentColor"
+            fillOpacity="0.12"
+            className={shapeColor[tone ?? 'accent']}
+          />
+        )
+      }
+      case 'Path':
+        return (
+          <path
+            key={index}
+            d={shape.props.d}
+            fill={shape.props.fill === 'solid' ? 'currentColor' : 'none'}
+            stroke="currentColor"
+            vectorEffect="non-scaling-stroke"
+            className={shapeColor[shape.props.tone ?? 'neutral']}
+          />
+        )
+      case 'Label':
+        return (
+          <text
+            key={index}
+            x={shape.props.x}
+            y={shape.props.y}
+            textAnchor={shape.props.anchor ?? 'middle'}
+            dominantBaseline="middle"
+            fill="currentColor"
+            fontSize="14"
+          >
+            {shape.props.text}
+          </text>
+        )
+      default:
+        return null
+    }
+  })
 }
 
 export function InteractiveMarkupDiagram({
-  node
+  node,
+  values
 }: {
+  values: ReadonlyMap<string, number>
   node: Extract<MarkupUINode, { type: 'Diagram' }>
 }) {
   const { label, width, height } = node.props
@@ -23,109 +194,7 @@ export function InteractiveMarkupDiagram({
         style={{ minWidth: Math.ceil((width * 12) / 14) }}
       >
         <title>{label}</title>
-        {node.children.map((shape, index) => {
-          switch (shape.type) {
-            case 'Rect': {
-              const { tone, text, detail, ...dimensions } = shape.props
-              const { x, y, width: boxWidth, height: boxHeight } = dimensions
-              return (
-                <g key={index}>
-                  <rect
-                    {...dimensions}
-                    rx="6"
-                    fill={
-                      text
-                        ? 'color-mix(in oklab, var(--card) 88%, currentColor)'
-                        : 'currentColor'
-                    }
-                    fillOpacity={text ? undefined : '0.12'}
-                    stroke="currentColor"
-                    className={shapeColor[tone ?? 'accent']}
-                  />
-                  {text && boxWidth > 16 && boxHeight > 12 && (
-                    <foreignObject
-                      x={x + 8}
-                      y={y + 4}
-                      width={boxWidth - 16}
-                      height={boxHeight - 8}
-                    >
-                      <div className="grid h-full content-center overflow-hidden text-center text-[14px] leading-none wrap-anywhere">
-                        <div
-                          className="line-clamp-2 font-semibold"
-                          title={text}
-                        >
-                          {text}
-                        </div>
-                        {detail && (
-                          <div
-                            className="text-muted-foreground line-clamp-2 text-[12px]"
-                            title={detail}
-                          >
-                            {detail}
-                          </div>
-                        )}
-                      </div>
-                    </foreignObject>
-                  )}
-                </g>
-              )
-            }
-            case 'Line': {
-              const { tone, ...coordinates } = shape.props
-              return (
-                <line
-                  key={index}
-                  {...coordinates}
-                  stroke="currentColor"
-                  vectorEffect="non-scaling-stroke"
-                  className={shapeColor[tone ?? 'neutral']}
-                />
-              )
-            }
-            case 'Circle': {
-              const { tone, radius, cx, cy } = shape.props
-              return (
-                <circle
-                  key={index}
-                  cx={cx}
-                  cy={cy}
-                  r={radius}
-                  stroke="currentColor"
-                  fill="currentColor"
-                  fillOpacity="0.12"
-                  className={shapeColor[tone ?? 'accent']}
-                />
-              )
-            }
-            case 'Path':
-              return (
-                <path
-                  key={index}
-                  d={shape.props.d}
-                  fill={shape.props.fill === 'solid' ? 'currentColor' : 'none'}
-                  stroke="currentColor"
-                  vectorEffect="non-scaling-stroke"
-                  className={shapeColor[shape.props.tone ?? 'neutral']}
-                />
-              )
-            case 'Label':
-              return (
-                <text
-                  key={index}
-                  x={shape.props.x}
-                  y={shape.props.y}
-                  textAnchor={shape.props.anchor ?? 'middle'}
-                  dominantBaseline="middle"
-                  fill="currentColor"
-                  fontSize="14"
-                >
-                  {shape.props.text}
-                </text>
-              )
-            default:
-              return null
-          }
-        })}
+        <DiagramShapes nodes={node.children} values={values} />
       </svg>
     </div>
   )

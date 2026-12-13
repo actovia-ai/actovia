@@ -3,6 +3,7 @@ import {
   type MarkupUI,
   type MarkupUINode
 } from '@actovia-ai/interactive-ui'
+import { TEST_IDS } from '@actovia/shared/constants/test-ids'
 import type { WebSearchMediaResult } from '@actovia/shared/types/web-search'
 import {
   AirplaneIcon,
@@ -34,8 +35,10 @@ import { useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldTitle } from '@/components/ui/field'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Separator } from '@/components/ui/separator'
 import { Slider } from '@/components/ui/slider'
+import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 
 import { InteractiveMarkupChart } from './interactive-markup-chart'
@@ -133,6 +136,45 @@ interface UIState {
   reset: () => void
 }
 
+function SelectInput({
+  node,
+  state
+}: {
+  node: UIElement<'Select'>
+  state: UIState
+}) {
+  const id = useId()
+  const { label, bind, default: initial } = node.props
+  return (
+    <Field className="min-w-0 gap-1.5">
+      <FieldTitle id={id} className="text-sm wrap-anywhere">
+        {label}
+      </FieldTitle>
+      <NativeSelect
+        aria-labelledby={id}
+        data-testid={TEST_IDS.chat.interactiveUi.select}
+        className="max-w-full"
+        value={state.values.get(bind) ?? initial}
+        onChange={(event) =>
+          state.change(bind, Number(event.currentTarget.value))
+        }
+      >
+        {node.children.map(
+          (child) =>
+            child.type === 'Choice' && (
+              <NativeSelectOption
+                key={child.props.value}
+                value={child.props.value}
+              >
+                {child.props.label}
+              </NativeSelectOption>
+            )
+        )}
+      </NativeSelect>
+    </Field>
+  )
+}
+
 function Nodes({
   nodes,
   state,
@@ -143,14 +185,16 @@ function Nodes({
   captionedMedia?: boolean
 }) {
   // A compiled stream only appends siblings, so their position is stable.
-  return nodes.map((node, index) => (
-    <Element
-      key={`${node.type}-${index}`}
-      node={node}
-      state={state}
-      captionedMedia={captionedMedia}
-    />
-  ))
+  return nodes.map((node, index) =>
+    !node.showIf || state.values.get(node.showIf) ? (
+      <Element
+        key={`${node.type}-${index}`}
+        node={node}
+        state={state}
+        captionedMedia={captionedMedia}
+      />
+    ) : null
+  )
 }
 
 function Element({
@@ -256,8 +300,37 @@ function Element({
     }
     case 'Divider':
       return <Separator />
+    case 'Details':
+      return (
+        <details className="border-border/65 min-w-0 rounded-lg border px-3">
+          <summary
+            data-testid={TEST_IDS.chat.interactiveUi.details}
+            className="focus-visible:ring-ring cursor-pointer rounded-md py-2 text-sm font-medium wrap-anywhere focus-visible:ring-2 focus-visible:outline-none"
+          >
+            {node.props.label}
+          </summary>
+          <div className="grid min-w-0 gap-3 pb-3">
+            <Nodes nodes={node.children} state={state} />
+          </div>
+        </details>
+      )
     case 'Quiz':
       return <InteractiveMarkupQuiz node={node} />
+    case 'Select':
+      return <SelectInput node={node} state={state} />
+    case 'Toggle': {
+      const { label, bind, default: initial } = node.props
+      return (
+        <label className="text-foreground flex min-h-8 w-fit max-w-full cursor-pointer items-center gap-3 text-sm font-medium wrap-anywhere">
+          <Switch
+            data-testid={TEST_IDS.chat.interactiveUi.toggle}
+            checked={Boolean(state.values.get(bind) ?? initial)}
+            onCheckedChange={(checked) => state.change(bind, Number(checked))}
+          />
+          <span>{label}</span>
+        </label>
+      )
+    }
     case 'Slider':
       return (
         <Range
@@ -304,7 +377,7 @@ function Element({
     case 'LineChart':
       return <InteractiveMarkupChart node={node} values={state.values} />
     case 'Diagram':
-      return <InteractiveMarkupDiagram node={node} />
+      return <InteractiveMarkupDiagram node={node} values={state.values} />
     default:
       return null
   }

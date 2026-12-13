@@ -178,12 +178,29 @@ messages only — is filled in from its messages the first time it is read (`ens
   "advancedTools": [],           // [] or ["Deep Research"]
   "mcpServerIds": ["…"],         // optional: restrict this run to selected active servers
   "reasoningEffort": "medium",   // optional: off | low | medium | high | xhigh | max
+  "interactiveUI": 3,           // optional: shared markup fallback
+  "interactiveUIComposition": true, // optional: opt into markup v6
+  "interactiveUILayers": true,  // optional: opt into markup v7
+  "interactiveUIIllustrations": true, // optional: inline static SVG drawings
+  "followUps": true,            // optional: render reply suggestions
   "projectId": "…"               // optional: the chat's project (its instructions join the system prompt)
 }
 ```
 
 - `message` is validated (`userMessageSchema`): a v4 UUID id, `role: "user"`, text or text/image parts. Other
   fields are kept and ignored; an `attempt` a client sends is dropped — only the server sets one.
+- **Interactive UI capabilities.** Request v3 with the flags the client supports. When a v3 request supplies flags,
+  the host prefers `interactiveUILayers` (v7), then `interactiveUIComposition` (v6), then `interactiveUIChartSeries` (v5), then
+  `interactiveUIIcons` (v4). The original v3 value is the fallback for a host that predates these flags.
+- **Inline illustrations.** Desktop and Web send `interactiveUIIllustrations: true` to opt into standalone
+  `actovia-svg` fences alongside existing Interactive UI. The renderer displays a validated closed fence as
+  a static image. The host omits the instruction when Interactive UI is off or the request is a scheduled or
+  Deep Research run.
+- **Follow-ups.** An opted-in client may receive a final `actovia-follow-ups` fence containing one to three
+  `{ "type": "prompt" | "schedule", "text": "…" }` actions. The client can show the actions when the latest
+  answer finishes and has no outstanding questionnaire, confirmation or approval. A click sends a new user
+  message in that chat. A schedule action uses the Chat scheduling flow. Scheduled and Deep Research runs omit
+  this capability.
 - **Pictures are prepared by the client** (`@actovia/shared/utils/image-fit`: longest side at most 2048 px, JPEG at
   0.85, PNG when transparent — the desktop's `prepareImageFile()`, exodus-ios's `ComposerPicture`). An image part
   past those limits (over 2048 px, or over 3 MB) is fitted by the server before the row is saved

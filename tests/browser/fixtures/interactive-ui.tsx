@@ -194,3 +194,109 @@ export function InteractiveUIExample() {
     </div>
   )
 }
+
+const composedOptions = [
+  '```actovia-ui',
+  '<UI version="6">',
+  '<Row><Select label="Billing plan" bind="price" default="19"><Choice label="Starter" value="19" /><Choice label="Team" value="49" /></Select>',
+  '<Metric label="Annual total" value="12 * price" format="currency" /></Row>',
+  '<Details label="Monthly breakdown"><Metric label="Monthly cost" value="price" format="currency" /></Details>',
+  '<Button text="Reset plan" action="reset" />',
+  '</UI>',
+  '```'
+].join('\n')
+
+export function InteractiveCompositionExample() {
+  return <Markdown src={composedOptions} interactiveUI="settled" />
+}
+
+const fields = [
+  { label: 'Username', y: 78, ref: 'e1' },
+  { label: 'Email', y: 123, ref: 'e2' },
+  { label: 'Password', y: 168, ref: 'e3' }
+]
+
+const setOfMark = [
+  '```actovia-ui',
+  '<UI version="7"><Card title="Set-of-Mark demo">',
+  '<Toggle label="Show Ref" bind="refs" default="0" />',
+  '<Diagram label="Account form mockup" width="260" height="252">',
+  '<Rect x="1" y="1" width="258" height="250" tone="neutral" rx="10" />',
+  '<Rect x="12" y="12" width="236" height="22" text="example.com/account" tone="neutral" />',
+  '<Label x="130" y="58" text="Create account" />',
+  ...fields.flatMap(({ label, y }) => [
+    `<Label x="33" y="${y}" text="${label}" anchor="start" />`,
+    `<Rect x="32" y="${y + 10}" width="196" height="24" tone="neutral" rx="4" />`
+  ]),
+  '<Rect x="32" y="214" width="196" height="24" text="Create account" rx="4" />',
+  '<Layer showIf="refs">',
+  ...[
+    ...fields.map(({ y, ref }) => ({ y: y + 10, ref })),
+    { y: 214, ref: 'e4' }
+  ].flatMap(({ y, ref }) => [
+    `<Rect x="32" y="${y}" width="196" height="24" rx="4" stroke="negative" fill="none" />`,
+    `<Badge x="210" y="${y - 8}" text="${ref}" tone="negative" />`
+  ]),
+  '</Layer></Diagram>',
+  '<Text text="e1 – username · e2 – email · e3 – password · e4 – create account" showIf="refs" />',
+  '<Button text="Reset mockup" action="reset" />',
+  '</Card></UI>',
+  '```'
+].join('\n')
+
+export function SetOfMarkExample() {
+  return <Markdown src={setOfMark} interactiveUI="settled" />
+}
+
+const roomDrawing = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 236">
+  <title>明治在活动区追逐光点的路线示意</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M0 0 8 4 0 8z" fill="#bd6b33" />
+    </marker>
+  </defs>
+  <rect x="2" y="2" width="356" height="232" rx="18" fill="#f7f5ed" />
+  <path d="M18 62v-25q0-14 14-14h296q14 0 14 14v145q0 14-14 14H32q-14 0-14-14z" fill="#ecf0e5" stroke="#718770" stroke-width="1.5" stroke-dasharray="5 4" />
+  <text x="34" y="48" fill="#384d3b" font-size="13" font-weight="700">活动区 · 路线示意</text>
+  <g transform="translate(26 74)">
+    <path d="M36 70C9 71 7 53 14 44" fill="none" stroke="#ae733e" stroke-width="8" stroke-linecap="round" />
+    <ellipse cx="56" cy="73" rx="25" ry="16" fill="#c18a51" />
+    <path d="m35 40 2-28 21 13 17-10 8 24z" fill="#bf8952" />
+    <ellipse cx="58" cy="44" rx="26" ry="24" fill="#d6a36a" />
+    <path d="M48 55q6 7 13 0" fill="none" stroke="#69472e" stroke-width="1.5" stroke-linecap="round" />
+    <circle cx="46" cy="45" r="2.8" fill="#3e2a23" /><circle cx="67" cy="46" r="2.8" fill="#3e2a23" />
+  </g>
+  <text x="78" y="182" fill="#384d3b" font-size="12" text-anchor="middle">明治</text>
+  <path d="M112 106C143 77 162 114 186 100S223 69 245 91 270 105 309 70" fill="none" stroke="#c04559" stroke-width="2.5" stroke-dasharray="4 5" stroke-linecap="round" />
+  <path d="M121 150Q192 185 291 119" fill="none" stroke="#bd6b33" stroke-width="2.5" stroke-linecap="round" marker-end="url(#arrow)" />
+  <circle cx="309" cy="70" r="12" fill="#e59ba8" opacity="0.34" />
+  <circle cx="309" cy="70" r="5" fill="#c04559" />
+  <circle cx="36" cy="215" r="3.5" fill="#c04559" /><text x="46" y="219" fill="#58363e" font-size="11">光点轨迹</text>
+  <line x1="203" y1="215" x2="216" y2="215" stroke="#bd6b33" stroke-width="2" /><text x="226" y="219" fill="#664126" font-size="11">追逐方向</text>
+</svg>`
+
+export function InlineIllustrationExample() {
+  const [complete, setComplete] = useState(false)
+  const example = complete
+    ? [
+        '```actovia-svg',
+        roomDrawing,
+        '```',
+        '',
+        '```actovia-svg',
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><title>Remote content example</title><image href="https://illustrations.example.test/blocked.png" /></svg>',
+        '```'
+      ].join('\n')
+    : '```actovia-svg\n' + roomDrawing.slice(0, 100)
+  return (
+    <>
+      <Markdown
+        src={example}
+        interactiveUI={complete ? 'settled' : 'streaming'}
+      />
+      <button type="button" onClick={() => setComplete(true)}>
+        Finish illustration
+      </button>
+    </>
+  )
+}

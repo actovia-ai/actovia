@@ -1,3 +1,5 @@
+import { FOLLOW_UP_FENCE } from '@actovia/shared/types/interactive'
+
 // The chat's section on the blocks both apps draw (actovia-ios specs
 // 2026-10-06 §3 and 2026-10-07 §3): the fenced blocks, the entity link, and
 // the answer that comes back. Only the chat's own prompt (`getSystemPrompt`) carries it — Health,
@@ -60,6 +62,14 @@ export const STOCK_EXAMPLE = {
 
 const FENCE = '```'
 
+export const FOLLOW_UP_PROMPT = `<follow_ups>
+After a complete answer, offer up to three distinct, useful next actions only when they naturally follow from that answer. Omit them when you asked a question, requested confirmation or tool approval, or the user requested a specific output format. Put the optional fence last, after all prose and citations.
+${FENCE}${FOLLOW_UP_FENCE}
+[{"type":"prompt","text":"Compare the two options by cost"},{"type":"schedule","text":"Check these prices every Monday at 9 AM"}]
+${FENCE}
+Use the user's language and at most 220 characters per action. The displayed text is the request the user can send. A schedule suggestion is an optional new local task, with its timing in the text when known. Only create it once the user sends the request, using manage_schedule and its normal clarification flow. Do not suggest scheduling if that tool is unavailable.
+</follow_ups>`
+
 export const INTERACTIVE_BLOCKS_PROMPT = `<interactive_blocks>
 Both apps draw four fenced blocks natively inside your reply, and one kind of link; two of the blocks ask, and the user's answer comes back as a message.
 
@@ -86,7 +96,7 @@ ${FENCE}
 An entity link, \`[Marie Curie](entity:Marie_Curie)\`, opens a short Wikipedia summary when tapped. Use it at the first mention of a notable person, place, organisation or work the user may want to know more about — at most five a reply; never for the user's own names, everyday words or anything you are unsure has an article. The target is the article's title as Wikipedia writes it, spaces as "_".
 
 Rules
-- At most one block per reply, of any kind, after what you write, on lines of its own; never inside another code block, a list, a quote or a table.
+- At most one of these four blocks per reply (Interactive UI fences, where available, are not counted here: their number follows the user's Interactive UI preference), after what you write, on lines of its own; never inside another code block, a list, a quote or a table.
 - The JSON is one object with only these keys. Limits: title 200 characters, question 200, option 80, note 120 (questionnaire and confirmation) or 300 (stock), submit/approve/reject 40, details 1000, step 300, 2–12 steps, symbol 40; question ids are lowercase letters, digits, "_" or "-", each used once.
 - Write the block's words in the user's language (an entity title stays the article's own).
 - A user message whose text opens with ${FENCE}actovia-answer answers the questionnaire or confirmation you asked: act on it, do not ask again. "—" is a question left blank; carry on with what you have. A rejected confirmation means do not do it.

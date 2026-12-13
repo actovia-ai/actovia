@@ -116,6 +116,7 @@
   },
   "common": {
     "searchPlaceholder": "搜索设置…",
+    "searchNoResults": "未找到匹配的设置",
     "backToApp": "返回应用"
   },
   "keyboardShortcuts": {

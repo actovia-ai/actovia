@@ -108,17 +108,17 @@
         "mode": "text"
       },
       {
-        "title": "PM MCP directory",
+        "title": "PM MCP discovery",
         "file": "src/main/lib/ai/philharmonic/pm-prompt.ts",
-        "name": "pmMcpSection",
+        "name": "PM_MCP_PROMPT",
         "description": "Conditional instructions for connected MCP servers.",
-        "mode": "return"
+        "mode": "text"
       },
       {
         "title": "PM context assembly",
         "file": "src/main/lib/ai/philharmonic/pm-coordinator.ts",
         "name": "pmSystemPrompt",
-        "description": "How the current workspace, roster, quota and plan are attached.",
+        "description": "The PM's workspace and MCP discovery instructions. Live quota and plan state are sent with the current turn.",
         "mode": "source",
         "scope": "coordinate"
       },

@@ -4,9 +4,35 @@
 import {
   findInteractiveBlock,
   parseInteractiveBlock,
+  splitFollowUps,
   trimTrailingBlanks
 } from '@actovia/shared/types/interactive'
 import { describe, expect, it } from 'vitest'
+
+it('takes only complete final follow-up actions and preserves examples inside code', () => {
+  const opening = '```actovia-follow-ups'
+  const actions = [{ type: 'prompt', text: 'Compare prices' }]
+  const fence = `${opening}\n${JSON.stringify(actions)}\n\`\`\``
+  const answer = `Answer.\n\n${fence}`
+  expect(splitFollowUps(answer)).toEqual({
+    body: 'Answer.',
+    followUps: actions
+  })
+  expect(splitFollowUps(`Answer.\n\n${opening}\n[`)).toEqual({
+    body: 'Answer.',
+    followUps: []
+  })
+  expect(splitFollowUps(answer.replace('prompt', 'tool'))).toEqual({
+    body: 'Answer.',
+    followUps: []
+  })
+  for (const literal of [
+    `\`\`\`\`markdown\n${fence}\n\`\`\`\``,
+    `${answer}\n\nMore prose.`
+  ]) {
+    expect(splitFollowUps(literal)).toEqual({ body: literal, followUps: [] })
+  }
+})
 
 it('trims only ASCII fence blanks, preserving Unicode spaces and long internal runs', () => {
   const text = `a${' '.repeat(50_000)}b`

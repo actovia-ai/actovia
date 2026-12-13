@@ -41,7 +41,7 @@ export async function writeFinalReport(
   const result = await completeSimple(
     model,
     {
-      systemPrompt: deepResearchSystemPrompt,
+      systemPrompt: deepResearchSystemPrompt(),
       messages: [
         {
           role: 'user',

@@ -4,9 +4,11 @@ import { getSystemPrompt } from '@main/lib/ai/prompts'
 import { RESPONSE_FORMAT_PROMPT } from '@main/lib/ai/response-format-prompt'
 import { describe, expect, it } from 'vitest'
 
-const MCP_TOOLS = new Set<string>([
+// Not bound in ordinary chat: the MCP toolbox without a server, start_background without a Group.
+const NOT_IN_CHAT = new Set<string>([
   TOOL_NAMES.listMcpTools,
-  TOOL_NAMES.callMcpTool
+  TOOL_NAMES.callMcpTool,
+  TOOL_NAMES.startBackground
 ])
 
 describe('getSystemPrompt', () => {
@@ -16,9 +18,32 @@ describe('getSystemPrompt', () => {
     expect(prompt).toContain('```actovia-ui')
     expect(prompt).toContain('<interactive_blocks>')
     expect(prompt).toContain('create_artifact')
-    expect(getSystemPrompt({ interactiveUI: 6 })).not.toContain(
+    expect(getSystemPrompt({ interactiveUI: 8 })).not.toContain(
       '<interactive_ui>'
     )
+  })
+
+  it('advertises toggleable diagram layers when the client supports them', () => {
+    expect(getSystemPrompt({ interactiveUI: 6 })).not.toContain('<Toggle')
+    expect(getSystemPrompt({ interactiveUI: 7 })).toContain(
+      '<Layer showIf="refs">'
+    )
+  })
+
+  it('offers freeform SVG only when the client opts in and visuals are enabled', () => {
+    expect(getSystemPrompt({ interactiveUI: 7 })).not.toContain(
+      '```actovia-svg'
+    )
+    expect(
+      getSystemPrompt({ interactiveUI: 7, interactiveUIIllustrations: true })
+    ).toContain('```actovia-svg')
+    expect(
+      getSystemPrompt({
+        interactiveUI: 7,
+        interactiveUIIllustrations: true,
+        interactiveUIIntensity: 'off'
+      })
+    ).not.toContain('```actovia-svg')
   })
 
   it('gates icons and chart series by protocol version', () => {
@@ -87,7 +112,7 @@ describe('getSystemPrompt', () => {
       interactiveUI: 3,
       interactiveUIIntensity: 'off'
     })
-    expect(off).toContain('Do not emit actovia-ui fences')
+    expect(off).toContain('Do not emit actovia-ui or actovia-svg fences')
     expect(off).not.toContain('<interactive_ui>')
     expect(off).not.toContain('<Media ref=')
     expect(off).toContain('<interactive_blocks>')
@@ -108,7 +133,7 @@ describe('getSystemPrompt', () => {
   it('explains every built-in tool by its wire name, so a new tool cannot go unmentioned', () => {
     const prompt = getSystemPrompt({})
     for (const name of Object.values(TOOL_NAMES)) {
-      if (MCP_TOOLS.has(name)) continue
+      if (NOT_IN_CHAT.has(name)) continue
       expect(prompt, name).toContain(`\`${name}\``)
     }
   })

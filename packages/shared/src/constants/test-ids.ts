@@ -182,6 +182,7 @@ export const TEST_IDS = {
     colorTone: 'settings.color-tone',
     languageSelect: 'settings.language-select',
     interactiveUiIntensity: 'settings.interactive-ui-intensity',
+    search: 'settings.search',
     /** One per page in the Settings sidebar; `data-tab` is its `SettingsLabel`. */
     navItem: 'settings.nav-item'
   },
@@ -322,6 +323,10 @@ export const TEST_IDS = {
     ask: {
       button: 'chat.ask.button'
     },
+    followUp: {
+      prompt: 'chat.follow-up.prompt',
+      schedule: 'chat.follow-up.schedule'
+    },
     /**
      * In a user bubble whose message was asked from the phone's Health
      * workspace: the chips of the numbers it carried, and what they open.
@@ -373,7 +378,11 @@ export const TEST_IDS = {
     },
     interactiveUi: {
       block: 'chat.interactive-ui.block',
-      choice: 'chat.interactive-ui.choice'
+      choice: 'chat.interactive-ui.choice',
+      select: 'chat.interactive-ui.select',
+      details: 'chat.interactive-ui.details',
+      toggle: 'chat.interactive-ui.toggle',
+      illustration: 'chat.interactive-ui.illustration'
     },
     /** The chat header (chat/header/): the history arrows, the title group, the panel toggle. */
     header: {

@@ -11,6 +11,21 @@
 }
 
 @custom-variant dark (&:is(.dark *));
+
+[data-setting-label] {
+  position: relative;
+  outline: none;
+}
+
+[data-setting-label]::after {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--ring);
+  border-radius: var(--radius-md);
+  pointer-events: none;
+  opacity: 0;
+  content: '';
+}
 @custom-variant motion-reduce {
   @media (prefers-reduced-motion: reduce) {
     @slot;

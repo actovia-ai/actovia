@@ -35,6 +35,8 @@ export function SettingsSection({
         <h2
           className="text-muted-foreground px-1 text-xs font-medium tracking-wide uppercase"
           data-ui-label=""
+          data-setting-label={title}
+          tabIndex={-1}
         >
           {title}
         </h2>
@@ -96,6 +98,10 @@ export function SettingsRow({
           : 'items-center justify-between'
       )}
       data-invalid={!!error || undefined}
+      data-setting-label={label}
+      role="group"
+      aria-label={label}
+      tabIndex={-1}
     >
       {layout === 'vertical' ? (
         <>

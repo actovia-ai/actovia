@@ -117,7 +117,7 @@ describe('the interactive blocks section', () => {
   it('is in no other prompt', () => {
     for (const other of [
       deepResearchBootPrompt,
-      deepResearchSystemPrompt,
+      deepResearchSystemPrompt(),
       titleGenerationPrompt,
       HEALTH_SUMMARY_SYSTEM,
       HEALTH_PERIOD_REPORT_SYSTEM

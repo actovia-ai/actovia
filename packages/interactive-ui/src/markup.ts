@@ -7,6 +7,8 @@ export const MARKUP_UI_VERSION = 2
 export const MEDIA_UI_VERSION = 3
 export const ICON_UI_VERSION = 4
 export const SERIES_UI_VERSION = 5
+export const COMPOSE_UI_VERSION = 6
+export const LAYERS_UI_VERSION = 7
 
 export const MARKUP_ICON_NAMES = [
   'plane',
@@ -53,6 +55,13 @@ const currency = z
   .regex(/^[A-Z]{3}$/u)
   .optional()
 const tone = z.enum(['neutral', 'accent', 'positive', 'caution']).optional()
+const diagramTone = z.enum([
+  'neutral',
+  'accent',
+  'positive',
+  'caution',
+  'negative'
+])
 const gap = z.enum(['small', 'medium', 'large']).optional()
 const positive = numeric.refine((value) => value > 0)
 
@@ -61,6 +70,12 @@ const registry = {
   Stack: z.strictObject({ gap }),
   Row: z.strictObject({ gap }),
   Grid: z.strictObject({ gap, columns: z.enum(['2', '3']).optional() }),
+  Details: z.strictObject({ label }),
+  Toggle: z.strictObject({
+    label,
+    bind: variable,
+    default: z.enum(['0', '1']).transform(Number)
+  }),
   Heading: z.strictObject({ text: label }),
   Text: z.strictObject({ text: body }),
   Icon: z.strictObject({
@@ -106,6 +121,8 @@ const registry = {
     correct: label,
     incorrect: label
   }),
+  Select: z.strictObject({ label, bind: variable, default: numeric }),
+  Choice: z.strictObject({ label, value: numeric }),
   Question: z.strictObject({ text: body, explanation: body }),
   Option: z.strictObject({ text: body, correct: z.literal('true').optional() }),
   Metric: z.strictObject({
@@ -126,6 +143,13 @@ const registry = {
   Series: z.strictObject({ label, tone }),
   Point: z.strictObject({ label, value: formula, tone }),
   Diagram: z.strictObject({ label, width: positive, height: positive }),
+  Layer: z.strictObject({}),
+  Badge: z.strictObject({
+    x: numeric,
+    y: numeric,
+    text: z.string().trim().min(1).max(16),
+    tone: diagramTone.optional()
+  }),
   Rect: z.strictObject({
     x: numeric,
     y: numeric,
@@ -133,7 +157,12 @@ const registry = {
     height: positive,
     text: label.optional(),
     detail: label.optional(),
-    tone
+    tone,
+    rx: numeric.refine((value) => value >= 0).optional(),
+    stroke: diagramTone.optional(),
+    fill: z.enum(['none', 'solid']).optional(),
+    dash: z.enum(['solid', 'dashed']).optional(),
+    opacity: numeric.refine((value) => value >= 0 && value <= 1).optional()
   }),
   Line: z.strictObject({
     x1: numeric,
@@ -167,6 +196,7 @@ export type MarkupUINode = {
     type: K
     props: z.output<(typeof registry)[K]>
     children: MarkupUINode[]
+    showIf?: string
   }
 }[Tag]
 
@@ -175,12 +205,30 @@ export interface MarkupUI {
   defaults: ReadonlyMap<string, number>
 }
 
-const layout = new Set(['UI', 'Card', 'Stack', 'Row', 'Grid'])
+const layout = new Set(['UI', 'Card', 'Stack', 'Row', 'Grid', 'Details'])
 const chart = new Set(['BarChart', 'LineChart'])
-const shape = new Set(['Rect', 'Line', 'Circle', 'Label', 'Path'])
+const shape = new Set([
+  'Rect',
+  'Line',
+  'Circle',
+  'Label',
+  'Path',
+  'Layer',
+  'Badge'
+])
 const quiz = new Set(['Quiz', 'Question', 'Option'])
+const compositionTags = new Set(['Details', 'Select', 'Choice'])
+const layerTags = new Set(['Toggle', 'Layer', 'Badge'])
+const rectStyle = new Set(['rx', 'stroke', 'fill', 'dash', 'opacity'])
+const structuralTags = new Set([
+  'Point',
+  'Series',
+  'Choice',
+  'Question',
+  'Option'
+])
 const tag = /<(\/?)([A-Za-z][A-Za-z0-9]*)([\s\S]*?)(\/?)>/uy
-const attribute = /\s+([a-z][a-z0-9-]*)\s*=\s*"([^"<>]*)"/uy
+const attribute = /\s+(showIf|[a-z][a-z0-9-]*)\s*=\s*"([^"<>]*)"/uy
 const entities = { amp: '&', quot: '"', lt: '<', gt: '>', apos: "'" } as const
 
 function parseAttributes(raw: string): Record<string, string> | null {
@@ -200,19 +248,13 @@ function parseAttributes(raw: string): Record<string, string> | null {
 }
 
 function isChild(parent: string, child: Tag): boolean {
+  if (parent === 'Select') return child === 'Choice'
   if (chart.has(parent)) return child === 'Point' || child === 'Series'
   if (parent === 'Series') return child === 'Point'
-  if (parent === 'Diagram') return shape.has(child)
+  if (parent === 'Diagram' || parent === 'Layer') return shape.has(child)
   if (parent === 'Quiz') return child === 'Question'
   if (parent === 'Question') return child === 'Option'
-  return (
-    layout.has(parent) &&
-    child !== 'Point' &&
-    child !== 'Series' &&
-    child !== 'Question' &&
-    child !== 'Option' &&
-    !shape.has(child)
-  )
+  return layout.has(parent) && !structuralTags.has(child) && !shape.has(child)
 }
 
 function validQuiz(node: MarkupUINode): boolean {
@@ -232,6 +274,19 @@ function validQuiz(node: MarkupUINode): boolean {
   )
 }
 
+function validSelect(node: Extract<MarkupUINode, { type: 'Select' }>): boolean {
+  const choices = node.children.filter((child) => child.type === 'Choice')
+  const values = new Set(choices.map((child) => child.props.value))
+  const labels = new Set(choices.map((child) => child.props.label.normalize()))
+  return (
+    choices.length >= 2 &&
+    choices.length <= 8 &&
+    values.size === choices.length &&
+    labels.size === choices.length &&
+    values.has(node.props.default)
+  )
+}
+
 /** Compiles a strict XML-like subset into a platform-neutral tree.
  * An open fence contributes only complete tags. The renderer never receives raw markup. */
 export function compileMarkupUI(
@@ -243,7 +298,7 @@ export function compileMarkupUI(
   const parents: {
     type: string
     children: MarkupUINode[]
-    pendingQuiz?: MarkupUINode
+    pendingNode?: MarkupUINode
   }[] = []
   const defaults = new Map<string, number>()
   const references = new Set<string>()
@@ -274,9 +329,11 @@ export function compileMarkupUI(
       if (selfClosing || attributes.trim() || parent?.type !== name) return null
       if (name === 'Series' && parent.children.length === 0) return null
       parents.pop()
-      if (parent.pendingQuiz) {
-        if (!validQuiz(parent.pendingQuiz)) return null
-        parents.at(-1)?.children.push(parent.pendingQuiz)
+      const pending = parent.pendingNode
+      if (pending) {
+        if (pending.type === 'Quiz' && !validQuiz(pending)) return null
+        if (pending.type === 'Select' && !validSelect(pending)) return null
+        parents.at(-1)?.children.push(pending)
       }
       if (name === 'UI') {
         const tail = source.slice(cursor).trim()
@@ -294,7 +351,9 @@ export function compileMarkupUI(
         (props.version !== String(MARKUP_UI_VERSION) &&
           props.version !== String(MEDIA_UI_VERSION) &&
           props.version !== String(ICON_UI_VERSION) &&
-          props.version !== String(SERIES_UI_VERSION)) ||
+          props.version !== String(SERIES_UI_VERSION) &&
+          props.version !== String(COMPOSE_UI_VERSION) &&
+          props.version !== String(LAYERS_UI_VERSION)) ||
         Object.keys(props).length !== 1
       )
         return null
@@ -306,6 +365,22 @@ export function compileMarkupUI(
     const type = name as Tag
     if (type === 'Icon' && version < ICON_UI_VERSION) return null
     if (type === 'Series' && version < SERIES_UI_VERSION) return null
+    if (compositionTags.has(type) && version < COMPOSE_UI_VERSION) return null
+    const condition = props.showIf
+    if (
+      version < LAYERS_UI_VERSION &&
+      (layerTags.has(type) ||
+        condition !== undefined ||
+        (type === 'Rect' &&
+          Object.keys(props).some((key) => rectStyle.has(key))))
+    )
+      return null
+    if (condition !== undefined) {
+      if (structuralTags.has(type) || !variable.safeParse(condition).success)
+        return null
+      delete props.showIf
+      references.add(condition)
+    }
     if (
       version === MARKUP_UI_VERSION &&
       (type === 'Media' || type === 'Path' || quiz.has(type))
@@ -317,12 +392,19 @@ export function compileMarkupUI(
       chart.has(type) ||
       type === 'Series' ||
       type === 'Diagram' ||
+      type === 'Layer' ||
       type === 'Quiz' ||
-      type === 'Question'
+      type === 'Question' ||
+      type === 'Select'
     if (container === Boolean(selfClosing) || parents.length > 8) return null
     const data = registry[type].safeParse(props)
     if (!data.success) return null
-    const node = { type, props: data.data, children: [] } as MarkupUINode
+    const node = {
+      type,
+      props: data.data,
+      children: [],
+      ...(condition === undefined ? {} : { showIf: condition })
+    } as MarkupUINode
     if (
       chart.has(parent.type) &&
       parent.children.length > 0 &&
@@ -340,7 +422,11 @@ export function compileMarkupUI(
     )
       return null
     if (node.type === 'Series' && parent.children.length >= 6) return null
-    if (node.type === 'Slider') {
+    if (
+      node.type === 'Slider' ||
+      node.type === 'Select' ||
+      node.type === 'Toggle'
+    ) {
       if (defaults.has(node.props.bind)) return null
       defaults.set(node.props.bind, node.props.default)
     }
@@ -348,9 +434,9 @@ export function compileMarkupUI(
       for (const binding of expressionVariables(node.props.value))
         references.add(binding)
     }
-    if (node.type === 'Quiz') {
-      // Publish the whole quiz together so the total and submit state stay stable.
-      parents.push({ ...node, pendingQuiz: node })
+    if (node.type === 'Quiz' || node.type === 'Select') {
+      // Publish these controls once all their options are known.
+      parents.push({ ...node, pendingNode: node })
     } else {
       parent.children.push(node)
       if (container) parents.push(node)

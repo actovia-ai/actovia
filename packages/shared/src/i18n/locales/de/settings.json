@@ -116,6 +116,7 @@
   },
   "common": {
     "searchPlaceholder": "Einstellungen durchsuchen…",
+    "searchNoResults": "Keine passenden Einstellungen",
     "backToApp": "Zurück zur App"
   },
   "keyboardShortcuts": {

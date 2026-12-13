@@ -3,11 +3,31 @@ import {
   INTERACTIVE_UI_VERSION,
   MARKUP_UI_VERSION,
   MEDIA_UI_VERSION,
-  MAX_NODES
+  MAX_NODES,
+  SVG_ILLUSTRATION_FENCE
 } from './index'
-import { ICON_UI_VERSION, MARKUP_ICON_NAMES, SERIES_UI_VERSION } from './markup'
+import {
+  COMPOSE_UI_VERSION,
+  ICON_UI_VERSION,
+  LAYERS_UI_VERSION,
+  MARKUP_ICON_NAMES,
+  SERIES_UI_VERSION
+} from './markup'
 
 const fence = '```'
+
+export const SVG_ILLUSTRATION_PROMPT = `<inline_illustration>
+For a static diagram or illustration, freely draw original geometry in a standalone ${SVG_ILLUSTRATION_FENCE} fence. Use it for custom silhouettes, arrows, layouts and annotations, including when the Diagram primitives are too limited. This option takes precedence over the Artifact fallback for static drawings. Keep enough context in the adjacent prose for the reader to understand the drawing.
+${fence}${SVG_ILLUSTRATION_FENCE}
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 72">
+  <title>A curved route between two points</title>
+  <path d="M24 46 Q140 0 256 46" fill="none" stroke="#7676d2" stroke-width="3" stroke-dasharray="6 5" />
+  <circle cx="24" cy="46" r="6" fill="currentColor" />
+  <circle cx="256" cy="46" r="6" fill="currentColor" />
+</svg>
+${fence}
+Use SVG attributes for styles, a viewBox whose dimensions are 1–4096 with aspect ratio at most 12:1, and a direct child title in the user's language. Use paths, basic shapes, groups and text. Put gradients, clipping paths and arrow markers in defs, and reference them with url(#id). Use currentColor for neutral text on transparent backgrounds. Keep labels readable on phones. Limit the source to 24,000 characters and 320 elements. The drawing supports static SVG attributes. Use actovia-ui for local inputs and create_artifact for executable behavior.
+</inline_illustration>`
 
 export const INTERACTIVE_UI_PROMPT = `<interactive_ui>
 Interactive UI draws native components inside the answer. Use it when comparing concrete options or measurements, highlighting a key point, or offering a short exercise with immediate feedback. Use Markdown prose when it reads better. Complex software and simulations still use create_artifact.
@@ -44,7 +64,7 @@ Before the final answer, privately plan what the reader needs to see, compare, u
 - Plan for a chat column as narrow as 320 units. Keep neighboring labels short and group text that should move together in a Stack. A wide diagram shrinks on phones, so favor a roughly square or vertical viewBox, with readable labels at its fitted size. Use straight or orthogonal routes, brief node titles and short detail lines. Keep explanatory paragraphs outside the diagram and highlight one meaningful branch or result.
 - Use spacing to group related items and separate sections, including at narrow widths. Keep alignment and media proportions consistent across peers. Reserve a Card for a group that benefits from a visible boundary, such as inputs and their result. Use a single accent for priority or meaning. Use concise prose for a simple answer and omit visuals when evidence does not support them.
 
-Emit real, standalone ${INTERACTIVE_UI_FENCE} fences alongside the prose they support. They render inline without a display tool call. Use create_artifact for full applications or logic beyond this vocabulary.
+Emit real, standalone ${INTERACTIVE_UI_FENCE} fences alongside the prose they support. They render inline without a display tool call. Design the interface from the user's goal, then assemble it from layout, text, drawing and input primitives. A missing domain-specific widget alone is no reason to leave chat. Use create_artifact when custom HTML, CSS, SVG, Canvas, application logic, or an external library is essential to the result. Keep the concise interactive or visual summary in chat when it is useful on its own.
 
 Write an unindented ${INTERACTIVE_UI_FENCE} Markdown fence. Start with <UI version="${version}"> and end with </UI>. Use only the exact tags and double-quoted attributes below. Put all text in attributes, escape ampersand, quotes and angle brackets as &amp;, &quot;, &lt; and &gt;, and close every tag. Use at most 96 tags. Layout children may nest up to eight levels.
 
@@ -172,12 +192,12 @@ export const ICON_UI_PROMPT = buildMarkupPrompt(
 ${mediaUIExtensions(ICON_UI_VERSION)}`
 )
 
-const chartSeriesExtensions = `Chart series
+const chartSeriesExtensions = (version: number) => `Chart series
 - For comparable measurements in the same unit, use a BarChart for grouped bars or a LineChart for multiple trends. Give the chart 2–6 Series children with distinct labels and optional tone, each containing its own Point children. A single sequence can still use Point directly. Use one structure per chart.
 - Points with the same label share an axis position. Introduce categories in reading order in the first Series. Within each Series use a category once, keep labels short, and omit a missing measurement instead of guessing zero. Live formulas work in every Series.
 
 ${fence}${INTERACTIVE_UI_FENCE}
-<UI version="${SERIES_UI_VERSION}">
+<UI version="${version}">
   <LineChart label="Weekly volume" suffix=" km">
     <Series label="Planned">
       <Point label="Week 1" value="20" />
@@ -199,5 +219,56 @@ export const SERIES_UI_PROMPT = buildMarkupPrompt(
 
 ${mediaUIExtensions(SERIES_UI_VERSION)}
 
-${chartSeriesExtensions}`
+${chartSeriesExtensions(SERIES_UI_VERSION)}`
+)
+
+const compositionExtensions = `Local controls and progressive disclosure
+- <Details label="How this was calculated">…</Details> can contain any layout, text, chart or control. Use it for secondary material such as formulas or assumptions, with the essential result visible outside.
+- Use <Select label="Billing plan" bind="price" default="19"><Choice label="Starter" value="19" /><Choice label="Team" value="49" /></Select> for discrete options. Use two to eight distinct choices, with the default equal to one choice's numeric value. A Slider suits a continuous or stepped range.
+- Variables belong to one fence. Each input defines one binding. Reference it in any Metric or chart Point formula, even inside a Details. Reset restores the fence's input defaults. State changes stay local. Use actovia-ask when the assistant needs the answer.`
+
+export const COMPOSE_UI_PROMPT = buildMarkupPrompt(
+  COMPOSE_UI_VERSION,
+  `${iconExtensions}
+
+${mediaUIExtensions(COMPOSE_UI_VERSION)}
+
+${chartSeriesExtensions(COMPOSE_UI_VERSION)}
+
+${compositionExtensions}`
+)
+
+export const LAYERS_UI_PROMPT = buildMarkupPrompt(
+  LAYERS_UI_VERSION,
+  `${iconExtensions}
+
+${mediaUIExtensions(LAYERS_UI_VERSION)}
+
+${chartSeriesExtensions(LAYERS_UI_VERSION)}
+
+${compositionExtensions}
+
+Toggleable annotations and content
+- <Toggle label="Show references" bind="refs" default="0" /> is a switch giving 0 (off) or 1 (on). Use showIf="refs" on a layout, content or drawing node to display it while that binding is nonzero. Keep the control outside the content it controls.
+- Inside a Diagram, <Layer showIf="refs">…</Layer> groups shapes on the same canvas. Put base geometry first and overlays later. A Rect accepts optional rx (nonnegative), stroke (neutral, accent, positive, caution, negative), fill (none or solid), dash (solid or dashed) and opacity (0–1). <Badge x="…" y="…" text="e1" tone="negative" /> gives a short diagram label anchored by its upper-left corner.
+- Use these primitives inline for annotated UI mockups, anatomy, maps or workflow steps. For a mockup, draw the static controls as geometry and use a real Toggle to turn annotations on and off. Keep the labels consistent with any adjacent legend. An actual editable app or external behavior uses an Artifact.
+
+${fence}${INTERACTIVE_UI_FENCE}
+<UI version="${LAYERS_UI_VERSION}">
+  <Card title="Annotated sign-in mockup">
+    <Toggle label="Show references" bind="refs" default="0" />
+    <Diagram label="A sign-in form with email and continue controls" width="260" height="120">
+      <Rect x="18" y="25" width="224" height="32" rx="4" text="Email" tone="neutral" />
+      <Rect x="18" y="74" width="224" height="32" rx="4" text="Continue" />
+      <Layer showIf="refs">
+        <Rect x="18" y="25" width="224" height="32" rx="4" stroke="negative" fill="none" />
+        <Badge x="18" y="9" text="e1" tone="negative" />
+        <Rect x="18" y="74" width="224" height="32" rx="4" stroke="negative" fill="none" />
+        <Badge x="18" y="58" text="e2" tone="negative" />
+      </Layer>
+    </Diagram>
+    <Text text="e1 – email field · e2 – continue button" showIf="refs" />
+  </Card>
+</UI>
+${fence}`
 )

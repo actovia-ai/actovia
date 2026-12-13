@@ -9,6 +9,7 @@ import type {
   UserMessage
 } from '@earendil-works/pi-ai'
 
+import type { FollowUp } from './interactive'
 import type { UsedMemory } from './memory'
 
 export type {
@@ -271,6 +272,7 @@ export interface AssistantTurn {
    * what Copy, read-aloud and the Sources panel take as "the answer".
    */
   body: string
+  followUps?: FollowUp[]
   /** Timestamp of the last assistant message (stream start). */
   timestamp: number
   pendingToolCalls: Array<{

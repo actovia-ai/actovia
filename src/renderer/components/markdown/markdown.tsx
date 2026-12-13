@@ -2,9 +2,11 @@ import {
   compileInteractiveUI,
   compileMarkupUI,
   INTERACTIVE_UI_FENCE,
-  readInteractiveUIFence
+  readInteractiveUIFence,
+  SVG_ILLUSTRATION_FENCE
 } from '@actovia-ai/interactive-ui'
 import { useMarkdownBlocks } from '@actovia-ai/streaming-markdown/react'
+import { TEST_IDS } from '@actovia/shared/constants/test-ids'
 import type {
   WebSearchMediaResult,
   WebSearchResult
@@ -34,6 +36,7 @@ import {
   rehypePluginsStable,
   remarkPluginsStable
 } from '@/lib/markdown-plugins'
+import { readSvgIllustration } from '@/lib/svg-illustration'
 import { isDiffBlock } from '@/lib/unified-diff'
 import { cn } from '@/lib/utils'
 
@@ -73,13 +76,16 @@ const themes = {
 const InteractiveUIContext = createContext<{
   legacyFences: boolean
   mode?: 'streaming' | 'settled'
+  dark?: boolean
   thumbnails: ReadonlySet<string> | null
   media: ReadonlyMap<string, WebSearchMediaResult>
 }>({ legacyFences: true, thumbnails: null, media: new Map() })
 
 function healInteractiveUITail(block: string): string {
   // Prose repair could change a tag or remove a JSON Lines record separator.
-  return readInteractiveUIFence(block.trimStart())
+  const source = block.trimStart()
+  return readInteractiveUIFence(source) ||
+    readInteractiveUIFence(source, SVG_ILLUSTRATION_FENCE)
     ? block
     : healStreamingTail(block)
 }
@@ -178,49 +184,71 @@ function Pre({ className, children, node, ...rest }: any) {
       {children}
     </pre>
   )
-  if (
+  const classes = node?.children?.[0]?.properties?.className
+  const isIllustration = classes?.includes(`language-${SVG_ILLUSTRATION_FENCE}`)
+  const isInteractive = classes?.includes(`language-${INTERACTIVE_UI_FENCE}`)
+  const start = node?.position?.start?.offset
+  const end = node?.position?.end?.offset
+  const raw =
     ui.mode &&
+    (isIllustration || isInteractive) &&
     text &&
-    node?.children?.[0]?.properties?.className?.includes(
-      `language-${INTERACTIVE_UI_FENCE}`
-    )
-  ) {
-    const start = node.position?.start?.offset
-    const end = node.position?.end?.offset
-    if (
-      typeof start === 'number' &&
-      typeof end === 'number' &&
-      (start === 0 || text.src[start - 1] === '\n')
-    ) {
-      const fence = readInteractiveUIFence(text.src.slice(start, end))
-      if (fence) {
-        const streaming = ui.mode === 'streaming' && !fence.closed
-        if (fence.closed || streaming) {
-          if (fence.body.trimStart().startsWith('<')) {
-            const document = compileMarkupUI(fence.body, fence.closed)
-            if (document) {
-              return (
-                <ErrorBoundary scope="interactive-ui" fallback={pre}>
-                  <InteractiveMarkupView document={document} media={ui.media} />
-                </ErrorBoundary>
-              )
-            }
-          } else {
-            const document = compileInteractiveUI(fence.body, fence.closed)
-            if (document) {
-              return (
-                <ErrorBoundary scope="interactive-ui" fallback={pre}>
-                  <InteractiveUIView
-                    document={document}
-                    thumbnails={ui.thumbnails}
-                  />
-                </ErrorBoundary>
-              )
-            }
+    typeof start === 'number' &&
+    typeof end === 'number' &&
+    (start === 0 || text.src[start - 1] === '\n')
+      ? text.src.slice(start, end)
+      : undefined
+  if (raw && isIllustration) {
+    const drawing = readInteractiveUIFence(raw, SVG_ILLUSTRATION_FENCE)
+    if (drawing && !drawing.closed && ui.mode === 'streaming') return null
+    const image = drawing?.closed
+      ? readSvgIllustration(drawing.body, ui.dark === true)
+      : null
+    if (image) {
+      return (
+        <figure className="my-[var(--md-gap)] min-w-0 last:mb-0">
+          <img
+            data-testid={TEST_IDS.chat.interactiveUi.illustration}
+            src={image.src}
+            alt={image.title}
+            width={image.width}
+            height={image.height}
+            className="mx-auto block h-auto max-h-[min(85vh,56rem)] max-w-full rounded-xl object-contain"
+          />
+        </figure>
+      )
+    }
+    return pre
+  }
+  if (raw && isInteractive) {
+    const fence = readInteractiveUIFence(raw)
+    if (fence) {
+      const streaming = ui.mode === 'streaming' && !fence.closed
+      if (fence.closed || streaming) {
+        if (fence.body.trimStart().startsWith('<')) {
+          const document = compileMarkupUI(fence.body, fence.closed)
+          if (document) {
+            return (
+              <ErrorBoundary scope="interactive-ui" fallback={pre}>
+                <InteractiveMarkupView document={document} media={ui.media} />
+              </ErrorBoundary>
+            )
+          }
+        } else {
+          const document = compileInteractiveUI(fence.body, fence.closed)
+          if (document) {
+            return (
+              <ErrorBoundary scope="interactive-ui" fallback={pre}>
+                <InteractiveUIView
+                  document={document}
+                  thumbnails={ui.thumbnails}
+                />
+              </ErrorBoundary>
+            )
           }
         }
-        if (streaming) return null
       }
+      if (streaming) return null
     }
   }
   // A reply's block — a questionnaire, a confirmation, steps or a chart: the
@@ -301,10 +329,11 @@ export function Markdown({
     return {
       legacyFences: interactive,
       mode: interactiveUI,
+      dark: themeKey === 'dark',
       thumbnails: searchThumbnailUrls(interactiveUISources),
       media
     }
-  }, [interactive, interactiveUI, interactiveUISources])
+  }, [interactive, interactiveUI, interactiveUISources, themeKey])
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- ReactMarkdown component overrides use broad prop types
   const components: Record<string, any> = useMemo(
@@ -454,10 +483,7 @@ export function Markdown({
         return (
           <thead
             {...rest}
-            className={cn(
-              'bg-muted/50 [&_tr]:border-border [&_tr]:border-b',
-              className
-            )}
+            className={cn('[&_tr]:border-border [&_tr]:border-b', className)}
           >
             {children}
           </thead>

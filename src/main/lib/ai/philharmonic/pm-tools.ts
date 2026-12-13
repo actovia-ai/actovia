@@ -4,7 +4,61 @@ import type { AgentTool } from '@earendil-works/pi-agent-core'
 import { StringEnum } from '@earendil-works/pi-ai'
 import { Type } from 'typebox'
 
+import type { DelegationScope } from './delegation-scope'
 import type { RecruitmentModelOption } from './recruit'
+
+interface EmployeeRosterEntry {
+  id: string
+  name: string
+  description: string | null
+  runtime?: string
+  provider?: string | null
+  model?: string | null
+  team?: string | null
+  tools?: string[] | null
+  mcpServers?: string[] | null
+  skills?: string[] | null
+}
+
+export function createInspectWorkforceTool(
+  roster: EmployeeRosterEntry[],
+  loadResources: () => Promise<{
+    tools: string[]
+    mcpServers: Array<{ name: string; description?: string }>
+    skills: Array<{ slug: string; displayName: string; isActive: boolean }>
+    models: RecruitmentModelOption[]
+  }>
+): AgentTool {
+  return {
+    name: 'inspectWorkforce',
+    label: 'Inspect Workforce',
+    description:
+      'Discover active employees and their runtime, role and configured access, plus available tools, MCP servers, skills and recruitment models. Use their exact IDs and names when delegating or recruiting. An empty employee list of tools, servers or skills inherits the app defaults; each Actovia task still needs its own scope.',
+    parameters: Type.Object({}),
+    execute: async () => {
+      const resources = await loadResources()
+      const result = {
+        employees: roster,
+        tools: resources.tools,
+        mcpServers: resources.mcpServers,
+        skills: resources.skills,
+        models: resources.models.map((option) => ({
+          id: option.value,
+          name: option.displayName,
+          reasoning: option.snapshot.reasoningLevels.filter(
+            (level) => level !== 'off'
+          ),
+          contextWindow: option.snapshot.contextWindow,
+          isDefault: option.isDefault
+        }))
+      }
+      return {
+        content: [{ type: 'text' as const, text: JSON.stringify(result) }],
+        details: {}
+      }
+    }
+  }
+}
 
 /**
  * `roster` is read again on every call: an employee recruited later in the
@@ -12,30 +66,20 @@ import type { RecruitmentModelOption } from './recruit'
  * alone never starts an employee (a CLI one runs on the owner's machine).
  */
 export function createDelegateTaskTool(
-  roster: Array<{
-    id: string
-    name: string
-    description: string | null
-    provider?: string | null
-    model?: string | null
-  }>,
+  roster: EmployeeRosterEntry[],
   onDelegate: (p: {
     employeeId: string
     instructions: string
     stepId?: string
     mode?: 'await' | 'background'
+    scope?: DelegationScope
   }) => Promise<string>
 ): AgentTool {
-  const list = roster
-    .map(
-      (a) =>
-        `- ${a.name} (id: ${a.id})${a.provider && a.model ? ` [${a.provider} · ${a.model}]` : ''}: ${a.description ?? 'no description'}`
-    )
-    .join('\n')
   return {
     name: 'delegateTask',
     label: 'Delegate Task',
-    description: `Assign a sub-task to one employee and get their result back. Current employees:\n${list || '(none yet — recruit one first)'}\n\nProvide stepId when this delegation fulfills a specific plan step so progress is reflected in the plan card.`,
+    description:
+      'Assign a task to an employee from inspectWorkforce. Provide stepId for a plan step. For an Actovia employee, grant only the capabilities required by this task. A missing or empty scope grants no tools, servers or skills. Coding-agent employees use their CLI permissions.',
     parameters: Type.Object({
       employeeId: Type.String({ description: 'id of the employee to assign' }),
       instructions: Type.String({
@@ -50,7 +94,20 @@ export function createDelegateTaskTool(
         description:
           '"await" waits here; "background" wakes the PM with the employee report when finished',
         default: 'await'
-      })
+      }),
+      scope: Type.Optional(
+        Type.Object({
+          tools: Type.Array(Type.String(), {
+            description: 'Built-in tool names needed for this task'
+          }),
+          mcpServers: Type.Array(Type.String(), {
+            description: 'MCP server names needed for this task'
+          }),
+          skills: Type.Array(Type.String(), {
+            description: 'Installed skill slugs needed for this task'
+          })
+        })
+      )
     }),
     execute: async (
       _id: string,
@@ -59,20 +116,43 @@ export function createDelegateTaskTool(
         instructions: string
         stepId?: string
         mode?: string
+        scope?: DelegationScope
       }
     ) => {
-      if (!roster.some((a) => a.id === p.employeeId)) {
-        const error = `Unknown employee id ${p.employeeId} — choose one from the list`
+      const employee = roster.find((a) => a.id === p.employeeId)
+      if (!employee) {
+        const error = `Unknown employee id ${p.employeeId}. Choose an active employee from inspectWorkforce.`
         return {
           content: [{ type: 'text' as const, text: error }],
-          details: { employeeId: p.employeeId, stepId: p.stepId, error }
+          details: { employeeId: p.employeeId, stepId: p.stepId, error },
+          isError: true
+        }
+      }
+      const isActovia = !employee.runtime || employee.runtime === 'actovia'
+      if (
+        !isActovia &&
+        p.scope &&
+        Object.values(p.scope).some((values) => values.length > 0)
+      ) {
+        return {
+          content: [
+            {
+              type: 'text' as const,
+              text: 'This employee uses CLI permissions. Omit the scope or choose an Actovia employee for task-scoped access.'
+            }
+          ],
+          details: { employeeId: p.employeeId, stepId: p.stepId },
+          isError: true
         }
       }
       const result = await onDelegate({
         employeeId: p.employeeId,
         instructions: p.instructions,
         stepId: p.stepId && p.stepId.length > 0 ? p.stepId : undefined,
-        mode: p.mode === 'background' ? 'background' : 'await'
+        mode: p.mode === 'background' ? 'background' : 'await',
+        scope: isActovia
+          ? (p.scope ?? { tools: [], mcpServers: [], skills: [] })
+          : undefined
       })
       return {
         content: [{ type: 'text' as const, text: result }],
@@ -97,32 +177,11 @@ export function createRecruitEmployeeTool(
     model?: string | null
   }>
 ): AgentTool {
-  const modelDescription =
-    modelOptions.length > 0
-      ? `Select exactly one configured provider::model value. Match task complexity to the model: use a capable reasoning model for difficult or open-ended work and an ordinary model for routine work.\n${modelOptions
-          .map((option) => {
-            const reasoning = option.snapshot.reasoningLevels.filter(
-              (level) => level !== 'off'
-            )
-            const capability = [
-              reasoning.length > 0
-                ? `reasoning ${reasoning.join('/')}`
-                : 'no listed reasoning modes',
-              option.snapshot.maxOutputTokens
-                ? `${option.snapshot.maxOutputTokens} max output tokens`
-                : null,
-              option.isDefault ? 'current default' : null
-            ]
-              .filter(Boolean)
-              .join(', ')
-            return `- ${option.value} (${option.displayName}; ${capability})`
-          })
-          .join('\n')}`
-      : 'No configured model catalog is available; leave this empty to use the app default.'
   return {
     name: 'recruitEmployee',
     label: 'Recruit Employee',
-    description: `Create a new virtual employee when no current employee fits the work. They join the group immediately. Choose the employee model for this role and task.\n${modelDescription}`,
+    description:
+      'Create an Actovia employee when the roster lacks a suitable one. The employee joins the group immediately. Choose a configured model from inspectWorkforce, or use the app default if no models are listed.',
     parameters: Type.Object({
       role: Type.String({ description: 'what this employee specializes in' }),
       skills: Type.Array(Type.String(), {

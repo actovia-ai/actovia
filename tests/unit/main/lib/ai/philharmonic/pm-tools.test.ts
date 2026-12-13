@@ -14,19 +14,20 @@ vi.mock('@earendil-works/pi-ai', () => ({
 
 const {
   createDelegateTaskTool,
+  createInspectWorkforceTool,
   createRecruitEmployeeTool,
   createWaitForQuotaTool,
   quotaWaitRunAt
 } = await import('@main/lib/ai/philharmonic/pm-tools')
 
 describe('pm-tools', () => {
-  it('delegate tool lists the roster and calls the callback', async () => {
+  it('keeps the roster out of the tool schema and defaults to an empty task scope', async () => {
     const onDelegate = vi.fn(async () => 'employee result')
     const tool = createDelegateTaskTool(
       [{ id: 'a1', name: 'Avery', description: 'Analyst' }],
       onDelegate
     )
-    expect(tool.description).toContain('Avery')
+    expect(tool.description).not.toContain('Avery')
     const res = await tool.execute('id', {
       employeeId: 'a1',
       instructions: 'go'
@@ -35,7 +36,8 @@ describe('pm-tools', () => {
       employeeId: 'a1',
       instructions: 'go',
       mode: 'await',
-      stepId: undefined
+      stepId: undefined,
+      scope: { tools: [], mcpServers: [], skills: [] }
     })
     expect(JSON.stringify(res)).toContain('employee result')
   })
@@ -50,7 +52,7 @@ describe('pm-tools', () => {
     })
     expect(onDelegate).not.toHaveBeenCalled()
     expect(JSON.stringify(res)).toContain(
-      'Unknown employee id evil — choose one from the list'
+      'Unknown employee id evil. Choose an active employee from inspectWorkforce.'
     )
     roster.push({ id: 'a2', name: 'Quinn', description: 'Writer' })
     await tool.execute('id', { employeeId: 'a2', instructions: 'go' })
@@ -58,8 +60,44 @@ describe('pm-tools', () => {
       employeeId: 'a2',
       instructions: 'go',
       mode: 'await',
-      stepId: undefined
+      stepId: undefined,
+      scope: { tools: [], mcpServers: [], skills: [] }
     })
+  })
+
+  it('lists the current roster and capabilities on demand', async () => {
+    const roster = [{ id: 'a1', name: 'Avery', description: 'Analyst' }]
+    const load = vi.fn(async () => ({
+      tools: ['read_file'],
+      mcpServers: [{ name: 'linear' }],
+      skills: [],
+      models: []
+    }))
+    const tool = createInspectWorkforceTool(roster, load)
+    expect(load).not.toHaveBeenCalled()
+    roster.push({ id: 'a2', name: 'Quinn', description: 'Writer' })
+    const result = await tool.execute('id', {})
+    expect(result.content[0]).toMatchObject({
+      text: expect.stringContaining('"name":"Quinn"')
+    })
+    expect(result.content[0]).toMatchObject({
+      text: expect.stringContaining('"tools":["read_file"]')
+    })
+  })
+
+  it('refuses to apply an Actovia grant to a CLI employee', async () => {
+    const onDelegate = vi.fn(async () => 'done')
+    const tool = createDelegateTaskTool(
+      [{ id: 'cli', name: 'Kai', runtime: 'codex', description: null }],
+      onDelegate
+    )
+    const result = await tool.execute('id', {
+      employeeId: 'cli',
+      instructions: 'Write a report',
+      scope: { tools: ['read_file'], mcpServers: [], skills: [] }
+    })
+    expect(result.isError).toBe(true)
+    expect(onDelegate).not.toHaveBeenCalled()
   })
 
   it('recruit tool assigns the selected configured model', async () => {

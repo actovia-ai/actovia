@@ -29,6 +29,11 @@ import { bindCallingTools } from '../utils/chat-message-util'
 import { resolveEmployeeModel } from '../utils/employee-model'
 import { logToolFailure } from '../utils/log-tool-failure'
 import { createAskPmTool } from './agent-tools'
+import {
+  isDelegatableTool,
+  isEmployeeMcpTool,
+  type DelegationScope
+} from './delegation-scope'
 import { loopBudget } from './loop-budget'
 import { modelRouter } from './model-router'
 import { groupBeforeToolCall } from './sensitive-guard'
@@ -56,12 +61,20 @@ export interface RunEmployeeLoopArgs {
   executionId: string
   conversationId: string
   emit: SseEmitter
+  scope?: DelegationScope
   /** Additional tools besides the employee loadout and its built-in ask_pm. */
   extraTools?: AgentTool[]
   signal?: AbortSignal
   /** The id its live bubble streams under — the saved row takes the same one,
    * so the transcript shows it once. A fresh one when not given. */
   messageId?: string
+}
+
+function permitted(requested: string[], allowed: string[]) {
+  const allow = new Set(allowed)
+  return [...new Set(requested)].filter(
+    (key) => allow.size === 0 || allow.has(key)
+  )
 }
 
 /**
@@ -113,7 +126,7 @@ function buildEmployeeSystemPrompt(agent: Agent, team: Team | null): string {
   parts.push(
     '\nYou were given a task by the team PM. Use your tools to complete it.',
     'Execute, inspect and verify the work yourself. Never hand the owner a list of commands or clicks you can perform. When finished, report verified outcomes, deliverable paths and any remaining blocker.',
-    'After three unsuccessful attempts at the same goal, stop and call ask_pm with the evidence and what is needed. Do not repeat an unchanged approach.',
+    'When progress stalls, change the approach or call ask_pm with the evidence and what would unblock you.',
     'If you need a decision, missing information or approval from the PM, call ask_pm with your question. This pauses your task and returns control to the PM; do not guess the answer.',
     RESPONSE_FORMAT_PROMPT
   )
@@ -128,16 +141,28 @@ function buildEmployeeSystemPrompt(agent: Agent, team: Team | null): string {
 export async function runEmployeeLoop(
   args: RunEmployeeLoopArgs
 ): Promise<string> {
-  const { agent, instructions, executionId, conversationId, emit, signal } =
-    args
+  const {
+    agent,
+    instructions,
+    executionId,
+    conversationId,
+    emit,
+    signal,
+    scope
+  } = args
   const setting = await getSettings()
   const { model, apiKey } = resolveEmployeeModel(agent, setting)
 
-  const mcpNames = (agent.mcpServerNames as string[] | null) ?? []
+  const configuredServers = agent.mcpServerNames ?? []
+  const mcpNames = scope
+    ? permitted(scope.mcpServers, configuredServers)
+    : configuredServers
   const mcpTools =
     mcpNames.length > 0
       ? await getMcpToolsByNames(mcpNames)
-      : await getMcpTools()
+      : scope
+        ? []
+        : await getMcpTools()
   const workspace = await groupWorkspace(conversationId)
   const allTools = bindCallingTools({
     advancedTools: [],
@@ -147,12 +172,15 @@ export async function runEmployeeLoop(
     workspaceDir: workspace.dir
   })
 
-  const allowList = (agent.toolAllowList as string[] | null) ?? []
-  let tools =
-    allowList.length > 0
-      ? allTools.filter((t) => allowList.includes(t.name))
-      : allTools
-  if (args.extraTools?.length) tools = [...tools, ...args.extraTools]
+  const allowList = new Set(agent.toolAllowList ?? [])
+  const requestedTools = scope && new Set(scope.tools)
+  let tools = allTools.filter(({ name }) => {
+    if (allowList.size > 0 && !allowList.has(name)) return false
+    if (!requestedTools) return true
+    if (isEmployeeMcpTool(name)) return mcpTools.length > 0
+    return isDelegatableTool(name) && requestedTools.has(name)
+  })
+  if (!scope && args.extraTools?.length) tools = [...tools, ...args.extraTools]
   let blockedQuestion: string | undefined
   tools = [
     ...tools,
@@ -162,16 +190,24 @@ export async function runEmployeeLoop(
   ]
   const guard = groupBeforeToolCall(conversationId, workspace.dir)
   const router = modelRouter(setting, { model, apiKey })
-  tools.push(...router.tools)
+  if (!scope) tools.push(...router.tools)
   const controls = resolvePhilharmonicSettings(setting.agents)
   const budget = loopBudget(controls.staffMaxToolCalls, controls.failureLimit)
 
-  const skillSlugs = (agent.skillSlugs as string[] | null) ?? []
+  const configuredSkills = agent.skillSlugs ?? []
+  const skillSlugs = scope
+    ? permitted(scope.skills, configuredSkills)
+    : configuredSkills
   const skillsContent =
     skillSlugs.length > 0
-      ? await getSkillsContentBySlugs(skillSlugs)
-      : await getActiveSkillsContent()
-  const memories = await getAgentMemories(agent.id, conversationId)
+      ? await getSkillsContentBySlugs(
+          skillSlugs,
+          !!scope && !configuredSkills.length
+        )
+      : scope
+        ? ''
+        : await getActiveSkillsContent()
+  const memories = scope ? [] : await getAgentMemories(agent.id, conversationId)
   const employeeLessons = memories
     .filter((memory) => memory.conversationId === null)
     .flatMap((memory) => reviewedLessons(memory.value))
@@ -187,9 +223,15 @@ export async function runEmployeeLoop(
       ? `\n\nEarlier work in this Group:\n${groupNotes.map((memory) => `- ${JSON.stringify(memory.value).slice(0, 700)}`).join('\n')}`
       : ''
   ].join('')
-  const reportsBlock = earlierReportsBlock(
-    await getEmployeeReports(conversationId, agent.id, EARLIER_REPORTS.count)
-  )
+  const reportsBlock = scope
+    ? ''
+    : earlierReportsBlock(
+        await getEmployeeReports(
+          conversationId,
+          agent.id,
+          EARLIER_REPORTS.count
+        )
+      )
   const team = agent.teamId ? ((await getTeamById(agent.teamId)) ?? null) : null
   const searches = tools.some(
     (t) => t.name === TOOL_NAMES.webSearch || t.name === TOOL_NAMES.webFetch

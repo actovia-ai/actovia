@@ -1,9 +1,14 @@
+import { TEST_IDS } from '@actovia/shared/constants/test-ids'
 import { TOOL_NAMES } from '@actovia/shared/constants/tool-names'
 import type { AssistantTurn, TurnBlock } from '@actovia/shared/types/chat'
+import type { FollowUp } from '@actovia/shared/types/interactive'
 import type { WebSearchResult } from '@actovia/shared/types/web-search'
-import { memo, type ReactNode, useMemo } from 'react'
+import { ArrowUpLeft01Icon, Calendar03Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { memo, type ReactNode, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Button } from '@/components/ui/button'
 import { useRunApprovals } from '@/hooks/use-approvals'
 import { ENTER } from '@/lib/motion'
 import { toolLabel } from '@/lib/tool-label'
@@ -20,6 +25,7 @@ import {
   InteractiveTurnContext,
   TurnTextAboveContext,
   turnTextsAbove,
+  useInteractiveChat,
   useInteractiveTurn
 } from './interactive/interactive-context'
 import { MemoryChangeStrip } from './memory-change-strip'
@@ -197,6 +203,47 @@ const SearchMedia = memo(function SearchMedia({
   )
 })
 
+function FollowUpActions({ actions }: { actions: FollowUp[] }) {
+  const { t } = useTranslation('philharmonic')
+  const chat = useInteractiveChat()
+  const submitted = useRef(false)
+  if (!chat?.canSubmit) return null
+  return (
+    <ul className="mt-3 flex flex-wrap gap-2">
+      {actions.map(({ text, type }) => (
+        <li key={text} className="max-w-full min-w-0">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            data-testid={
+              type === 'schedule'
+                ? TEST_IDS.chat.followUp.schedule
+                : TEST_IDS.chat.followUp.prompt
+            }
+            className="h-auto min-h-8 max-w-full rounded-full py-1.5 text-left wrap-anywhere whitespace-normal"
+            onClick={() => {
+              if (submitted.current) return
+              submitted.current = true
+              chat.submit(
+                type === 'schedule'
+                  ? t('schedule.composer.requestPrompt', { request: text })
+                  : text
+              )
+            }}
+          >
+            <HugeiconsIcon
+              icon={type === 'schedule' ? Calendar03Icon : ArrowUpLeft01Icon}
+              aria-hidden="true"
+            />
+            {text}
+          </Button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 /**
  * One run's answer: its timeline, its blocks in run order, one action bar and
  * the run's foot. Also what each column of a comparison is drawn with.
@@ -234,6 +281,15 @@ export const AssistantTurnSegment = memo(
     )
     // A later text block's copy of the block is code (by position, not text).
     const textsAbove = turnTextsAbove(turn.blocks)
+    const showFollowUps =
+      regenerate &&
+      answerable &&
+      !isStreaming &&
+      !error &&
+      !approvals.some((approval) => approval.state === 'pending') &&
+      interactiveTurn.fence?.kind !== 'ask' &&
+      interactiveTurn.fence?.kind !== 'confirm' &&
+      Boolean(turn.followUps?.length)
 
     return (
       <div
@@ -307,6 +363,9 @@ export const AssistantTurnSegment = memo(
               timestamp={turn.timestamp}
               runId={turn.runId}
             />
+          )}
+          {showFollowUps && turn.followUps && (
+            <FollowUpActions actions={turn.followUps} />
           )}
           {foot && <div className="mt-2">{foot}</div>}
         </div>

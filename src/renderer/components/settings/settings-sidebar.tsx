@@ -24,33 +24,55 @@ import { cn } from '@/lib/utils'
 
 import { InputGroup, InputGroupInput, InputGroupAddon } from '../ui/input-group'
 import { menus, NAV_TITLE_KEYS, SettingsLabel } from './settings-menu'
+import {
+  SETTINGS_SEARCH_KEYS,
+  SETTINGS_SEARCH_NAMESPACES
+} from './settings-search'
 
 export function SettingsSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
-  const { t } = useTranslation('settings')
-  const [active, setActive] = useSettingsTab()
+  const { t } = useTranslation(SETTINGS_SEARCH_NAMESPACES)
+  const [active, setActive, activeSetting] = useSettingsTab()
   const [query, setQuery] = useState('')
   const navigate = useNavigate()
   const isFullscreen = useIsFullscreen()
   const reserveTrafficLights = HAS_MAC_TRAFFIC_LIGHTS && !isFullscreen
 
-  const groups = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return menus.navMain
-
+  const search = query.trim().normalize('NFKC').toLocaleLowerCase()
+  const results = useMemo(() => {
+    if (!search) return []
+    const match = (text: string) => {
+      const label = text.normalize('NFKC').toLocaleLowerCase()
+      if (label === search) return 3
+      if (label.startsWith(search)) return 2
+      return Number(label.includes(search))
+    }
     return menus.navMain
-      .map((group) => ({
-        label: group.label,
-        items: group.items.filter((item) =>
-          [
-            t(NAV_TITLE_KEYS[item.title]),
-            item.title === SettingsLabel.Philharmonic
-              ? t('nav.agents.title')
-              : ''
-          ].some((label) => label.toLowerCase().includes(q))
-        )
-      }))
-      .filter((group) => group.items.length > 0)
-  }, [query, t])
+      .flatMap((group) => group.items)
+      .flatMap(({ title, icon }) => {
+        const page = t(NAV_TITLE_KEYS[title])
+        return [
+          {
+            title,
+            icon,
+            page,
+            label: page,
+            setting: undefined,
+            score: Math.max(
+              match(page),
+              title === SettingsLabel.Philharmonic
+                ? match(t('nav.agents.title'))
+                : 0
+            )
+          },
+          ...(SETTINGS_SEARCH_KEYS[title] ?? []).map((setting) => {
+            const label = t(setting)
+            return { title, icon, page, label, setting, score: match(label) }
+          })
+        ]
+      })
+      .filter((result) => result.score > 0)
+      .toSorted((a, b) => b.score - a.score)
+  }, [search, t])
 
   return (
     <Sidebar {...props} collapsible="none" className="select-none">
@@ -72,9 +94,23 @@ export function SettingsSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
 
         <InputGroup>
           <InputGroupInput
+            type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t('common.searchPlaceholder')}
+            aria-label={t('common.searchPlaceholder')}
+            data-testid={TEST_IDS.settings.search}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return
+              if (event.key === 'Escape' && query) {
+                event.preventDefault()
+                setQuery('')
+              }
+              if (event.key === 'Enter' && results[0]) {
+                event.preventDefault()
+                setActive(results[0].title, results[0].setting)
+              }
+            }}
           />
           <InputGroupAddon align="inline-start">
             <HugeiconsIcon icon={SearchIcon} />
@@ -82,31 +118,69 @@ export function SettingsSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
         </InputGroup>
       </SidebarHeader>
       <SidebarContent>
-        {groups.map((group) => (
-          <SidebarGroup key={group.label}>
-            {group.label && (
-              <SidebarGroupLabel>{t(group.label)}</SidebarGroupLabel>
+        {search ? (
+          <SidebarGroup>
+            {results.length === 0 ? (
+              <p
+                role="status"
+                className="text-muted-foreground px-2 py-3 text-sm"
+              >
+                {t('common.searchNoResults')}
+              </p>
+            ) : (
+              <SidebarMenu className="gap-0.5">
+                {results.map(({ title, icon, page, label, setting }) => (
+                  <SidebarMenuItem key={`${title}:${setting ?? ''}`}>
+                    <SidebarMenuButton
+                      className="h-auto min-h-8 py-2"
+                      title={label}
+                      isActive={
+                        title === active && (setting ?? null) === activeSetting
+                      }
+                      onClick={() => setActive(title, setting)}
+                    >
+                      {icon && <HugeiconsIcon icon={icon} aria-hidden="true" />}
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="truncate">{label}</span>
+                        {setting && (
+                          <span className="text-muted-foreground truncate text-xs">
+                            {page}
+                          </span>
+                        )}
+                      </span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
             )}
-            <SidebarMenu className="gap-0.5">
-              {group.items.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton
-                    data-testid={TEST_IDS.settings.navItem}
-                    data-tab={item.title}
-                    title={t(NAV_TITLE_KEYS[item.title])}
-                    isActive={item.title === active}
-                    onClick={() => setActive(item.title)}
-                  >
-                    {item.icon && <HugeiconsIcon icon={item.icon} />}
-                    <span className="min-w-0 flex-1 truncate">
-                      {t(NAV_TITLE_KEYS[item.title])}
-                    </span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
           </SidebarGroup>
-        ))}
+        ) : (
+          menus.navMain.map((group) => (
+            <SidebarGroup key={group.label}>
+              {group.label && (
+                <SidebarGroupLabel>{t(group.label)}</SidebarGroupLabel>
+              )}
+              <SidebarMenu className="gap-0.5">
+                {group.items.map((item) => (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarMenuButton
+                      data-testid={TEST_IDS.settings.navItem}
+                      data-tab={item.title}
+                      title={t(NAV_TITLE_KEYS[item.title])}
+                      isActive={item.title === active}
+                      onClick={() => setActive(item.title)}
+                    >
+                      {item.icon && <HugeiconsIcon icon={item.icon} />}
+                      <span className="min-w-0 flex-1 truncate">
+                        {t(NAV_TITLE_KEYS[item.title])}
+                      </span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroup>
+          ))
+        )}
       </SidebarContent>
     </Sidebar>
   )

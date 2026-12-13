@@ -4,7 +4,9 @@ import {
   readInteractiveUIFence
 } from '@actovia-ai/interactive-ui'
 import {
+  COMPOSE_UI_PROMPT,
   ICON_UI_PROMPT,
+  LAYERS_UI_PROMPT,
   MARKUP_UI_PROMPT,
   MEDIA_UI_PROMPT,
   SERIES_UI_PROMPT
@@ -12,6 +14,69 @@ import {
 import { describe, expect, it } from 'vitest'
 
 describe('Interactive UI markup', () => {
+  it('shares a validated binding across content and layered geometry', () => {
+    const examples = LAYERS_UI_PROMPT.match(/```actovia-ui\n[\s\S]*?\n```/gu)!
+    const example = examples.find((fence) => fence.includes('bind="refs"'))!
+    const { body } = readInteractiveUIFence(example)!
+    const compiled = compileMarkupUI(body, true)
+    expect(compiled?.defaults.get('refs')).toBe(0)
+    expect(compiled?.nodes[0].children[1].children.at(-1)?.showIf).toBe('refs')
+    expect(compiled?.nodes[0].children.at(-1)?.showIf).toBe('refs')
+    expect(
+      compileMarkupUI(body.replace('version="7"', 'version="6"'), true)
+    ).toBeNull()
+    expect(
+      compileMarkupUI(body.replace('default="0"', 'default="2"'), true)
+    ).toBeNull()
+    expect(
+      compileMarkupUI(body.replace('showIf="refs"', 'showIf="missing"'), true)
+    ).toBeNull()
+    expect(
+      compileMarkupUI(body.replace('showIf="refs"', 'showIf="refs()"'), true)
+    ).toBeNull()
+    expect(
+      compileMarkupUI(
+        '<UI version="6"><Diagram label="Chart" width="260" height="120"><Rect x="0" y="0" width="24" height="24" fill="none" /></Diagram></UI>',
+        true
+      )
+    ).toBeNull()
+    expect(
+      compileMarkupUI(
+        '<UI version="7"><Layer><Toggle label="References" bind="refs" default="0" /></Layer></UI>',
+        true
+      )
+    ).toBeNull()
+  })
+
+  it('negotiates the composition primitives and validates discrete values', () => {
+    const open =
+      '<UI version="6"><Details label="Options"><Select label="Plan" bind="plan" default="2">'
+    const options =
+      '<Choice label="Entry" value="1" /><Choice label="Team" value="2" />'
+    const close =
+      '</Select></Details><Metric label="Cost" value="plan * 10" /></UI>'
+    const source = open + options + close
+    expect(compileMarkupUI(open + options, false)?.nodes[0].children).toEqual(
+      []
+    )
+    expect(compileMarkupUI(source, true)?.defaults.get('plan')).toBe(2)
+    expect(
+      compileMarkupUI(source.replace('version="6"', 'version="5"'), true)
+    ).toBeNull()
+    expect(
+      compileMarkupUI(source.replace('default="2"', 'default="3"'), true)
+    ).toBeNull()
+    expect(
+      compileMarkupUI(source.replace('value="1"', 'value="2"'), true)
+    ).toBeNull()
+    for (const example of COMPOSE_UI_PROMPT.match(
+      /```actovia-ui\n[\s\S]*?\n```/gu
+    )!) {
+      const fence = readInteractiveUIFence(example)!
+      expect(compileMarkupUI(fence.body, fence.closed)).not.toBeNull()
+    }
+  })
+
   it('compiles the prompt examples, including the calculator and composed itinerary', () => {
     const examples = MARKUP_UI_PROMPT.match(/```actovia-ui\n[\s\S]*?\n```/gu)!
     expect(examples).toHaveLength(3)
@@ -133,7 +198,7 @@ describe('Interactive UI markup', () => {
   })
 
   it.each([
-    '<UI version="6"><Divider /></UI>',
+    '<UI version="8"><Divider /></UI>',
     '<UI version="4"><LineChart label="A"><Series label="B"><Point label="C" value="1" /></Series></LineChart></UI>',
     '<UI version="5"><LineChart label="A"><Series label="B"></Series></LineChart></UI>',
     '<UI version="5"><LineChart label="A"><Series label="B"><Point label="C" value="1" /><Point label="C" value="2" /></Series></LineChart></UI>',

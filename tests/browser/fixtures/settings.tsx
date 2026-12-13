@@ -26,11 +26,18 @@ import { WebAccessSettings } from '@/components/settings/settings-form/web-acces
 import { SettingsSidebar } from '@/components/settings/settings-sidebar'
 import { Button } from '@/components/ui/button'
 import { SidebarProvider } from '@/components/ui/sidebar'
+import { SettingsLayout } from '@/layouts/settings-layout'
 import { i18n, i18nReady } from '@/lib/i18n'
 import type { AgentData } from '@/stores/philharmonic'
 
 import { ApprovalsExample } from './approvals'
-import { InteractiveUIExample } from './interactive-ui'
+import { ChatTranscriptExample } from './chat-transcript'
+import {
+  InlineIllustrationExample,
+  InteractiveCompositionExample,
+  InteractiveUIExample,
+  SetOfMarkExample
+} from './interactive-ui'
 import { ReadingExample } from './reading'
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false } }
@@ -173,17 +180,32 @@ void i18nReady.then(() =>
     <QueryClientProvider client={client}>
       <I18nextProvider i18n={i18n}>
         <ThemeProvider connected={false}>
-          {location.search.includes('color-tone') ? (
+          {new URLSearchParams(location.search).has('settings-search') ? (
+            <BrowserRouter>
+              <SettingsLayout />
+            </BrowserRouter>
+          ) : location.search.includes('color-tone') ? (
             <ColorToneExample />
           ) : (
             <main className="bg-background text-foreground min-h-screen p-8">
               <div className="mx-auto max-w-3xl">
                 {location.search.includes('approvals') ? (
                   <ApprovalsExample client={client} />
+                ) : location.search.includes('chat-transcript') ? (
+                  <ChatTranscriptExample
+                    long={location.search.includes('long')}
+                    confirmation={location.search.includes('confirm')}
+                  />
                 ) : location.search.includes('reading') ? (
                   <ReadingExample />
                 ) : location.search.includes('interactive-ui') ? (
                   <InteractiveUIExample />
+                ) : location.search.includes('interactive-composition') ? (
+                  <InteractiveCompositionExample />
+                ) : location.search.includes('set-of-mark') ? (
+                  <SetOfMarkExample />
+                ) : location.search.includes('inline-illustration') ? (
+                  <InlineIllustrationExample />
                 ) : /tab=(?:personality|mcp-servers)/u.test(location.search) ? (
                   <BrowserRouter>
                     <SettingsForm />

@@ -3,6 +3,8 @@ import type { McpTools } from '@actovia/shared/types/ai'
 import type { AgentTool } from '@earendil-works/pi-agent-core'
 import { Type } from 'typebox'
 
+import { grepLineIndexes } from './ripgrep-search'
+
 /**
  * MCP servers are not bound tool by tool — a single server can expose 100+
  * tools and providers cap the list (OpenAI: 128), which used to mean silent
@@ -19,6 +21,14 @@ const listSchema = Type.Object({
   query: Type.Optional(
     Type.String({
       description: 'Case-insensitive substring of the tool name or description'
+    })
+  ),
+  pattern: Type.Optional(
+    Type.String({
+      minLength: 1,
+      maxLength: 256,
+      description:
+        'Case-insensitive ripgrep regular expression over server and tool names and descriptions'
     })
   ),
   cursor: Type.Optional(
@@ -84,32 +94,51 @@ export function mcpToolbox(servers: McpTools[]): [AgentTool, AgentTool] {
     name: TOOL_NAMES.listMcpTools,
     label: 'List MCP tools',
     description:
-      'Search connected MCP tools by server and/or a substring. Returns a page of ' +
+      'Search connected MCP tools by server, a literal query or a ripgrep pattern. Returns a page of ' +
       'names and short descriptions. Use the nextCursor for more results or filter ' +
       'the search. Specify both server and exact tool to get its argument schema.',
     parameters: listSchema,
-    execute: async (_toolCallId, { server, query, cursor = 0, tool }) => {
+    execute: async (
+      _toolCallId,
+      { server, query, pattern, cursor = 0, tool },
+      signal
+    ) => {
       if (tool && !server)
         throw new Error('Specify a server with the exact tool name.')
+      if (pattern && (query?.trim() || tool))
+        throw new Error('Choose one of query, pattern or exact tool lookup.')
       const q = query?.trim().toLowerCase()
-      const matches = servers
+      const candidates = servers
         .filter((entry) => !server || entry.mcpServerName === server)
         .flatMap((entry) =>
           entry.tools.flatMap((candidate) => {
             if (tool && candidate.name !== tool) return []
+            const fields = [
+              entry.mcpServerName,
+              candidate.name,
+              candidate.description,
+              entry.description
+            ]
             if (
               !tool &&
               q &&
-              ![
-                entry.mcpServerName,
-                candidate.name,
-                candidate.description
-              ].some((value) => value?.toLowerCase().includes(q))
+              !fields.some((value) => value?.toLowerCase().includes(q))
             )
               return []
-            return [{ server: entry.mcpServerName, candidate }]
+            return [{ server: entry.mcpServerName, candidate, fields }]
           })
         )
+      const matches = pattern
+        ? await grepLineIndexes(
+            candidates.map(({ fields }) =>
+              fields.map((value) => oneLine(value, 1000)).join('\t')
+            ),
+            pattern,
+            signal
+          ).then((indexes) =>
+            candidates.filter((_, index) => indexes.has(index))
+          )
+        : candidates
       const details = matches
         .slice(cursor, cursor + PAGE_SIZE)
         .map(({ server: serverName, candidate }) => ({

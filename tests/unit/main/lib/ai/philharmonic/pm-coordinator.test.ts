@@ -52,7 +52,11 @@ vi.mock('@main/lib/ai/philharmonic/execution-engine', () => ({
 }))
 // Mock recruit to avoid transitive pi-ai/queries imports
 vi.mock('@main/lib/ai/philharmonic/recruit', () => ({
-  autoCreateEmployee: vi.fn(async () => ({ id: 'a2', name: 'Quinn' })),
+  autoCreateEmployee: vi.fn(async () => ({
+    id: 'a2',
+    name: 'Quinn',
+    runtime: 'actovia'
+  })),
   recruitmentModelOptions: vi.fn(() => [])
 }))
 const memoryMocks = vi.hoisted(() => ({
@@ -62,6 +66,9 @@ vi.mock('@main/lib/ai/philharmonic/agent-memory', () => memoryMocks)
 // The owner's MCP servers: none by default; a test hands some in.
 const getMcpTools = vi.fn(async (): Promise<unknown[]> => [])
 vi.mock('@main/lib/ai/mcp', () => ({ getMcpTools }))
+vi.mock('@main/lib/ai/skills/skills-manager', () => ({
+  listInstalledSkills: async () => []
+}))
 // No knowledge base configured in tests → the PM tool list stays KB-free.
 vi.mock('@main/lib/knowledge-base/resolve-knowledge-base', () => ({
   resolveKnowledgeBase: vi.fn(() => null)
@@ -341,10 +348,13 @@ describe('runPmCoordinator — a Claude Code employee', () => {
       execute: (id: string, p: unknown) => Promise<unknown>
     }>
     const delegate = tools.find((t) => t.name === 'delegateTask')!
-    expect(delegate.description).toContain(
+    const inventory = await tools
+      .find((tool) => tool.name === 'inspectWorkforce')!
+      .execute('r', {})
+    expect(JSON.stringify(inventory)).toContain(
       'Builds things [Coding agent — Claude Code'
     )
-    expect(delegate.description).toContain(
+    expect(JSON.stringify(inventory)).toContain(
       'UNAVAILABLE: this group has no folder'
     )
     await delegate.execute('x', { employeeId: 'cc', instructions: 'go' })
@@ -558,6 +568,23 @@ describe('runPmCoordinator — the group’s members', () => {
     expect(joined(emit)).toEqual([
       [{ type: 'member_joined', conversationId: 'c1', agentId: 'a1' }]
     ])
+  })
+
+  it('records and forwards the requested scope for a delegated task', async () => {
+    const engine = await import('@main/lib/ai/philharmonic/execution-engine')
+    const { delegate } = await delegateTool(['a1'])
+    const scope = { tools: ['read_file'], mcpServers: ['linear'], skills: [] }
+    await delegate.execute('x', {
+      employeeId: 'a1',
+      instructions: 'read',
+      scope
+    })
+    expect(createTask).toHaveBeenLastCalledWith(
+      expect.objectContaining({ input: { scope } })
+    )
+    expect(engine.runDelegatedTask).toHaveBeenLastCalledWith(
+      expect.objectContaining({ scope })
+    )
   })
 
   it('an employee’s report is saved under the id its bubble streamed with', async () => {
@@ -819,17 +846,21 @@ describe('runPmCoordinator — the quota in view', () => {
       emit: vi.fn()
     }).catch(() => {})
     const system = agentLoopMock.mock.calls[0][1].messages[0]
+    const state = agentLoopMock.mock.calls[0][0][0].content
+      .map((part: { text?: string }) => part.text ?? '')
+      .join('\n')
     const tools = system.toolsAdded as CapturedTool[]
     return {
       plans,
       runDelegatedTask,
       system: system.content as string,
+      state,
       tool: (name: string) => tools.find((t) => t.name === name)!
     }
   }
 
   it('tells the PM each CLI employee’s model and its CLI’s quota, and how to deal', async () => {
-    const { system } = await runWith({
+    const { system, state, tool } = await runWith({
       cli: 'claude-code',
       windows: [
         { name: 'five_hour', usedPercent: 5, resetsAt: Date.now() + 3_600_000 },
@@ -840,9 +871,11 @@ describe('runPmCoordinator — the quota in view', () => {
       overage: false,
       asOf: Date.now()
     })
-    expect(system).toContain('model: opus')
-    expect(system).toContain('model: CLI default')
-    expect(system).toMatch(
+    const inventory = textOf(await tool('inspectWorkforce').execute('x', {}))
+    expect(inventory).toContain('model: opus')
+    expect(inventory).toContain('model: CLI default')
+    expect(system).not.toContain('Claude Code quota (as of')
+    expect(state).toMatch(
       /Claude Code quota \(as of .*\): .*week 85 % \(warning\)/
     )
     expect(system).toContain('schedule flexibly')
@@ -951,12 +984,13 @@ describe('runPmCoordinator — the quota in view', () => {
   })
 
   it('shows the PM the active plan’s steps, so a wake-up round continues it', async () => {
-    const { system } = await runWith(rejected)
-    expect(system).toContain('Active plan: Ship the parser')
-    expect(system).toContain(
+    const { system, state } = await runWith(rejected)
+    expect(system).not.toContain('Active plan: Ship the parser')
+    expect(state).toContain('Active plan: Ship the parser')
+    expect(state).toContain(
       "- [pending] step 1 (id: s1): Refactor the parser — assigned: Ada — note: waiting for Ada's week quota — needs opus"
     )
-    expect(system).toContain(
+    expect(state).toContain(
       '- [done] step 2 (id: s2): Fix the docs — assigned: unassigned'
     )
     expect(system).toContain(
@@ -965,9 +999,9 @@ describe('runPmCoordinator — the quota in view', () => {
   })
 
   it('shows no plan block when no plan is active', async () => {
-    const { system } = await runWith(rejected, null)
-    expect(system).not.toContain('Active plan:')
-    expect(system).not.toMatch(/\(id: s1\)/)
+    const { state } = await runWith(rejected, null)
+    expect(state).not.toContain('Active plan:')
+    expect(state).not.toMatch(/\(id: s1\)/)
     const plans = await import('@main/lib/db/plan-queries')
     vi.mocked(plans.getActivePlanByConversationId).mockResolvedValue(null)
   })
@@ -1036,8 +1070,8 @@ describe('runPmCoordinator — the quota in view', () => {
     vi.mocked(quota.getQuota).mockImplementationOnce(() => {
       throw new Error('store broken')
     })
-    const { system } = await runWith(rejected)
-    expect(system).toContain(
+    const { state } = await runWith(rejected)
+    expect(state).toContain(
       'Claude Code quota: unknown (it has not reported any).'
     )
     expect(logger.warn).toHaveBeenCalledWith(
@@ -1392,7 +1426,14 @@ describe("runPmCoordinator — the owner's MCP servers", () => {
     expect(names).toContain('list_mcp_tools')
     expect(names).toContain('call_mcp_tool')
     expect(prompt).toContain('<mcp_servers>')
-    expect(prompt).toContain('- linear (1 tools): Issue tracker')
+    expect(prompt).not.toContain('Issue tracker')
+    const inspect = tools.find((tool) => tool.name === 'inspectWorkforce')!
+    const resources = await inspect.execute('mcp', {})
+    expect(resources.content[0]).toMatchObject({
+      text: expect.stringContaining(
+        '"name":"linear","description":"Issue tracker"'
+      )
+    })
   })
 
   it('leaves both out when no server connects, and a failing lookup does not fail the round', async () => {

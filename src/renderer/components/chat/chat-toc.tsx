@@ -100,43 +100,57 @@ function ChatTocImpl({
   const unloaded = new Set(older.map((q) => q.runId))
 
   const [activeId, setActiveId] = useState<string | null>(null)
+  const activeIdRef = useRef<string | null>(null)
   const [expanded, setExpanded] = useState(false)
   const collapseTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const enoughEntries = entries.length >= MIN_ENTRIES
 
-  // Scroll-spy: the last user message whose top has crossed the offset line
-  // is the active one. Reads the DOM live on every scroll/resize so it always
-  // sees the current set of message nodes.
+  // The last question above the offset line is active. Cache element order,
+  // then read only the heights needed by a binary search once per frame.
+  // Resize also covers late layout inside the transcript, such as images.
   useEffect(() => {
     const container = scrollContainerRef.current
-    if (!container || !enoughEntries) return
+    const transcript = container?.querySelector('[data-chat-transcript]')
+    if (!container || !transcript || !enoughEntries) return
+    let nodes = transcript.querySelectorAll<HTMLElement>('[data-user-msg-id]')
+    let frame = 0
 
     const compute = () => {
-      const nodes =
-        container.querySelectorAll<HTMLElement>('[data-user-msg-id]')
-      if (nodes.length === 0) return
+      frame = 0
       const line = container.getBoundingClientRect().top + SCROLL_OFFSET
-      let current = nodes[0].dataset.userMsgId ?? null
-      for (const node of nodes) {
-        if (node.getBoundingClientRect().top <= line) {
-          current = node.dataset.userMsgId ?? current
-        } else {
-          break
-        }
+      let low = 0
+      let high = nodes.length
+      while (low < high) {
+        const middle = Math.floor((low + high) / 2)
+        if (nodes[middle].getBoundingClientRect().top <= line) low = middle + 1
+        else high = middle
       }
+      const current = nodes[Math.max(0, low - 1)]?.dataset.userMsgId ?? null
+      if (current === activeIdRef.current) return
+      activeIdRef.current = current
       setActiveId(current)
     }
-
-    compute()
-    container.addEventListener('scroll', compute, { passive: true })
-    const ro = new ResizeObserver(compute)
-    ro.observe(container)
-    return () => {
-      container.removeEventListener('scroll', compute)
-      ro.disconnect()
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(compute)
     }
-  }, [scrollContainerRef, enoughEntries, entries.length])
+    const rows = new MutationObserver(() => {
+      nodes = transcript.querySelectorAll<HTMLElement>('[data-user-msg-id]')
+      schedule()
+    })
+    const resize = new ResizeObserver(schedule)
+    rows.observe(transcript, { childList: true })
+    resize.observe(container)
+    resize.observe(transcript)
+    container.addEventListener('scroll', schedule, { passive: true })
+    schedule()
+    return () => {
+      cancelAnimationFrame(frame)
+      container.removeEventListener('scroll', schedule)
+      rows.disconnect()
+      resize.disconnect()
+    }
+  }, [scrollContainerRef, enoughEntries])
 
   useEffect(() => {
     return () => {
@@ -159,7 +173,10 @@ function ChatTocImpl({
 
   const scrollToEntry = (id: string) => {
     const container = scrollContainerRef.current
-    if (container && scrollRunIntoView(container, id)) setActiveId(id)
+    if (container && scrollRunIntoView(container, id)) {
+      activeIdRef.current = id
+      setActiveId(id)
+    }
   }
 
   const open = () => {
@@ -186,6 +203,7 @@ function ChatTocImpl({
               type="button"
               onClick={() => jumpTo(entry.id)}
               data-testid={TEST_IDS.chatToc.entry}
+              aria-current={entry.id === activeId ? 'location' : undefined}
               className={cn(
                 'truncate rounded-md px-2 py-1.5 text-left text-xs transition-colors',
                 entry.id === activeId
@@ -204,6 +222,7 @@ function ChatTocImpl({
               key={entry.id}
               type="button"
               aria-label={entry.text}
+              aria-current={entry.id === activeId ? 'location' : undefined}
               onClick={() => jumpTo(entry.id)}
               className="group flex h-3 items-center"
             >

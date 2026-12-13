@@ -86,7 +86,8 @@ const config: ForgeConfig = {
     // itself, and a dlopen cannot read inside the archive. (The plugin merges
     // this pattern with its own rather than replacing it.)
     asar: {
-      unpack: '**/node_modules/{@duckdb,agent-desktop,agent-browser}/**'
+      unpack:
+        '**/node_modules/{@duckdb,agent-desktop,agent-browser,@vscode/ripgrep-*}/**'
     },
     icon: './build/icon',
     // app-update.yml: electron-updater reads it from Contents/Resources before
