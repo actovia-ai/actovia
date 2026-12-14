@@ -73,7 +73,7 @@ export function createDelegateTaskTool(
     stepId?: string
     mode?: 'await' | 'background'
     scope?: DelegationScope
-  }) => Promise<string>
+  }) => Promise<string | { error: string }>
 ): AgentTool {
   return {
     name: 'delegateTask',
@@ -154,6 +154,17 @@ export function createDelegateTaskTool(
           ? (p.scope ?? { tools: [], mcpServers: [], skills: [] })
           : undefined
       })
+      if (typeof result !== 'string') {
+        return {
+          content: [{ type: 'text' as const, text: result.error }],
+          details: {
+            employeeId: p.employeeId,
+            stepId: p.stepId,
+            error: result.error
+          },
+          isError: true
+        }
+      }
       return {
         content: [{ type: 'text' as const, text: result }],
         details: { employeeId: p.employeeId, stepId: p.stepId, result }

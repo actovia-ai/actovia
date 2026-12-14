@@ -15,6 +15,7 @@ vi.mock('@earendil-works/pi-agent-core', () => ({
   agentLoop: (...a: unknown[]) => agentLoopMock(...a)
 }))
 vi.mock('@earendil-works/pi-ai', () => ({
+  StringEnum: (values: string[]) => ({ type: 'string', enum: values }),
   Type: {
     Object: (o: unknown) => o,
     String: (o?: unknown) => o ?? {},

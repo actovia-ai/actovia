@@ -47,7 +47,6 @@ const schema = Type.Object({
 /** Each binding owns its refs; another employee cannot use them. */
 export function computerUse(): AgentTool<typeof schema> {
   const refs = new Map<string, string>()
-  let steps = 0
   let stopped = false
   return {
     name: TOOL_NAMES.computerUse,
@@ -118,11 +117,6 @@ export function computerUse(): AgentTool<typeof schema> {
         return fail('Use a ref from your own snapshot of this app.')
       if (command !== 'snapshot' && command !== 'press' && !usedRefs.length)
         return fail('Observe with snapshot first, then act on a qualified ref.')
-      const maxSteps = settings.computerUse.maxSteps ?? 25
-      if (maxSteps > 0 && ++steps > maxSteps)
-        return fail(
-          'Action budget reached. Stop and report the blocker; do not retry in another way.'
-        )
       const guard = new Guard()
       guard.signal.addEventListener(
         'abort',

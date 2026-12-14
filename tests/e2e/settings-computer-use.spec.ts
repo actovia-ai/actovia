@@ -2,7 +2,7 @@ import { TEST_IDS } from '../../packages/shared/src/constants/test-ids'
 import { electronTest as test, expect } from '../fixtures/electron'
 import { openSettings } from '../helpers/open-settings'
 
-test('Computer Use offers unlimited steps without requiring an app allowlist', async ({
+test('Computer Use keeps automation toggles without exposing an action count', async ({
   mainWindow
 }) => {
   await openSettings(mainWindow, 'Computer Use')
@@ -12,17 +12,10 @@ test('Computer Use offers unlimited steps without requiring an app allowlist', a
   await expect(
     mainWindow.getByText('Allowlisted apps', { exact: true })
   ).toHaveCount(0)
-  const unlimited = mainWindow.getByRole('switch', {
-    name: 'Max steps: Unlimited',
-    exact: true
-  })
-  await unlimited.click()
-  await expect(unlimited).toBeChecked()
+  await expect(mainWindow.getByText('Max steps', { exact: true })).toHaveCount(
+    0
+  )
   await expect(
-    mainWindow.getByRole('spinbutton', { name: 'Max steps', exact: true })
+    mainWindow.getByText('Browser actions per run', { exact: true })
   ).toHaveCount(0)
-  await unlimited.click()
-  await expect(
-    mainWindow.getByRole('spinbutton', { name: 'Max steps', exact: true })
-  ).toHaveValue('25')
 })

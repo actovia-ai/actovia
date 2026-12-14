@@ -51,7 +51,6 @@ const schema = Type.Object({
 /** The upstream daemon owns the browser. Each agent run gets a private session. */
 export function browserUse(): AgentTool<typeof schema> {
   const session = `actovia-${randomUUID()}`
-  let calls = 0
   let opened = false
   let stopped = false
   let headed: boolean | undefined
@@ -83,11 +82,6 @@ export function browserUse(): AgentTool<typeof schema> {
       )
         throw new Error(
           'Browser connection and session flags are managed by Actovia.'
-        )
-      const maxSteps = options?.maxSteps ?? SETTING_DEFAULTS.browserUse.maxSteps
-      if (command !== 'close' && maxSteps > 0 && ++calls > maxSteps)
-        throw new Error(
-          'Browser action budget reached. Stop and report the blocker.'
         )
       const guard = new Guard()
       guard.signal.addEventListener(

@@ -8,8 +8,6 @@ test('Philharmonic and browser controls persist after a reload', async ({
   await openSettings(mainWindow, 'Philharmonic')
   const fields = [
     [TEST_IDS.philharmonicSettings.maxRunning, '3'],
-    [TEST_IDS.philharmonicSettings.pmMaxToolCalls, '40'],
-    [TEST_IDS.philharmonicSettings.staffMaxToolCalls, '30'],
     [TEST_IDS.philharmonicSettings.failureLimit, '2']
   ] as const
   for (const [id, value] of fields) {
@@ -56,8 +54,6 @@ test('Philharmonic and browser controls persist after a reload', async ({
     )
     .click()
   await mainWindow.getByTestId(TEST_IDS.computerUse.browserHeaded).check()
-  await mainWindow.getByTestId(TEST_IDS.computerUse.browserMaxSteps).fill('20')
-  await mainWindow.getByTestId(TEST_IDS.computerUse.browserMaxSteps).blur()
   await mainWindow.getByTestId(TEST_IDS.computerUse.browserEnabled).uncheck()
   await expect
     .poll(
@@ -75,9 +71,6 @@ test('Philharmonic and browser controls persist after a reload', async ({
   await expect(
     mainWindow.getByTestId(TEST_IDS.computerUse.browserHeaded)
   ).toBeChecked()
-  await expect(
-    mainWindow.getByTestId(TEST_IDS.computerUse.browserMaxSteps)
-  ).toHaveValue('20')
   await expect(
     mainWindow.getByTestId(TEST_IDS.computerUse.browserEnabled)
   ).not.toBeChecked()

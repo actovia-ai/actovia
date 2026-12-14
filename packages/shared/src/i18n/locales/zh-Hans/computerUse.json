@@ -12,10 +12,6 @@
     "loading": "正在加载应用…",
     "noAppFound": "未找到应用。"
   },
-  "maxSteps": {
-    "label": "最大步数",
-    "description": "每次员工运行的桌面观察和操作上限，默认 25 次。"
-  },
   "settleDelay": {
     "label": "稳定延迟（毫秒）",
     "description": "每次操作后等待这么久再截取下一张屏幕截图。默认 800。"
@@ -29,10 +25,6 @@
     "headed": {
       "label": "显示浏览器窗口",
       "description": "显示自动化浏览器，方便观察操作过程。从新会话生效；关闭时在后台运行。"
-    },
-    "maxSteps": {
-      "label": "每次运行的浏览器操作上限",
-      "description": "限制每次 Agent 运行中的浏览器调用次数。达到上限后仍可关闭会话。默认 100 次。"
     }
   },
   "desktopTitle": "桌面自动化"

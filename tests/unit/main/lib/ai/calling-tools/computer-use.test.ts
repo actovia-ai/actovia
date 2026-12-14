@@ -79,19 +79,8 @@ describe('upstream automation bindings', () => {
     }
     expect(run).not.toHaveBeenCalled()
   })
-  it('stops after the configured action budget', async () => {
-    const tool = computerUse()
-    for (let i = 0; i < 5; i++)
-      await tool.execute(String(i), {
-        target: 'Chess',
-        command: 'snapshot',
-        args: []
-      })
-    expect(run).toHaveBeenCalledTimes(3)
-  })
-  it('operates running apps without an allowlist and supports unlimited desktop steps', async () => {
+  it('operates running apps without an allowlist and ignores a stored step limit', async () => {
     settings.computerUse.targetAllowlist = []
-    settings.computerUse.maxSteps = 0
     const tool = computerUse()
     for (let i = 0; i < 105; i++)
       await tool.execute(String(i), {
@@ -101,8 +90,7 @@ describe('upstream automation bindings', () => {
       })
     expect(run).toHaveBeenCalledTimes(105)
   })
-  it('supports unlimited browser actions while still honoring the enabled switch', async () => {
-    settings.computerUse.browser.maxSteps = 0
+  it('ignores a stored browser step limit while still honoring the enabled switch', async () => {
     const tool = browserUse()
     for (let i = 0; i < 105; i++)
       await tool.execute(String(i), { command: 'snapshot', args: [] })
@@ -112,17 +100,18 @@ describe('upstream automation bindings', () => {
       tool.execute('disabled', { command: 'snapshot', args: [] })
     ).rejects.toThrow('disabled')
   })
-  it('applies browser visibility and budget, and always permits closing', async () => {
-    settings.computerUse.browser = { enabled: true, headed: true, maxSteps: 1 }
+  it('applies browser visibility and always permits closing', async () => {
+    settings.computerUse.browser = {
+      enabled: true,
+      headed: true,
+      maxSteps: 100
+    }
     const tool = browserUse()
     await tool.execute('open', {
       command: 'open',
       args: ['https://example.com']
     })
     expect(run.mock.calls[0][1]).toContain('--headed')
-    await expect(
-      tool.execute('over', { command: 'snapshot', args: [] })
-    ).rejects.toThrow('budget')
     settings.computerUse.browser.enabled = false
     await expect(
       tool.execute('disabled', { command: 'snapshot', args: [] })

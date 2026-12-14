@@ -12,10 +12,6 @@
     "loading": "アプリを読み込み中…",
     "noAppFound": "アプリが見つかりません。"
   },
-  "maxSteps": {
-    "label": "最大ステップ数",
-    "description": "エージェントの1回の実行で行うデスクトップの観察と操作の上限。既定値は25です。"
-  },
   "settleDelay": {
     "label": "待機時間 (ms)",
     "description": "各操作の後、次のスクリーンショットまでこの時間だけ待機します。デフォルト800。"
@@ -29,10 +25,6 @@
     "headed": {
       "label": "Show browser window",
       "description": "Show the automated browser so you can follow its actions. Applies to new sessions; off runs without a visible window."
-    },
-    "maxSteps": {
-      "label": "Browser actions per run",
-      "description": "Maximum browser calls in one agent run. Closing remains available after the limit. Default 100."
     }
   },
   "desktopTitle": "Desktop automation"

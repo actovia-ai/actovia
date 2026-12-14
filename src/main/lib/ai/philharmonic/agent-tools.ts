@@ -1,4 +1,5 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core'
+import { StringEnum } from '@earendil-works/pi-ai'
 import { Type } from 'typebox'
 
 /** Yield a blocked employee back to its waiting PM, without starting a nested PM round. */
@@ -95,12 +96,8 @@ export function createEscalateToUserTool(
 ): AgentTool {
   const asked = new Set<string>()
   const schema = Type.Object({
-    reason: Type.Union(
-      [
-        Type.Literal('owner_decision'),
-        Type.Literal('permission'),
-        Type.Literal('missing_access_or_information')
-      ],
+    reason: StringEnum(
+      ['owner_decision', 'permission', 'missing_access_or_information'],
       { description: 'Why the owner must intervene.' }
     ),
     evidence: Type.String({

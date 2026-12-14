@@ -11,7 +11,11 @@ vi.mock('@main/lib/db/queries', () => ({
   getSettings: async () => ({
     computerUse: { browser: { enabled: false, headed: true, maxSteps: 20 } },
     agents: {
-      philharmonic: { maxRunning: 4 },
+      philharmonic: {
+        maxRunning: 4,
+        pmMaxToolCalls: 100,
+        staffMaxToolCalls: 80
+      },
       cliPaths: { 'claude-code': '/good/claude' },
       projectsDir: '/good',
       maxRunning: 3,
@@ -71,13 +75,13 @@ describe('settings write keeps the CLI path and projects folder', () => {
       JSON.stringify({
         id: 1,
         agents: { maxRunning: 5 },
-        computerUse: { enabled: true }
+        computerUse: { enabled: true, maxSteps: 25 }
       })
     )
     expect(res.status).toBe(200)
     expect(written().philharmonic).toEqual({ maxRunning: 4 })
     expect(updateSettings.mock.calls.at(-1)?.[0]).toMatchObject({
-      computerUse: { browser: { enabled: false, headed: true, maxSteps: 20 } }
+      computerUse: { browser: { enabled: false, headed: true } }
     })
   })
 
@@ -85,7 +89,7 @@ describe('settings write keeps the CLI path and projects folder', () => {
     for (const section of [
       { agents: { philharmonic: { maxRunning: -1 } } },
       { agents: { philharmonic: { failureLimit: 1.5 } } },
-      { computerUse: { browser: { maxSteps: 501 } } }
+      { computerUse: { browser: { headed: 1 } } }
     ]) {
       const res = await save(
         {},

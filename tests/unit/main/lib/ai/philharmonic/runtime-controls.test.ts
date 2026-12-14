@@ -2,9 +2,23 @@ import { mkdtemp, mkdir, writeFile, symlink, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import type {
+  AgentContext,
+  AgentTurnContext,
+  BeforeToolCallContext
+} from '@earendil-works/pi-agent-core'
+import { agentLoop } from '@earendil-works/pi-agent-core'
+import {
+  createModels,
+  fauxAssistantMessage,
+  fauxProvider,
+  fauxText,
+  fauxToolCall,
+  type Message
+} from '@earendil-works/pi-ai'
 import { archivePath, downloadArchive } from '@main/lib/ai/philharmonic/archive'
-import { loopBudget } from '@main/lib/ai/philharmonic/loop-budget'
 import { pmRunRegistry } from '@main/lib/ai/philharmonic/pm-run-registry'
+import { progressGuard } from '@main/lib/ai/philharmonic/progress-guard'
 import { acquireStaffSlot } from '@main/lib/ai/philharmonic/staff-slots'
 import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
@@ -12,6 +26,32 @@ import { describe, expect, it } from 'vitest'
 const tick = async () => {
   await Promise.resolve()
   await Promise.resolve()
+}
+
+const toolCall = (name: string, args: Record<string, unknown>) => ({
+  type: 'toolCall' as const,
+  id: 'call',
+  name,
+  arguments: args
+})
+
+function toolTurn(
+  call: ReturnType<typeof toolCall>,
+  {
+    text = 'Operation failed',
+    error = false
+  }: { text?: string; error?: boolean }
+) {
+  return {
+    message: { content: [call] },
+    toolResults: [
+      {
+        toolCallId: call.id,
+        content: [{ type: 'text', text }],
+        isError: error
+      }
+    ]
+  } as AgentTurnContext
 }
 
 describe('Group runtime controls', () => {
@@ -84,70 +124,134 @@ describe('Group runtime controls', () => {
     const secondRelease = await acquireStaffSlot(1)
     secondRelease()
   })
-  it('allows unlimited tool calls, repeated failures and concurrent staff when set to zero', async () => {
-    const budget = loopBudget(0, 0)
-    const context = {
-      toolCall: { name: 'terminal' },
-      args: { command: 'fail' }
-    } as never
-    for (let i = 0; i < 510; i++) {
-      expect(budget.before(context)).toBeUndefined()
-      budget.after({
-        ...(context as object),
-        isError: true,
-        result: { details: {} }
-      } as never)
+  it('allows productive work past the former call counts', () => {
+    const progress = progressGuard(3)
+    for (let i = 0; i < 520; i++) {
+      const call = toolCall('write_file', { path: `file-${i}.md` })
+      expect(
+        progress.before({ toolCall: call } as BeforeToolCallContext)
+      ).toBeUndefined()
+      progress.finish(toolTurn(call, { text: 'Saved' }))
     }
+    expect(progress.reason).toBe('')
+  })
+
+  it('blocks repeated failed operations and keeps unrelated work available', () => {
+    const progress = progressGuard(1)
+    const denied = toolCall('terminal', { command: 'protected' })
+    progress.finish(toolTurn(denied, { error: true }))
+    expect(
+      progress.before({ toolCall: denied } as BeforeToolCallContext)
+    ).toMatchObject({ block: true })
+    expect(
+      progress.nextTurn({} as AgentContext)?.messages[0]?.content
+    ).toContain('different permitted approach')
+    const independent = toolCall('read_file', { path: 'report.md' })
+    expect(
+      progress.before({ toolCall: independent } as BeforeToolCallContext)
+    ).toBeUndefined()
+    progress.finish(toolTurn(independent, { text: '# Report' }))
+    expect(progress.reason).toBe('')
+  })
+
+  it('stops after several different failures and lets the model report without tools', async () => {
+    const progress = progressGuard(2)
+    const faux = fauxProvider()
+    const models = createModels()
+    models.setProvider(faux.provider)
+    faux.setResponses([
+      ...Array.from({ length: 4 }, (_, i) =>
+        fauxAssistantMessage(
+          [fauxToolCall('try_work', { approach: i }, { id: `call-${i}` })],
+          { stopReason: 'toolUse' }
+        )
+      ),
+      ({ messages }) => {
+        expect(messages).toContainEqual(
+          expect.objectContaining({
+            role: 'system',
+            toolsRemoved: [{ name: 'try_work' }],
+            content: expect.stringContaining('verified progress')
+          })
+        )
+        return fauxAssistantMessage([
+          fauxText(
+            'Work could not continue. The required access was unavailable.'
+          )
+        ])
+      }
+    ])
+    const execution = agentLoop(
+      [{ role: 'user', content: 'Finish the work', timestamp: 1 }],
+      {
+        messages: [],
+        tools: [
+          {
+            name: 'try_work',
+            label: 'Try work',
+            description: 'Try an approach',
+            parameters: {
+              type: 'object',
+              properties: { approach: { type: 'number' } }
+            },
+            execute: async () => {
+              throw new Error('Required access unavailable')
+            }
+          }
+        ]
+      },
+      {
+        model: faux.getModel(),
+        apiKey: 'test',
+        convertToLlm: (messages) => messages as Message[],
+        beforeToolCall: (context) => Promise.resolve(progress.before(context)),
+        finishTurn: (turn) => progress.finish(turn),
+        prepareNextTurn: ({ context }) => progress.nextTurn(context)
+      },
+      undefined,
+      (model, context, options) => models.streamSimple(model, context, options)
+    )
+    const messages = await execution.result()
+    const last = messages.at(-1) as Message
+    if (last.role === 'assistant') expect(last.errorMessage).toBeUndefined()
+    expect(messages.at(-1)).toMatchObject({
+      role: 'assistant',
+      content: [
+        {
+          type: 'text',
+          text: 'Work could not continue. The required access was unavailable.'
+        }
+      ]
+    })
+    expect(progress.reason).toContain('without progress')
+  })
+
+  it('recognizes unchanged desktop snapshots even when refs are refreshed', () => {
+    const progress = progressGuard(2)
+    const call = toolCall('computer_use', {
+      target: 'Notes',
+      command: 'snapshot'
+    })
+    for (let i = 0; i < 5; i++) {
+      progress.finish(toolTurn(call, { text: `Button Draft @session-${i}:e1` }))
+    }
+    expect(progress.reason).toContain('unchanged observations')
+  })
+
+  it('leaves the guard and staff concurrency configurable', async () => {
+    const progress = progressGuard(0)
+    const call = toolCall('terminal', { command: 'fail' })
+    for (let i = 0; i < 12; i++) {
+      expect(
+        progress.before({ toolCall: call } as BeforeToolCallContext)
+      ).toBeUndefined()
+      progress.finish(toolTurn(call, { error: true }))
+    }
+    expect(progress.reason).toBe('')
     const releases = await Promise.all(
       Array.from({ length: 12 }, () => acquireStaffSlot(0))
     )
     releases.forEach((release) => release())
-    expect(budget.reason).toBe('')
-  })
-  it('honors a configured repeated-failure limit', () => {
-    const budget = loopBudget(10, 1)
-    const context = {
-      toolCall: { name: 'terminal' },
-      args: { command: 'fail' }
-    }
-    expect(budget.before(context as never)).toBeUndefined()
-    budget.after({
-      ...context,
-      isError: true,
-      result: { details: {} }
-    } as never)
-    expect(budget.before(context as never)).toMatchObject({ block: true })
-    expect(budget.reason).toBe('')
-  })
-  it('blocks a failing operation, allows a different approach, and stops if the block is ignored', () => {
-    const budget = loopBudget(10)
-    const context = {
-      toolCall: { name: 'terminal' },
-      args: { command: 'same failure' }
-    } as never
-    for (let i = 0; i < 3; i++) {
-      expect(budget.before(context)).toBeUndefined()
-      budget.after({
-        ...(context as object),
-        isError: true,
-        result: { content: [], details: {} }
-      } as never)
-    }
-    expect(budget.before(context)).toMatchObject({ block: true })
-    expect(budget.reason).toBe('')
-    expect(
-      budget.before({
-        toolCall: { name: 'terminal' },
-        args: { command: 'different approach' }
-      } as never)
-    ).toBeUndefined()
-    expect(budget.before(context)).toMatchObject({
-      block: true,
-      terminate: true
-    })
-    const bounded = loopBudget(1)
-    expect(bounded.before(context)).toBeUndefined()
-    expect(bounded.before(context)?.reason).toContain('1 tool calls')
   })
   it('registers only workspace deliverables and downloads a folder as a zip', async () => {
     const root = await mkdtemp(join(tmpdir(), 'actovia-archive-'))

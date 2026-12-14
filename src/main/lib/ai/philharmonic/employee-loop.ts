@@ -34,8 +34,8 @@ import {
   isEmployeeMcpTool,
   type DelegationScope
 } from './delegation-scope'
-import { loopBudget } from './loop-budget'
 import { modelRouter } from './model-router'
+import { progressGuard } from './progress-guard'
 import { groupBeforeToolCall } from './sensitive-guard'
 import { groupWorkspace } from './workspace'
 
@@ -127,6 +127,7 @@ function buildEmployeeSystemPrompt(agent: Agent, team: Team | null): string {
     '\nYou were given a task by the team PM. Use your tools to complete it.',
     'Execute, inspect and verify the work yourself. Never hand the owner a list of commands or clicks you can perform. When finished, report verified outcomes, deliverable paths and any remaining blocker.',
     'Resolve ordinary uncertainty yourself. Inspect the workspace and available sources, use existing conventions, and make reasonable, reversible choices within your assignment. When progress stalls, try a different approach and finish any independent work you can.',
+    'Stop a blocked approach when further attempts produce no new evidence. Respect access refusals and report your verified partial result and what made the remaining work impossible.',
     'Use ask_pm only when a material decision, required permission, or unavailable information prevents further work. Include what you checked, what you completed, and the smallest input you need. Respect the task scope and permission boundaries.',
     RESPONSE_FORMAT_PROMPT
   )
@@ -192,7 +193,7 @@ export async function runEmployeeLoop(
   const router = modelRouter(setting, { model, apiKey })
   if (!scope) tools.push(...router.tools)
   const controls = resolvePhilharmonicSettings(setting.agents)
-  const budget = loopBudget(controls.staffMaxToolCalls, controls.failureLimit)
+  const progress = progressGuard(controls.failureLimit)
 
   const configuredSkills = agent.skillSlugs ?? []
   const skillSlugs = scope
@@ -311,19 +312,20 @@ export async function runEmployeeLoop(
               terminate: true,
               reason: 'Task paused while waiting for the PM.'
             })
-          : (budget.before(context) ?? guard(context)),
+          : (progress.before(context) ?? guard(context)),
       afterToolCall: async (context, toolSignal) => {
         logToolFailure(
           context,
           { runKind: 'philharmonic-employee', conversationId, executionId },
           toolSignal ?? signal
         )
-        return budget.after(context)
       },
-      finishTurn: async () =>
-        blockedQuestion || budget.reason
-          ? { action: 'end' as const }
-          : undefined
+      finishTurn: (turn) =>
+        blockedQuestion ? { action: 'end' as const } : progress.finish(turn),
+      prepareNextTurn: ({ context }) => {
+        if (progress.reason) finalOutput = ''
+        return progress.nextTurn(context)
+      }
     },
     signal,
     streamFn
@@ -406,10 +408,7 @@ export async function runEmployeeLoop(
       }
     }
 
-    if (budget.reason) {
-      blockedQuestion = budget.reason
-      finalOutput = budget.reason
-    }
+    blockedQuestion ??= progress.reason || undefined
     await updateTaskExecution(executionId, {
       status: 'completed',
       completedAt: new Date(),

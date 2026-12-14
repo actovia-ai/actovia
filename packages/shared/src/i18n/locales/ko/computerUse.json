@@ -12,10 +12,6 @@
     "loading": "앱 불러오는 중…",
     "noAppFound": "앱을 찾을 수 없습니다."
   },
-  "maxSteps": {
-    "label": "최대 단계 수",
-    "description": "에이전트 실행당 데스크톱 관찰 및 동작의 최대 횟수입니다. 기본값은 25입니다."
-  },
   "settleDelay": {
     "label": "안정화 지연 시간 (ms)",
     "description": "각 동작 후 다음 스크린샷을 찍기 전까지 대기하는 시간입니다. 기본값 800."
@@ -29,10 +25,6 @@
     "headed": {
       "label": "Show browser window",
       "description": "Show the automated browser so you can follow its actions. Applies to new sessions; off runs without a visible window."
-    },
-    "maxSteps": {
-      "label": "Browser actions per run",
-      "description": "Maximum browser calls in one agent run. Closing remains available after the limit. Default 100."
     }
   },
   "desktopTitle": "Desktop automation"

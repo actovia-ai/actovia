@@ -19,16 +19,6 @@ const limits = [
     testId: TEST_IDS.philharmonicSettings.maxRunning
   },
   {
-    key: 'pmMaxToolCalls',
-    max: 500,
-    testId: TEST_IDS.philharmonicSettings.pmMaxToolCalls
-  },
-  {
-    key: 'staffMaxToolCalls',
-    max: 500,
-    testId: TEST_IDS.philharmonicSettings.staffMaxToolCalls
-  },
-  {
     key: 'failureLimit',
     max: 10,
     testId: TEST_IDS.philharmonicSettings.failureLimit

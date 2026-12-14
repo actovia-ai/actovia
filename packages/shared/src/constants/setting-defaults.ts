@@ -7,13 +7,11 @@
  */
 export const SETTING_DEFAULTS = {
   memory: { contextWindowPercent: 75, freshTailSize: 6 },
-  computerUse: { maxSteps: 25, settleMs: 800 },
+  computerUse: { settleMs: 800 },
   agents: { maxRunning: 2, keepAliveMinutes: 10 },
-  browserUse: { enabled: true, headed: false, maxSteps: 100 },
+  browserUse: { enabled: true, headed: false },
   philharmonic: {
     maxRunning: 2,
-    pmMaxToolCalls: 100,
-    staffMaxToolCalls: 80,
     failureLimit: 3,
     autoModelRouting: true
   },

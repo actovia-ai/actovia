@@ -12,10 +12,6 @@
     "loading": "Caricamento app…",
     "noAppFound": "Nessuna app trovata."
   },
-  "maxSteps": {
-    "label": "Passaggi massimi",
-    "description": "Numero massimo di osservazioni e azioni sul desktop per esecuzione dell’agente. Predefinito: 25."
-  },
   "settleDelay": {
     "label": "Ritardo di stabilizzazione (ms)",
     "description": "Attendi questo tempo dopo ogni azione prima dello screenshot successivo. Predefinito 800."
@@ -29,10 +25,6 @@
     "headed": {
       "label": "Show browser window",
       "description": "Show the automated browser so you can follow its actions. Applies to new sessions; off runs without a visible window."
-    },
-    "maxSteps": {
-      "label": "Browser actions per run",
-      "description": "Maximum browser calls in one agent run. Closing remains available after the limit. Default 100."
     }
   },
   "desktopTitle": "Desktop automation"

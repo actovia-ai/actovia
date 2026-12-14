@@ -496,17 +496,9 @@
       "label": "员工最大并发人数",
       "description": "所有群组共享此上限，包含 API 员工和编码员工；超出后排队等待。编码员工还受 下方编码 Agent 的并发限制约束。默认 2 人。"
     },
-    "pmMaxToolCalls": {
-      "label": "PM 每轮工具调用上限",
-      "description": "达到上限后暂停本轮，等待你的下一条消息。默认 100 次。"
-    },
-    "staffMaxToolCalls": {
-      "label": "员工每次任务工具调用上限",
-      "description": "限制 API 员工每次运行的工具调用次数。编码员工使用各自 CLI 的运行限制。默认 80 次。"
-    },
     "failureLimit": {
       "label": "重复失败上限",
-      "description": "同一操作连续失败，或 PM 在一轮中重复委派同一计划步骤达到上限时，停止并等待你的反馈。默认 3 次。"
+      "description": "工具反复失败、观察结果没有变化，或同一步骤反复委派失败时，尝试恢复或停止。默认 3。"
     },
     "autoModelRouting": {
       "label": "允许自动选择模型",

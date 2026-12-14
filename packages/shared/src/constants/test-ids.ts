@@ -131,7 +131,6 @@ export const TEST_IDS = {
   computerUse: {
     browserEnabled: 'computer-use.browser-enabled',
     browserHeaded: 'computer-use.browser-headed',
-    browserMaxSteps: 'computer-use.browser-max-steps',
     enableToggle: 'computer-use.enable-toggle',
     stopButton: 'computer-use.stop-button',
     continueButton: 'computer-use.continue-button'
@@ -150,8 +149,6 @@ export const TEST_IDS = {
   },
   philharmonicSettings: {
     maxRunning: 'philharmonic-settings.max-running',
-    pmMaxToolCalls: 'philharmonic-settings.pm-max-tool-calls',
-    staffMaxToolCalls: 'philharmonic-settings.staff-max-tool-calls',
     failureLimit: 'philharmonic-settings.failure-limit',
     autoModelRouting: 'philharmonic-settings.auto-model-routing'
   },

@@ -223,7 +223,7 @@ describe('runEmployeeLoop', () => {
     expect(output).toContain('[Blocked — question for PM]')
     expect(output).toContain('Which environment should I use?')
     expect(onBlocked).toHaveBeenCalledWith('Which environment should I use?')
-    await expect(finish()).resolves.toEqual({ action: 'end' })
+    expect(finish()).toEqual({ action: 'end' })
     await expect(gate({} as never)).resolves.toMatchObject({
       block: true,
       terminate: true

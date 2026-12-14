@@ -72,8 +72,6 @@ export const SETTINGS_SEARCH_KEYS: Partial<
   [SettingsLabel.Philharmonic]: [
     'philharmonic:runtimeSettings.limits',
     'philharmonic:runtimeSettings.maxRunning.label',
-    'philharmonic:runtimeSettings.pmMaxToolCalls.label',
-    'philharmonic:runtimeSettings.staffMaxToolCalls.label',
     'philharmonic:runtimeSettings.failureLimit.label',
     'philharmonic:runtimeSettings.autoModelRouting.label'
   ],

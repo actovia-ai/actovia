@@ -44,12 +44,7 @@ describe('computerUse namespace (en)', () => {
     })
   })
 
-  it('has the maxSteps and settleDelay keys', () => {
-    expect(computerUse.maxSteps).toMatchObject({
-      label: 'Max steps',
-      description:
-        'Maximum desktop observations and actions per agent run. Default 25.'
-    })
+  it('has the settleDelay keys', () => {
     expect(computerUse.settleDelay).toMatchObject({
       label: 'Settle delay (ms)',
       description:

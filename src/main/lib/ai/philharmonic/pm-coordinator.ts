@@ -80,7 +80,6 @@ import { runDelegatedTask } from './execution-engine'
 import { groupBriefTool, initializeGroupBrief } from './group-brief'
 import { askOwner } from './group-questions'
 import { PhilharmonicLcm } from './lcm'
-import { loopBudget } from './loop-budget'
 import { modelRouter } from './model-router'
 import { toPlanDto, toStepDto } from './plan-dto'
 import { writePlanMirror } from './plan-mirror'
@@ -99,6 +98,7 @@ import {
   createWaitForQuotaTool,
   quotaWaitRunAt
 } from './pm-tools'
+import { progressGuard } from './progress-guard'
 import { autoCreateEmployee, recruitmentModelOptions } from './recruit'
 import { createRoundRecorder } from './round-recorder'
 import { groupBeforeToolCall } from './sensitive-guard'
@@ -418,10 +418,11 @@ async function coordinate(args: RunPmArgs): Promise<void> {
     operationalNames.has(tool.name)
   )
   const recruitmentModels = recruitmentModelOptions(setting)
-  const delegationAttempts = new Map<string, number>()
+  const failedDelegations = new Map<string, number>()
+  const selfRunningSteps = new Set<string>()
   const router = modelRouter(setting, { model, apiKey })
   const controls = resolvePhilharmonicSettings(setting.agents)
-  const budget = loopBudget(controls.pmMaxToolCalls, controls.failureLimit)
+  const progress = progressGuard(controls.failureLimit)
   const tools: AgentTool[] = [
     groupBriefTool(conversationId),
     ...operationalTools,
@@ -514,6 +515,8 @@ async function coordinate(args: RunPmArgs): Promise<void> {
         output: output ?? undefined,
         note: note ?? undefined
       })
+      if (status === 'running') selfRunningSteps.add(stepId)
+      else if (status) selfRunningSteps.delete(stepId)
       workedOnPlan = true
       emit({
         type: 'plan_step_updated',
@@ -566,12 +569,21 @@ async function coordinate(args: RunPmArgs): Promise<void> {
       async ({ employeeId, instructions, stepId, mode = 'await', scope }) => {
         // A CLI that has rejected this employee's model starts no process.
         const blocked = quotaBlock(employeeId)
-        if (blocked) return blocked
+        if (blocked) return { error: blocked }
         const attemptKey = stepId || instructions.trim()
-        const attempts = delegationAttempts.get(attemptKey) ?? 0
+        const attempts = failedDelegations.get(attemptKey) ?? 0
         if (controls.failureLimit > 0 && attempts >= controls.failureLimit)
-          return `Not started: this step reached its limit of ${controls.failureLimit} delegations this round. Use your own tools to investigate or finish it if possible. Record the blocker and continue independent work.`
-        delegationAttempts.set(attemptKey, attempts + 1)
+          return {
+            error: `Not started: this step already had ${controls.failureLimit} unsuccessful delegations. Change the approach, record the blocker, or continue independent work.`
+          }
+        const recordDelegation = (blocked: boolean) => {
+          if (blocked)
+            failedDelegations.set(
+              attemptKey,
+              (failedDelegations.get(attemptKey) ?? 0) + 1
+            )
+          else failedDelegations.delete(attemptKey)
+        }
         if (roster.some((r) => r.id === employeeId)) await joinGroup(employeeId)
         if (stepId) await cancelQuotaWait(stepId)
         const childTask = await createTask({
@@ -596,6 +608,7 @@ async function coordinate(args: RunPmArgs): Promise<void> {
             await updateTask(childTask.id, { status: 'failed' })
             throw error
           })
+          selfRunningSteps.delete(stepId)
           workedOnPlan = true
           emit({
             type: 'plan_step_updated',
@@ -638,6 +651,7 @@ async function coordinate(args: RunPmArgs): Promise<void> {
           })
             .then(
               async ({ output, messageId, liveMessageId, blockedQuestion }) => {
+                recordDelegation(!!blockedQuestion)
                 if (!messageId)
                   await createConversationMessage({
                     id: liveMessageId,
@@ -683,6 +697,7 @@ async function coordinate(args: RunPmArgs): Promise<void> {
               }
             )
             .catch(async (err) => {
+              recordDelegation(true)
               if (stepId) {
                 const failed = await updateStep(stepId, { status: 'failed' })
                 emit({
@@ -746,8 +761,10 @@ async function coordinate(args: RunPmArgs): Promise<void> {
               })
             await mirrorActivePlan()
           }
-          return output
+          recordDelegation(!!blockedQuestion)
+          return blockedQuestion ? { error: output } : output
         } catch (err) {
+          recordDelegation(true)
           if (stepId) {
             const failed = await updateStep(stepId, { status: 'failed' })
             emit({
@@ -1132,7 +1149,7 @@ async function coordinate(args: RunPmArgs): Promise<void> {
         // Secrets outside Actovia: refused in a Group run (sensitive-guard.ts).
         beforeToolCall: async (context) =>
           Promise.resolve(
-            budget.before(context) ??
+            progress.before(context) ??
               groupBeforeToolCall(conversationId, workspace.dir)(context)
           ),
         afterToolCall: async (context, toolSignal) => {
@@ -1141,11 +1158,14 @@ async function coordinate(args: RunPmArgs): Promise<void> {
             { runKind: 'philharmonic-pm', conversationId, messageId },
             toolSignal ?? signal
           )
-          return budget.after(context)
         },
-        finishTurn: ({ message }) => {
-          stoppedNormally = message.stopReason === 'stop'
-          if (budget.reason) return { action: 'end' as const }
+        finishTurn: (turn) => {
+          stoppedNormally = turn.message.stopReason === 'stop'
+          return progress.finish(turn)
+        },
+        prepareNextTurn: ({ context }) => {
+          if (progress.reason) finalText = ''
+          return progress.nextTurn(context)
         },
         getSteeringMessages: () => Promise.resolve(ownerMessages()),
         getFollowUpMessages: async () => {
@@ -1153,6 +1173,7 @@ async function coordinate(args: RunPmArgs): Promise<void> {
           if (pending.length > 0) return pending
           if (
             stoppedNormally &&
+            !progress.reason &&
             workedOnPlan &&
             !continuedUnfinishedPlan &&
             !signal?.aborted
@@ -1315,11 +1336,33 @@ async function coordinate(args: RunPmArgs): Promise<void> {
     await closeAutomationTools(operationalTools)
   }
 
-  if (budget.reason) finalText = budget.reason
+  if (!finalText && progress.reason) finalText = progress.reason
   pmRunRegistry.closeSteering(conversationId)
   const final = await getActivePlanByConversationId(conversationId)
+  if (progress.reason && final?.plan.status === 'active') {
+    const interrupted = final.steps.filter(
+      (step) => step.status === 'running' && selfRunningSteps.has(step.id)
+    )
+    for (const step of interrupted) {
+      const updated = await updateStep(step.id, {
+        status: 'failed',
+        note: progress.reason
+      })
+      emit({
+        type: 'plan_step_updated',
+        conversationId,
+        stepId: step.id,
+        patch: {
+          status: updated.status,
+          note: updated.note,
+          completedAt: updated.completedAt?.toISOString() ?? null
+        }
+      })
+    }
+    if (interrupted.length > 0) await mirrorActivePlan()
+  }
   const finalOutput =
-    !budget.reason &&
+    !progress.reason &&
     (!final ||
       final.plan.status !== 'active' ||
       (final.steps.length > 0 &&

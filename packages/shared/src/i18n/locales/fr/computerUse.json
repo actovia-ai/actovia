@@ -12,10 +12,6 @@
     "loading": "Chargement des applications…",
     "noAppFound": "Aucune application trouvée."
   },
-  "maxSteps": {
-    "label": "Étapes maximales",
-    "description": "Nombre maximal d’observations et d’actions sur le bureau par exécution. Par défaut : 25."
-  },
   "settleDelay": {
     "label": "Délai de stabilisation (ms)",
     "description": "Attendre ce délai après chaque action avant la capture d'écran suivante. Par défaut 800."
@@ -29,10 +25,6 @@
     "headed": {
       "label": "Show browser window",
       "description": "Show the automated browser so you can follow its actions. Applies to new sessions; off runs without a visible window."
-    },
-    "maxSteps": {
-      "label": "Browser actions per run",
-      "description": "Maximum browser calls in one agent run. Closing remains available after the limit. Default 100."
     }
   },
   "desktopTitle": "Desktop automation"

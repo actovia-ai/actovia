@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next'
 
 import { Switch } from '@/components/ui/switch'
 
-import { LimitInput } from '../limit-input'
 import { SettingsRow, SettingsSection } from '../settings-row'
 
 export function BrowserUseSettings({ form }: { form: UseFormReturnType }) {
@@ -37,27 +36,6 @@ export function BrowserUseSettings({ form }: { form: UseFormReturnType }) {
           )}
         />
       ))}
-      <Controller
-        control={form.control}
-        name="computerUse.browser.maxSteps"
-        render={({ field, fieldState }) => (
-          <SettingsRow
-            label={t('browser.maxSteps.label')}
-            description={t('browser.maxSteps.description')}
-            error={fieldState.error}
-          >
-            <LimitInput
-              value={field.value}
-              fallback={SETTING_DEFAULTS.browserUse.maxSteps}
-              max={500}
-              onChange={field.onChange}
-              onBlur={field.onBlur}
-              label={t('browser.maxSteps.label')}
-              testId={TEST_IDS.computerUse.browserMaxSteps}
-            />
-          </SettingsRow>
-        )}
-      />
     </SettingsSection>
   )
 }

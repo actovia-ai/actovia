@@ -99,14 +99,13 @@ settingsRouter.post('/', async (c) => {
     const stored = (await getSettings()).agents
     payload.agents = {
       ...payload.agents,
-      philharmonic:
+      philharmonic: validateSchema(
+        PhilharmonicSettingsSchema.nullish(),
         payload.agents.philharmonic === undefined
           ? stored?.philharmonic
-          : validateSchema(
-              PhilharmonicSettingsSchema.nullish(),
-              payload.agents.philharmonic,
-              'Invalid Philharmonic settings'
-            ),
+          : payload.agents.philharmonic,
+        'Invalid Philharmonic settings'
+      ),
       defaultEmployeesCreated: stored?.defaultEmployeesCreated
     } as never
   }
@@ -114,16 +113,17 @@ settingsRouter.post('/', async (c) => {
   // Older clients do not know these nested controls; unrelated saves retain them.
   if (payload.computerUse && typeof payload.computerUse === 'object') {
     const stored = (await getSettings()).computerUse
+    const { maxSteps: _legacyMaxSteps, ...computerUse } =
+      payload.computerUse as typeof payload.computerUse & { maxSteps?: unknown }
     payload.computerUse = {
-      ...payload.computerUse,
-      browser:
-        payload.computerUse.browser === undefined
+      ...computerUse,
+      browser: validateSchema(
+        BrowserUseSchema.nullish(),
+        computerUse.browser === undefined
           ? stored?.browser
-          : validateSchema(
-              BrowserUseSchema.nullish(),
-              payload.computerUse.browser,
-              'Invalid browser settings'
-            )
+          : computerUse.browser,
+        'Invalid browser settings'
+      )
     }
   }
 

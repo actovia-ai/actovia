@@ -50,8 +50,7 @@ function ComputerUseExample() {
       computerUse: {
         enabled: true,
         targetAllowlist: ['Notes', 'Calendar'],
-        maxSteps: 25,
-        browser: { enabled: true, headed: false, maxSteps: 100 }
+        browser: { enabled: true, headed: false }
       }
     }
   })

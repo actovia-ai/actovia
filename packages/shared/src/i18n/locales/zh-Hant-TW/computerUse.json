@@ -12,10 +12,6 @@
     "loading": "正在載入應用程式…",
     "noAppFound": "找不到應用程式。"
   },
-  "maxSteps": {
-    "label": "最大步驟數",
-    "description": "每次員工執行的桌面觀察與操作上限，預設 25 次。"
-  },
   "settleDelay": {
     "label": "穩定延遲（毫秒）",
     "description": "每個動作後等待此時間再擷取下一張螢幕截圖。預設為 800。"
@@ -29,10 +25,6 @@
     "headed": {
       "label": "Show browser window",
       "description": "Show the automated browser so you can follow its actions. Applies to new sessions; off runs without a visible window."
-    },
-    "maxSteps": {
-      "label": "Browser actions per run",
-      "description": "Maximum browser calls in one agent run. Closing remains available after the limit. Default 100."
     }
   },
   "desktopTitle": "Desktop automation"

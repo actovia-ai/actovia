@@ -14,14 +14,15 @@ describe('computer use schema', () => {
     })
   })
 
-  it('ComputerUseSchema keeps provided enabled + maxSteps', () => {
-    const parsed = ComputerUseSchema.parse({ enabled: true, maxSteps: 40 })
+  it('drops retired step limits from existing desktop and browser settings', () => {
+    const parsed = ComputerUseSchema.parse({
+      enabled: true,
+      maxSteps: 40,
+      browser: { enabled: false, headed: true, maxSteps: 80 }
+    })
+    expect(parsed).not.toHaveProperty('maxSteps')
     expect(parsed.enabled).toBe(true)
-    expect(parsed.maxSteps).toBe(40)
-  })
-
-  it('ComputerUseSchema rejects an out-of-range maxSteps', () => {
-    expect(() => ComputerUseSchema.parse({ maxSteps: 101 })).toThrow()
+    expect(parsed.browser).toEqual({ enabled: false, headed: true })
   })
 
   it('SettingsSchema accepts a computerUse block', () => {

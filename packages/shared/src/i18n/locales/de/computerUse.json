@@ -12,10 +12,6 @@
     "loading": "Apps werden geladen…",
     "noAppFound": "Keine App gefunden."
   },
-  "maxSteps": {
-    "label": "Max. Schritte",
-    "description": "Maximale Anzahl von Desktop-Beobachtungen und Aktionen pro Agentenlauf. Standard: 25."
-  },
   "settleDelay": {
     "label": "Beruhigungspause (ms)",
     "description": "So lange nach jeder Aktion warten, bevor der nächste Screenshot gemacht wird. Standard: 800."
@@ -29,10 +25,6 @@
     "headed": {
       "label": "Show browser window",
       "description": "Show the automated browser so you can follow its actions. Applies to new sessions; off runs without a visible window."
-    },
-    "maxSteps": {
-      "label": "Browser actions per run",
-      "description": "Maximum browser calls in one agent run. Closing remains available after the limit. Default 100."
     }
   },
   "desktopTitle": "Desktop automation"

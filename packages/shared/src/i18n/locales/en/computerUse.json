@@ -12,10 +12,6 @@
     "loading": "Loading apps…",
     "noAppFound": "No app found."
   },
-  "maxSteps": {
-    "label": "Max steps",
-    "description": "Maximum desktop observations and actions per agent run. Default 25."
-  },
   "settleDelay": {
     "label": "Settle delay (ms)",
     "description": "Wait this long after each action before the next screenshot. Default 800."
@@ -29,10 +25,6 @@
     "headed": {
       "label": "Show browser window",
       "description": "Show the automated browser so you can follow its actions. Applies to new sessions; off runs without a visible window."
-    },
-    "maxSteps": {
-      "label": "Browser actions per run",
-      "description": "Maximum browser calls in one agent run. Closing remains available after the limit. Default 100."
     }
   },
   "desktopTitle": "Desktop automation"
