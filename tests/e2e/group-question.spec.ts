@@ -34,14 +34,10 @@ test('the PM’s question is saved in the group, answered from its card', async 
   await composer.fill(FAUX_GROUP_QUESTION)
   await composer.press('Enter')
 
-  const liveThinking = mainWindow.getByTestId(
-    TEST_IDS.philharmonic.liveThinkingToggle
-  )
-  await expect(liveThinking).toBeVisible()
-  await liveThinking.click()
-  await expect(liveThinking).toHaveAttribute('aria-expanded', 'true')
-
   const card = mainWindow.getByTestId(TEST_IDS.philharmonic.questionCard)
+  // The faux PM can finish before a transient streaming activity row paints.
+  // The pending question is actionable directly in the settled transcript.
+  await expect(card).toBeVisible()
   await expect(card).toHaveAttribute('data-status', 'pending')
   await expect(card).toContainText(FAUX_GROUP_QUESTION_ASKED)
   await expect(
