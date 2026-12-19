@@ -155,6 +155,8 @@ function respondToChatCall(ctx: Transcript): AssistantMessage {
     return fauxAssistantMessage(
       [
         fauxToolCall('escalateToUser', {
+          reason: 'owner_decision',
+          evidence: 'The owner explicitly asked to choose the target branch.',
           question: FAUX_GROUP_QUESTION_ASKED,
           options: ['main', 'dev']
         })
