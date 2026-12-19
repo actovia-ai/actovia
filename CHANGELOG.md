@@ -1,3 +1,19 @@
+# [2.13.0](https://github.com/actovia-ai/actovia/compare/v2.12.0...v2.13.0) (2026-12-19)
+
+### Bug Fixes
+
+* **ci:** run semantic-release on Node 26 and stabilize group question E2E ([2dade7c](https://github.com/actovia-ai/actovia/commit/2dade7c083a594b5b8966fd3689003bc1eeba4d7))
+* **philharmonic:** keep actionable work moving without escalation ([f0ee310](https://github.com/actovia-ai/actovia/commit/f0ee3105fffba82dc77278a626deb2f6d0d3cc6f))
+* **philharmonic:** stop stalled runs instead of capping tool calls ([cdabdf4](https://github.com/actovia-ai/actovia/commit/cdabdf421eff6a5730a0adc262b56627866ba838))
+
+### Features
+
+* add Interactive UI and Amazon Bedrock ([3f3868b](https://github.com/actovia-ai/actovia/commit/3f3868b8584e4a12b9a727e9e85ede28e5253175))
+* enhance memory retrieval, maps and chat experiences ([6fd373d](https://github.com/actovia-ai/actovia/commit/6fd373d930b602b90d04eb06ab5d98d0a9b9974c))
+* expand Interactive UI and improve chat workflows ([2fcdbf6](https://github.com/actovia-ai/actovia/commit/2fcdbf6097315f339016b9d93d1afef853e5c8a3))
+* expand MCP discovery and refine desktop chat ([e331947](https://github.com/actovia-ai/actovia/commit/e33194726de311297f3affa1642a00ec6e3ffea4))
+* refine Interactive UI and desktop chat presentation ([42f8ac1](https://github.com/actovia-ai/actovia/commit/42f8ac1ee211490faa018e10c12bc469325b1410))
+
 # [2.12.0](https://github.com/actovia-ai/actovia/compare/v2.11.0...v2.12.0) (2026-11-30)
 
 
