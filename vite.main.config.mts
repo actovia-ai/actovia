@@ -64,6 +64,8 @@ export default defineConfig({
         // it external also keeps it out of the boot path.
         '@duckdb/node-api',
         '@duckdb/node-bindings',
+        // PDF attachments use PDF.js' worker and its native canvas dependency.
+        'pdf-parse',
         // resvg's WebAssembly build (the Philharmonic avatar PNGs,
         // ai/philharmonic/avatar-image.ts): its `index_bg.wasm` is read from
         // the real package at runtime, so the package stays in node_modules.

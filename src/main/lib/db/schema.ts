@@ -782,6 +782,30 @@ export const memory = pgTable('memory', {
   isActive: boolean('isActive').default(true)
 })
 
+// A memory remains independently editable after its original chat is gone.
+// Only the links to the transcript disappear when a source is deleted.
+export const memoryReference = pgTable(
+  'memory_reference',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    memoryId: uuid('memoryId')
+      .notNull()
+      .references(() => memory.id, { onDelete: 'cascade' }),
+    chatId: uuid('chatId')
+      .notNull()
+      .references(() => chat.id, { onDelete: 'cascade' }),
+    messageId: uuid('messageId').references(() => message.id, {
+      onDelete: 'cascade'
+    }),
+    detailIndex: integer('detailIndex')
+  },
+  (table) => [
+    index('memory_reference_memory_idx').on(table.memoryId),
+    index('memory_reference_chat_idx').on(table.chatId),
+    index('memory_reference_message_idx').on(table.messageId)
+  ]
+)
+
 // Written whenever a memory is surfaced into a chat — powers "why did it say
 // that" traces and an age-out policy. `runId`/`key`/`section` (migration
 // 0009) let a chat announce which memories a specific run used and keep

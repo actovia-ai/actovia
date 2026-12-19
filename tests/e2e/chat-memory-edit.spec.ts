@@ -108,12 +108,24 @@ test.describe('editing memory from the chat', () => {
     await expect(composer).toBeFocused()
     await expect(composer).toHaveValue(/is wrong: $/u)
 
-    // "Open in Settings" lands on the Memory page.
+    // "Open in Settings" opens the manager on arrival.
+    const chatUrl = mainWindow.url()
     await trigger.click()
     await mainWindow
       .getByTestId(TEST_IDS.chat.usedMemories.openSettings)
       .click()
     await expect(mainWindow).toHaveURL(/tab=memory/u)
+    const manager = mainWindow.getByRole('dialog', { name: 'Stored memories' })
+    await expect(
+      manager.getByText(MEMORY_USAGE_SEED.key, { exact: true })
+    ).toBeVisible()
+    await mainWindow.keyboard.press('Escape')
+    await expect(manager).toHaveCount(0)
+    await expect(
+      mainWindow.getByTestId(TEST_IDS.memorySettings.manage)
+    ).toBeVisible()
+    await mainWindow.goBack()
+    await expect(mainWindow).toHaveURL(chatUrl)
   })
 
   test('Settings → Memory: a failed list read offers Retry, and Retry reads again', async ({
@@ -131,6 +143,7 @@ test.describe('editing memory from the chat', () => {
         : route.fallback()
     )
     await openSettings(mainWindow, 'Memory')
+    await mainWindow.getByTestId(TEST_IDS.memorySettings.manage).click()
 
     const retry = mainWindow.getByTestId(TEST_IDS.memorySettings.retry)
     await expect(retry).toBeVisible({ timeout: 15_000 })

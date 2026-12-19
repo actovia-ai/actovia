@@ -83,6 +83,7 @@ vi.mock('@main/lib/chat/sources', () => ({
 }))
 vi.mock('@main/lib/db/queries', () => ({
   deleteChatById: vi.fn(async () => {}),
+  getLinkedMemories: vi.fn(async () => []),
   getChatById: vi.fn(async () => null),
   getMessagesByChatId: vi.fn(async () => []),
   saveChat: vi.fn(async () => {}),
@@ -262,6 +263,18 @@ describe('POST /api/v1/chat', () => {
     await response.text()
     expect(getSystemPrompt).toHaveBeenCalledWith(
       expect.objectContaining({ interactiveUI: 6, followUps: true })
+    )
+  })
+
+  it('negotiates V8 data interaction only for advertising clients', async () => {
+    const response = await postChat({
+      interactiveUI: 3,
+      interactiveUILayers: true,
+      interactiveUIData: true
+    })
+    await response.text()
+    expect(getSystemPrompt).toHaveBeenCalledWith(
+      expect.objectContaining({ interactiveUI: 8 })
     )
   })
 
@@ -542,6 +555,26 @@ describe('DELETE /api/v1/chat/:id', () => {
     expect(res.status).toBe(200)
     expect(vi.mocked(deleteChatById)).toHaveBeenCalledWith({ id: CHAT_ID })
     expect(removeChatMediaMock).toHaveBeenCalledWith(CHAT_ID)
+  })
+
+  it('discards linked memory only when the user selected that option', async () => {
+    const { deleteChatById, getLinkedMemories } =
+      await import('@main/lib/db/queries')
+    vi.mocked(getLinkedMemories).mockResolvedValueOnce([
+      { id: 'memory-1', key: 'Trip', shared: true }
+    ])
+    const preview = await buildApp().request(`/${CHAT_ID}/linked-memories`)
+    expect(await preview.json()).toEqual([
+      { id: 'memory-1', key: 'Trip', shared: true }
+    ])
+    const res = await buildApp().request(`/${CHAT_ID}?deleteMemories=true`, {
+      method: 'DELETE'
+    })
+    expect(res.status).toBe(200)
+    expect(vi.mocked(deleteChatById)).toHaveBeenCalledWith({
+      id: CHAT_ID,
+      deleteMemories: true
+    })
   })
 })
 

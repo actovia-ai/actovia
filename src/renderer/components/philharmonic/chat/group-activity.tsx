@@ -17,7 +17,6 @@ import {
 import { toolLabel } from '@/lib/tool-label'
 import { getGroupToolResults } from '@/services/philharmonic-chat'
 
-import { AgentCardView } from './agent-card'
 import { BubbleMarkdown } from './bubble-markdown'
 import type { BubbleModel } from './group-message-bubble'
 
@@ -30,8 +29,7 @@ export function GroupActivity({
   agentsById?: Record<string, { name: string }>
 }) {
   const { t } = useTranslation('philharmonic')
-  const [expanded, setOpen] = useState(false)
-  const open = expanded || bubble.agentCard?.state === 'blocked'
+  const [open, setOpen] = useState(false)
   const live = bubble.toolCards ?? []
   const last = live.at(-1)
   const label = (card: NonNullable<BubbleModel['toolCards']>[number]) =>
@@ -74,13 +72,6 @@ export function GroupActivity({
               {bubble.streaming && bubble.text && (
                 <BubbleMarkdown text={bubble.text} className="text-ui" />
               )}
-              {bubble.agentCard && (
-                <AgentCardView
-                  card={bubble.agentCard}
-                  messageId={bubble.messageId}
-                  superseded={bubble.agentCardSuperseded ?? false}
-                />
-              )}
               {live.map((card, index) => {
                 const result = card.result as
                   | { error?: unknown; command?: string; stdout?: string }
@@ -110,7 +101,6 @@ export function GroupActivity({
               })}
               {!bubble.streaming &&
                 bubble.role === 'employee' &&
-                !bubble.agentCard &&
                 bubble.conversationId && (
                   <SavedActivity
                     conversationId={bubble.conversationId}

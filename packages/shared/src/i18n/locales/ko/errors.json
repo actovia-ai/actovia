@@ -27,7 +27,7 @@
     "CONFIG_MISSING_CHAT_MODEL": "채팅 모델이 없습니다. 설정에서 채팅 모델을 구성해 주세요.",
     "CONFIG_MISSING_PROVIDER": "선택된 AI 제공자가 없습니다. 설정 → AI 제공자에서 제공자를 선택해 주세요.",
     "CONFIG_MISSING_BRAVE": "웹 검색을 사용하려면 Brave Search API 키가 필요합니다. 설정 → 웹 검색에서 구성해 주세요.",
-    "CONFIG_MISSING_S3": "S3 설정이 완료되지 않았습니다. 설정에서 AWS 자격 증명을 구성해 주세요.",
+    "CONFIG_MISSING_S3": "S3 설정이 완료되지 않았습니다. 설정에서 S3 자격 증명을 구성해 주세요.",
     "CONFIG_MISSING_S3_BUCKET": "S3 버킷이 구성되지 않았습니다. 설정을 확인해 주세요.",
     "CONFIG_MISSING_API_KEY": "{{label}}이(가) 구성되지 않았습니다. 채팅 전에 설정 → AI 제공자에서 추가해 주세요.",
     "CONFIG_INVALID": "설정이 올바르지 않습니다. 설정을 확인해 주세요.",

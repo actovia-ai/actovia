@@ -2,23 +2,17 @@ import { expect, test } from '@playwright/test'
 
 import { TEST_IDS } from '../../packages/shared/src/constants/test-ids'
 
-test('loads the bundled Noto Sans SC font for Latin and Chinese', async ({
+test('uses the system font stack for Latin and Chinese text', async ({
   page
 }) => {
   await page.goto('/__test/settings?reading')
-  const font = await page.evaluate(async () => {
-    const loadedFaces = await document.fonts.load(
-      '400 14px "Noto Sans SC Variable"',
-      'Actovia 中文'
-    )
-    return {
-      family: getComputedStyle(document.body).fontFamily,
-      loadedFamilies: loadedFaces.map((face) => face.family)
-    }
+  const fontFamily = await page.evaluate(() => {
+    return getComputedStyle(document.body).fontFamily
   })
 
-  expect(font.family).toContain('"Noto Sans SC Variable"')
-  expect(font.loadedFamilies).toContain('Noto Sans SC Variable')
+  expect(fontFamily).toContain('ui-sans-serif')
+  expect(fontFamily).toContain('PingFang SC')
+  expect(fontFamily).toContain('sans-serif')
 })
 
 test('renders a visible space after half-width punctuation in chat prose', async ({
@@ -90,10 +84,10 @@ test('desktop controls suppress selection while editable fields and chat text st
     document.documentElement.dataset.actoviaClient = 'desktop'
   })
   await page
-    .getByText('正文使用 Noto Sans SC。', { exact: false })
+    .getByText('正文使用系统字体。', { exact: false })
     .first()
     .click({ clickCount: 3, position: { x: 24, y: 12 } })
-  await expect.poll(selection).toContain('正文使用 Noto Sans SC。')
+  await expect.poll(selection).toContain('正文使用系统字体。')
   await page
     .getByText('参考这份修改，帮我检查代码变更和排版。')
     .click({ clickCount: 3 })

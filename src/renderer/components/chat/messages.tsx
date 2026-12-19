@@ -13,12 +13,14 @@ import type {
   TimelineStep,
   TurnBlock
 } from '@actovia/shared/types/chat'
+import { isChatFilePart } from '@actovia/shared/types/chat'
 import type { ChatPageQuestion } from '@actovia/shared/types/chat-page'
+import type { ChatHistorySource } from '@actovia/shared/types/chat-search'
 import { splitFollowUps } from '@actovia/shared/types/interactive'
 import type { WebSearchResult } from '@actovia/shared/types/web-search'
 import { isLocked, runAttemptInfos } from '@actovia/shared/utils/attempts'
 import { splitThinkingTagsInContent } from '@actovia/shared/utils/thinking-tags'
-import { ArrowDownIcon } from '@hugeicons/core-free-icons'
+import { ArrowDownIcon, File01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -161,6 +163,10 @@ const UserSegment = memo(function UserSegment({
 }) {
   // Pictures alone: no empty bubble under them.
   const text = userMessageText(message)
+  const files =
+    message.role === 'user' && Array.isArray(message.content)
+      ? message.content.filter(isChatFilePart)
+      : []
   return (
     <div
       data-user-msg-id={message.id}
@@ -170,6 +176,23 @@ const UserSegment = memo(function UserSegment({
         fresh && ENTER_UP
       )}
     >
+      {files.length > 0 && (
+        <ul className="mb-3 flex max-w-full flex-wrap justify-end gap-2">
+          {files.map(({ file }, index) => (
+            <li
+              key={index}
+              className="bg-muted flex max-w-64 min-w-0 items-center gap-2 rounded-lg px-3 py-2 text-sm"
+              title={file.name}
+            >
+              <HugeiconsIcon
+                icon={File01Icon}
+                className="text-muted-foreground size-4 shrink-0"
+              />
+              <span className="truncate">{file.name}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       <UserImages message={message} />
       {text.trim() !== '' && <UserBubble text={text} />}
     </div>
@@ -202,6 +225,7 @@ function getToolCallPreview(
       return cmd ? { text: label, codeArgument: cmd } : { text: label }
     }
     case TOOL_NAMES.webSearch:
+    case TOOL_NAMES.searchChatHistory:
       return withInline(label, pick('query'))
     case TOOL_NAMES.webFetch:
       return withInline(label, pick('url'))
@@ -465,6 +489,22 @@ function buildAssistantTurn(
           text: errorText,
           isError: true,
           toolName: toolResult.toolName
+        })
+      }
+
+      if (
+        toolResult.toolName === TOOL_NAMES.searchChatHistory &&
+        !toolResult.isError &&
+        Array.isArray(toolResult.details)
+      ) {
+        const results = toolResult.details as ChatHistorySource[]
+        steps.push({
+          type: 'toolResult',
+          text: i18n.t('chat:thinkingTimeline.searchResultCount', {
+            count: results.length
+          }),
+          toolName: toolResult.toolName,
+          chatHistoryResults: results
         })
       }
 

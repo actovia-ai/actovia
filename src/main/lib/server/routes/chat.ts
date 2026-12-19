@@ -1,5 +1,6 @@
 import {
   COMPOSE_UI_VERSION,
+  DATA_UI_VERSION,
   ICON_UI_VERSION,
   LAYERS_UI_VERSION,
   MARKUP_UI_VERSION,
@@ -19,6 +20,7 @@ import type {
   ChatUserMessage,
   ToolNotice
 } from '@actovia/shared/types/chat'
+import { isChatFilePart } from '@actovia/shared/types/chat'
 import { runAttemptInfos, runsForContext } from '@actovia/shared/utils/attempts'
 import type { Message } from '@earendil-works/pi-ai'
 import { Hono } from 'hono'
@@ -36,7 +38,11 @@ import {
   loadRelevantMemories,
   loadRunMemoryBlocks
 } from '../../ai/memory/manager'
-import { formatRunMemory, withRunMemory } from '../../ai/memory/run-memory'
+import {
+  formatRunMemory,
+  NO_RUN_MEMORY,
+  withRunMemory
+} from '../../ai/memory/run-memory'
 import {
   buildPersonalityPrompt,
   deepResearchBootPrompt,
@@ -52,6 +58,7 @@ import {
 } from '../../ai/utils/chat-message-util'
 import { withFittedImages } from '../../ai/utils/image-fit'
 import { countInteractiveUIOutput } from '../../ai/utils/interactive-ui-output'
+import { resolveChatAttachments } from '../../chat/attachments'
 import {
   chooseAttempt,
   getChatAttempts,
@@ -67,6 +74,7 @@ import { highestSourceRank } from '../../chat/sources'
 import type { MemoryRow } from '../../db/memory-queries'
 import {
   deleteChatById,
+  getLinkedMemories,
   getChatById,
   getChatContextSnapshot,
   getMessagesByChatId,
@@ -249,10 +257,12 @@ chat.get('/:id', async (c) => {
 })
 
 chat.post('/', async (c) => {
+  const requestStarted = performance.now()
   const {
     id,
     message,
     messages,
+    files,
     advancedTools,
     mcpServerIds,
     reasoningEffort,
@@ -262,6 +272,7 @@ chat.post('/', async (c) => {
     interactiveUIChartSeries,
     interactiveUIComposition,
     interactiveUILayers,
+    interactiveUIData,
     interactiveUIIllustrations,
     followUps
   } = validateSchema(
@@ -293,6 +304,25 @@ chat.post('/', async (c) => {
     attempt: _clientAttempt,
     ...prompt
   } = last as ChatUserMessage
+  if (
+    Array.isArray(prompt.content) &&
+    prompt.content.some(
+      (part) =>
+        isChatFilePart(part) && part.file.contentType.startsWith('video/')
+    ) &&
+    !model.input.includes('image')
+  ) {
+    throw new ValidationError(
+      ErrorCode.VALIDATION_FAILED,
+      'Video attachments require a model that accepts images.'
+    )
+  }
+  const content = await resolveChatAttachments(
+    prompt.content,
+    files ?? [],
+    setting,
+    c.req.raw.signal
+  )
   // Resolved to the group's first run (404 before anything is written).
   const regenerateOf = requestedGroup
     ? await resolveRegenerateGroup(id, requestedGroup)
@@ -304,6 +334,7 @@ chat.post('/', async (c) => {
   const userMessage: ChatUserMessage = withRunId(
     withFittedImages({
       ...(regenerateOf ? { ...prompt, alternateOf: regenerateOf } : prompt),
+      content,
       timestamp: Date.now()
     }),
     last.id
@@ -462,7 +493,8 @@ chat.post('/', async (c) => {
   // Each run's memory goes before its question, never into the system prompt:
   // chosen afresh for every message, it changed the system prompt every time,
   // and with it the whole cached prefix (`run-memory.ts`).
-  const thisRunMemory = formatRunMemory(memoryRows)
+  const noRunMemory = memoryUseInChat && !isDeepResearch ? NO_RUN_MEMORY : ''
+  const thisRunMemory = formatRunMemory(memoryRows) || noRunMemory
   const promptWithMemory = withRunMemory(userMessage, thisRunMemory)
 
   const tools = bindCallingTools({
@@ -472,6 +504,7 @@ chat.post('/', async (c) => {
     apiKey,
     mcpTools,
     chatId: id,
+    runId: userMessage.id,
     sourceRankBase,
     interactive: !c.get('scheduled')
   })
@@ -484,13 +517,14 @@ chat.post('/', async (c) => {
     : assembledContext.messages
   const contextMessages = aged.map((m, i) => {
     const head = heads[i]
-    return head ? withRunMemory(m, runMemory.get(head) ?? '') : m
+    return head ? withRunMemory(m, runMemory.get(head) ?? noRunMemory) : m
   })
   const personalityPrompt = buildPersonalityPrompt(setting)
   const skillsIndex = await getActiveSkillsIndex()
   let requestedUI = interactiveUI
   if (interactiveUI === MEDIA_UI_VERSION) {
-    if (interactiveUILayers) requestedUI = LAYERS_UI_VERSION
+    if (interactiveUIData) requestedUI = DATA_UI_VERSION
+    else if (interactiveUILayers) requestedUI = LAYERS_UI_VERSION
     else if (interactiveUIComposition) requestedUI = COMPOSE_UI_VERSION
     else if (interactiveUIChartSeries) requestedUI = SERIES_UI_VERSION
     else if (interactiveUIIcons) requestedUI = ICON_UI_VERSION
@@ -529,7 +563,7 @@ chat.post('/', async (c) => {
     tools,
     memoryTexts: [
       thisRunMemory,
-      ...heads.map((head) => (head ? (runMemory.get(head) ?? '') : ''))
+      ...heads.map((head) => (head ? (runMemory.get(head) ?? noRunMemory) : ''))
     ],
     messages: [...contextMessages, promptWithMemory],
     kinds: [...assembledContext.kinds, 'message']
@@ -592,6 +626,7 @@ chat.post('/', async (c) => {
         })
       }
       try {
+        let firstTextLogged = false
         const events = runAgent({
           chatId: id,
           // The kernel's copy carries this run's memory; the row saved and the
@@ -606,10 +641,26 @@ chat.post('/', async (c) => {
           signal: c.req.raw.signal,
           approvalTimeoutMs: c.get('scheduled') ? 0 : undefined,
           disabledTools,
-          workspaceDir: getChatWorkspaceDir(id)
+          workspaceDir: getChatWorkspaceDir(id),
+          historyQuery: getTextFromMessage(userMessage),
+          historyReferences: memoryRows.flatMap((row) => row.references ?? [])
         })
         for await (const event of events) {
           recorder.observe(event)
+          if (
+            !firstTextLogged &&
+            (event.type === 'message_update' || event.type === 'message_end') &&
+            event.message.content.some(
+              (part) => part.type === 'text' && part.text.trim()
+            )
+          ) {
+            firstTextLogged = true
+            logger.info('chat', 'First response text', {
+              runId: event.runId,
+              model: event.message.model,
+              durationMs: Math.round(performance.now() - requestStarted)
+            })
+          }
           switch (event.type) {
             case 'message_update':
               // Coalesced, not sent per delta — see STREAM_FLUSH_INTERVAL_MS.
@@ -659,7 +710,8 @@ chat.post('/', async (c) => {
                 interactiveUICapability === ICON_UI_VERSION ||
                 interactiveUICapability === SERIES_UI_VERSION ||
                 interactiveUICapability === COMPOSE_UI_VERSION ||
-                interactiveUICapability === LAYERS_UI_VERSION
+                interactiveUICapability === LAYERS_UI_VERSION ||
+                interactiveUICapability === DATA_UI_VERSION
               ) {
                 const { valid, invalid } = countInteractiveUIOutput(
                   event.messages
@@ -759,11 +811,25 @@ chat.post('/', async (c) => {
   })
 })
 
+chat.get('/:id/linked-memories', async (c) => {
+  const id = validateSchema(
+    z.uuid(),
+    getRequiredParam(c, 'id'),
+    'Chat ID must be a uuid'
+  )
+  const linked = await handleDatabaseOperation(
+    () => getLinkedMemories(id),
+    'Failed to load linked memories'
+  )
+  return successResponse(c, linked)
+})
+
 chat.delete('/:id', async (c) => {
   const id = getRequiredParam(c, 'id')
+  const deleteMemories = c.req.query('deleteMemories') === 'true'
 
   await handleDatabaseOperation(
-    () => deleteChatById({ id }),
+    () => deleteChatById({ id, ...(deleteMemories ? { deleteMemories } : {}) }),
     'Failed to delete chat'
   )
 

@@ -67,7 +67,7 @@ export const UserBubble = memo(function UserBubble({ text }: { text: string }) {
     <div
       data-askable=""
       data-answer={answer?.block}
-      className="bg-bubble text-foreground text-chat max-w-[85%] rounded-2xl rounded-br-sm px-4 py-2.5 leading-[1.7] wrap-break-word [--muted-foreground:var(--bubble-muted-foreground)]"
+      className="bg-bubble text-foreground text-chat max-w-[85%] rounded-2xl rounded-br-sm px-4 py-2.5 leading-[1.7] wrap-break-word [--foreground:var(--bubble-foreground)] [--muted-foreground:var(--bubble-muted-foreground)]"
     >
       <div
         ref={contentRef}

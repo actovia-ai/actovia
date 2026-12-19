@@ -168,7 +168,16 @@
     "copyMarkdownTitle": "해당 날짜를 마크다운으로 복사",
     "openFullscreen": "전체 화면으로 열기",
     "closeFullscreen": "전체 화면 닫기",
-    "placeCount_other": "장소 {{count}}곳"
+    "recenter": "지도에서 일정 중앙에 표시",
+    "zoomIn": "확대",
+    "zoomOut": "축소",
+    "placeCount_other": "장소 {{count}}곳",
+    "view2D": "2D 지도로 전환",
+    "view3D": "3D 지도로 전환",
+    "playTour": "여행 일정 투어 재생",
+    "stopTour": "여행 일정 투어 중지",
+    "loading3D": "3D 지도 로딩 중…",
+    "unavailable3D": "3D 지도를 사용할 수 없어 2D로 전환했습니다."
   },
   "placeDetail": {
     "goToPhotoAriaLabel": "사진 {{index}}로 이동",
@@ -283,7 +292,12 @@
     },
     "deleteDialog": {
       "title": "채팅을 삭제하시겠습니까?",
-      "description": "<strong>{{title}}</strong>이(가) 삭제됩니다."
+      "description": "<strong>{{title}}</strong>이(가) 삭제됩니다.",
+      "linkedMemories": "관련 메모리 ({{count}}개)",
+      "keepMemories": "메모리 유지",
+      "deleteMemories": "관련 메모리도 삭제",
+      "sharedMemories": "이 중 {{count}}개는 다른 채팅에도 연결되어 있습니다. 이 메모리도 삭제됩니다.",
+      "linkedMemoryLoadFailed": "관련 메모리를 확인할 수 없습니다. 이 채팅을 삭제해도 메모리는 유지됩니다."
     },
     "search": {
       "title": "채팅 검색",

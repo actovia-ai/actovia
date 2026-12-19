@@ -1,9 +1,11 @@
+import { TOOL_NAMES } from '@actovia/shared/constants/tool-names'
 import type {
   ChatAssistantMessage,
   ChatMessage,
   ChatToolResultMessage,
   ChatUserMessage
 } from '@actovia/shared/types/chat'
+import type { MemoryReference } from '@actovia/shared/types/memory'
 import { splitThinkingTagsInContent } from '@actovia/shared/utils/thinking-tags'
 import {
   Agent,
@@ -25,6 +27,7 @@ import {
   extractToolErrorMessage,
   isEmptyAssistantTurn
 } from '../../server/routes/chat-errors'
+import { prepareHistoryLookup } from '../memory/history-prefetch'
 import { withBareImages } from '../utils/image-data'
 import { logToolFailure } from '../utils/log-tool-failure'
 import { declinedReason, refusedReason, sensitiveTarget } from './approval'
@@ -60,6 +63,9 @@ export interface RunInput {
   workspaceDir?: string
   /** How long a call waits for approval before it is declined (tests). */
   approvalTimeoutMs?: number
+  /** Actual question before memory blocks, for bounded local past-chat recall. */
+  historyQuery?: string
+  historyReferences?: MemoryReference[]
 }
 
 // `system` too: since pi 1.0 the transcript's system messages carry the
@@ -100,6 +106,28 @@ export async function* runAgent(input: RunInput): AsyncIterable<KernelEvent> {
   /** Calls the user declined (or that timed out / were stopped), with the text the model reads. */
   const declined = new Map<string, string>()
   let failure: string | null = null
+  const historyTool = input.tools.find(
+    (tool) => tool.name === TOOL_NAMES.searchChatHistory
+  )
+  const initialHistory =
+    historyTool &&
+    input.historyQuery &&
+    !input.disabledTools?.has(historyTool.name)
+      ? await prepareHistoryLookup(
+          historyTool,
+          input.historyQuery,
+          input.model,
+          input.signal,
+          input.historyReferences
+        ).catch((error) => {
+          logger.warn(
+            'chat',
+            'Initial history lookup failed, continuing without it',
+            { error }
+          )
+          return undefined
+        })
+      : undefined
 
   const options: ConstructorParameters<typeof Agent>[0] = {
     initialState: {
@@ -233,6 +261,23 @@ export async function* runAgent(input: RunInput): AsyncIterable<KernelEvent> {
       }
       case 'message_end': {
         const m = event.message as Message
+        if (
+          m.role === 'toolResult' &&
+          m.toolCallId === initialHistory?.result.toolCallId
+        ) {
+          const id = uuidV4()
+          const message: ChatToolResultMessage = { ...m, id, runId }
+          push({
+            type: 'tool_start',
+            runId,
+            toolCallId: m.toolCallId,
+            toolName: m.toolName,
+            messageId: id
+          })
+          done.push(message)
+          push({ type: 'tool_end', runId, message })
+          return
+        }
         if (m.role !== 'assistant') return
         if (m.stopReason === 'error') {
           // An abort that lands while pi-ai is still setting the request up
@@ -329,7 +374,15 @@ export async function* runAgent(input: RunInput): AsyncIterable<KernelEvent> {
   if (input.signal?.aborted) onAbort()
   else input.signal?.addEventListener('abort', onAbort, { once: true })
   const running = agent
-    .prompt(stripForAgent(input.userMessage))
+    .prompt(
+      initialHistory
+        ? [
+            stripForAgent(input.userMessage),
+            initialHistory.assistant,
+            initialHistory.result
+          ]
+        : stripForAgent(input.userMessage)
+    )
     .catch((error: unknown) => {
       logThrown('run', error, ids)
       failure = error instanceof Error ? error.message : String(error)

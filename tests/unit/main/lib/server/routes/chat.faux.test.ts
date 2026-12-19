@@ -630,7 +630,13 @@ describe('POST /api/v1/chat on the faux provider', () => {
 
   it('sends no memories_used event when the read filter selected nothing', async () => {
     const faux = registerFauxProvider()
-    faux.setResponses([fauxAssistantMessage([fauxText('Sunny.')])])
+    let seen = ''
+    faux.setResponses([
+      (ctx) => {
+        seen = JSON.stringify(ctx.messages.filter((m) => m.role === 'user'))
+        return fauxAssistantMessage([fauxText('Sunny.')])
+      }
+    ])
     getModelFromProviderMock.mockReturnValue({
       model: faux.getModel(),
       apiKey: 'k'
@@ -649,6 +655,7 @@ describe('POST /api/v1/chat on the faux provider', () => {
     const events = sseEvents(await response.text())
 
     expect(events.some((e) => e.type === 'memories_used')).toBe(false)
+    expect(seen).toContain('No saved memory is available for this message')
   })
 
   // Ledger ruling R3: pgmq rows live in PGlite (and a job given up on is
@@ -756,7 +763,7 @@ describe('GET /api/v1/chat/:id/context', () => {
     expect(snapshot).toMatchObject({
       runId: USER_ID,
       contextWindow: 200_000,
-      compactAt: 150_000
+      compactAt: 80_000
     })
     const sum = (snapshot.parts as { tokens: number }[]).reduce(
       (n, p) => n + p.tokens,
@@ -777,14 +784,14 @@ describe('GET /api/v1/chat/:id/context', () => {
   it("marks LCM's fallback for a model that reports no window", async () => {
     expect(await send(buildApp(), 0)).toMatchObject({
       contextWindow: 128_000,
-      compactAt: 96_000
+      compactAt: 51_200
     })
   })
 
   it("marks LCM's fallback for a window that is only a guess", async () => {
     expect(await send(buildApp(), 1_050_000, true)).toMatchObject({
       contextWindow: 128_000,
-      compactAt: 96_000
+      compactAt: 51_200
     })
   })
 

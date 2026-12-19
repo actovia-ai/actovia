@@ -186,13 +186,14 @@ describe('AgentCardView', () => {
       superseded: false,
       card: card({ model: 'opus', branch: 'actovia/fix' })
     })
-    expect(html).toContain('Claude Code (opus)')
+    expect(html).toContain('Claude Code')
+    expect(html).toContain('opus')
     expect(html).toContain('Atlas · actovia/fix')
     expect(html).toContain('Working')
     expect(html).toContain('Stop')
   })
 
-  it('folds earlier steps and capitalises tool names', () => {
+  it('keeps completed activity folded', () => {
     const steps = Array.from({ length: 8 }, (_, i) => ({
       id: `t${i}`,
       tool: 'web_fetch',
@@ -204,10 +205,9 @@ describe('AgentCardView', () => {
       superseded: false,
       card: card({ state: 'done', steps })
     })
-    expect(html).toContain('2 earlier steps')
-    expect(html).toContain('Web Fetch')
-    expect(html).not.toContain('step-1<')
-    expect(html).toContain('step-7')
+    expect(html).toContain('Tool activity')
+    expect(html).not.toContain('step-1')
+    expect(html).not.toContain('step-7')
     expect(html).toContain('Continue in Terminal')
   })
 
@@ -288,7 +288,7 @@ describe('cards of one session', () => {
     const html1 = bubble('m1', first)
     const html2 = bubble('m2', second)
     expect(html1).not.toContain('Allow')
-    expect(html1).toContain('Thinking')
+    expect(html1).toContain('Step one finished.')
     expect(html2).toContain('Allow')
     expect(html2).toContain('Claude Code wants to use Bash')
   })

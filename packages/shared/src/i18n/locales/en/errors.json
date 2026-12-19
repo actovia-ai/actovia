@@ -18,7 +18,7 @@
     "CONFIG_MISSING_CHAT_MODEL": "Chat model is missing. Please configure a chat model in settings.",
     "CONFIG_MISSING_PROVIDER": "No AI provider selected. Please choose a provider in Settings → AI Providers.",
     "CONFIG_MISSING_BRAVE": "Web search requires a Brave Search API key. Please configure it in Settings → Web Search.",
-    "CONFIG_MISSING_S3": "S3 configuration is incomplete. Please configure AWS credentials in settings.",
+    "CONFIG_MISSING_S3": "S3 configuration is incomplete. Please configure object storage credentials in settings.",
     "CONFIG_MISSING_S3_BUCKET": "S3 bucket is not configured. Please check your settings.",
     "CONFIG_MISSING_API_KEY": "{{label}} is not configured. Please add it in Settings → AI Providers before chatting.",
     "CONFIG_INVALID": "Configuration is invalid. Please check your settings.",

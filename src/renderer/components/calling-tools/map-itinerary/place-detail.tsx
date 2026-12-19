@@ -103,7 +103,7 @@ export function PlaceDetail({
       className={cn(
         'bg-popover text-popover-foreground flex flex-col overflow-hidden',
         layout === 'overlay'
-          ? 'ring-foreground/10 absolute top-3 right-3 bottom-8 z-10 w-80 rounded-2xl shadow-lg ring-1'
+          ? 'ring-foreground/10 relative m-3 h-96 rounded-2xl shadow-lg ring-1 @min-[640px]:absolute @min-[640px]:top-3 @min-[640px]:right-3 @min-[640px]:bottom-8 @min-[640px]:z-10 @min-[640px]:m-0 @min-[640px]:h-auto @min-[640px]:w-80'
           : 'size-full'
       )}
     >
@@ -208,9 +208,9 @@ export function PlaceDetail({
         <h3 className="text-foreground text-base leading-tight font-semibold">
           {place.name}
         </h3>
-        {(place.rating !== undefined || place.type) && (
+        {((place.rating !== undefined && place.rating > 0) || place.type) && (
           <div className="text-muted-foreground flex items-center gap-1.5 text-xs">
-            {place.rating !== undefined && (
+            {place.rating !== undefined && place.rating > 0 && (
               <span className="flex items-center gap-1">
                 <span className="text-foreground font-medium">
                   {place.rating.toFixed(1)}
@@ -226,7 +226,7 @@ export function PlaceDetail({
                 )}
               </span>
             )}
-            {place.rating !== undefined && place.type && (
+            {place.rating !== undefined && place.rating > 0 && place.type && (
               <span aria-hidden>·</span>
             )}
             {place.type && <span>{place.type}</span>}

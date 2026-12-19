@@ -1,6 +1,20 @@
 /** A memory entry's durable classification — set once at creation. */
 export type MemorySection = 'profile' | 'topic' | 'person'
 
+/** Internal provenance for a memory piece and, when known, its exact bullet. */
+export interface MemoryReference {
+  chatId: string
+  messageId?: string
+  detailIndex?: number
+}
+
+/** A memory affected when the user deletes one of its source chats. */
+export interface LinkedMemory {
+  id: string
+  key: string
+  shared: boolean
+}
+
 /** A memory entry's field values at a point in time, independent of its id —
  *  what `MemoryChange.before` / `.after` and undo compare and restore. */
 export interface MemorySnapshot {
@@ -9,6 +23,7 @@ export interface MemorySnapshot {
   summary: string
   details: string[]
   isActive: boolean
+  references?: MemoryReference[]
 }
 
 /** One create/update/delete the instruction engine applied. `before` is

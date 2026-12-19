@@ -3,24 +3,39 @@ import { TEST_IDS } from '@actovia/shared/constants/test-ids'
 import { UseFormReturnType } from '@actovia/shared/schemas/settings-schema'
 import {
   ArrowLeft02Icon,
-  ArrowUpIcon,
   ArrowRight01Icon,
-  EyeIcon,
-  ViewOffIcon,
+  PauseCircleIcon,
+  PlayCircleIcon,
   Loading03Icon,
   Add01Icon,
+  Cancel01Icon,
   Delete02Icon,
   AiBrainIcon,
-  UnplugIcon
+  UnplugIcon,
+  ArrowUp02Icon
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { format } from 'date-fns'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react'
 import { Controller } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import {
   InputGroup,
@@ -85,7 +100,10 @@ function MemoryRow({
       tabIndex={0}
       onClick={onOpen}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
+        if (
+          e.target === e.currentTarget &&
+          (e.key === 'Enter' || e.key === ' ')
+        ) {
           e.preventDefault()
           onOpen()
         }
@@ -111,20 +129,20 @@ function MemoryRow({
         )}
       </span>
 
-      {/* Fixed slot: a chevron at rest, the eye/trash actions on hover — the
-          slot keeps its width both ways so the swap never nudges the row. */}
+      {/* Reserve space for the actions so the row stays aligned. */}
       <div className="relative flex h-7 w-16 shrink-0 items-center justify-end">
         <HugeiconsIcon
           icon={ArrowRight01Icon}
 
-          className="text-muted-foreground/40 size-4 transition-opacity group-hover:opacity-0"
+          className="text-muted-foreground/40 size-4 transition-opacity group-focus-within:opacity-0 group-hover:opacity-0"
           data-icon
         />
-        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center gap-0.5 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100">
+        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
           <Button
             type="button"
             variant="ghost"
             size="icon"
+            data-testid={TEST_IDS.memorySettings.toggle}
             className="text-muted-foreground hover:text-foreground size-7"
             title={
               disabled
@@ -136,21 +154,11 @@ function MemoryRow({
               onToggle()
             }}
           >
-            {disabled ? (
-              <HugeiconsIcon
-                icon={EyeIcon}
-
-                className="size-3.5"
-                data-icon
-              />
-            ) : (
-              <HugeiconsIcon
-                icon={ViewOffIcon}
-
-                className="size-3.5"
-                data-icon
-              />
-            )}
+            <HugeiconsIcon
+              icon={disabled ? PlayCircleIcon : PauseCircleIcon}
+              className="size-3.5"
+              data-icon
+            />
           </Button>
           <Button
             type="button"
@@ -183,6 +191,77 @@ function FieldLabel({ children }: { children: React.ReactNode }) {
     <span className="text-muted-foreground text-2xs font-medium tracking-wide uppercase">
       {children}
     </span>
+  )
+}
+
+function MemoryDraft({
+  onCancel,
+  onSave
+}: {
+  onCancel: () => void
+  onSave: (
+    draft: Pick<MemoryItem, 'key' | 'summary' | 'details'>
+  ) => Promise<void>
+}) {
+  const { t } = useTranslation(['settings', 'common'])
+  const [key, setKey] = useState('')
+  const [summary, setSummary] = useState('')
+  const [details, setDetails] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  return (
+    <fieldset disabled={saving} className="flex flex-col gap-5">
+      <label className="flex flex-col gap-1.5">
+        <FieldLabel>{t('memory.detail.titlePlaceholder')}</FieldLabel>
+        <Input
+          autoFocus
+          value={key}
+          onChange={(e) => setKey(e.target.value)}
+          required
+        />
+      </label>
+      <label className="flex flex-col gap-1.5">
+        <FieldLabel>{t('memory.detail.summaryLabel')}</FieldLabel>
+        <Input
+          value={summary}
+          onChange={(e) => setSummary(e.target.value)}
+          placeholder={t('memory.detail.summaryPlaceholder')}
+        />
+      </label>
+      <label className="flex flex-col gap-1.5">
+        <FieldLabel>{t('memory.detail.detailsLabel')}</FieldLabel>
+        <Textarea
+          rows={6}
+          value={details}
+          onChange={(e) => setDetails(e.target.value)}
+          placeholder={t('memory.detail.detailsPlaceholder')}
+        />
+      </label>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="outline" onClick={onCancel}>
+          {t('common:action.cancel')}
+        </Button>
+        <Button
+          type="button"
+          data-testid={TEST_IDS.memorySettings.saveDraft}
+          disabled={saving || !key.trim()}
+          onClick={async () => {
+            setSaving(true)
+            try {
+              await onSave({
+                key: key.trim(),
+                summary: summary.trim(),
+                details: detailsFromText(details)
+              })
+            } finally {
+              setSaving(false)
+            }
+          }}
+        >
+          {t('common:action.save')}
+        </Button>
+      </div>
+    </fieldset>
   )
 }
 
@@ -387,6 +466,7 @@ function MemoryComposer({
   const { t } = useTranslation('settings')
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
+  const isComposingRef = useRef(false)
 
   const submit = async () => {
     const t2 = text.trim()
@@ -425,15 +505,28 @@ function MemoryComposer({
   }
 
   return (
-    <div className="border-border focus-within:border-ring flex items-end gap-2 rounded-2xl border px-3 py-2 transition-colors">
-      <textarea
+    <div className="border-border focus-within:border-ring bg-background flex items-end gap-2 rounded-2xl border px-3 py-2 shadow-sm transition-colors">
+      <Textarea
+        data-testid={TEST_IDS.memorySettings.composer}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault()
-            submit()
-          }
+          if (e.key !== 'Enter' || e.shiftKey) return
+          // The IME can finish composition before the candidate-confirming Enter.
+          if (
+            isComposingRef.current ||
+            e.nativeEvent.isComposing ||
+            e.nativeEvent.keyCode === 229
+          )
+            return
+          e.preventDefault()
+          void submit()
+        }}
+        onCompositionStart={() => {
+          isComposingRef.current = true
+        }}
+        onCompositionEnd={() => {
+          isComposingRef.current = false
         }}
         rows={1}
         disabled={busy}
@@ -442,7 +535,7 @@ function MemoryComposer({
             ? t('memory.composer.placeholderScoped')
             : t('memory.composer.placeholderGeneral')
         }
-        className="placeholder:text-muted-foreground max-h-32 min-h-6 flex-1 resize-none bg-transparent py-1 text-sm outline-none"
+        className="max-h-32 min-h-6 min-w-0 flex-1 resize-none overflow-y-auto rounded-none border-none bg-transparent! px-0 py-1 text-sm focus-visible:ring-0"
       />
       <Button
         type="button"
@@ -460,21 +553,16 @@ function MemoryComposer({
             data-icon
           />
         ) : (
-          <HugeiconsIcon
-            icon={ArrowUpIcon}
-
-            className="size-4"
-            data-icon
-          />
+          <HugeiconsIcon icon={ArrowUp02Icon} className="size-4" data-icon />
         )}
       </Button>
     </div>
   )
 }
 
-// ─── Main ─────────────────────────────────────────────────────────────────────
+// ─── Stored memories ──────────────────────────────────────────────────────────
 
-export function MemorySettings({ form }: { form: UseFormReturnType }) {
+function MemoryManager() {
   const { t } = useTranslation(['settings', 'common'])
   const { data, isLoading, isError, refetch } = useMemories()
   const memories = data ?? []
@@ -488,6 +576,20 @@ export function MemorySettings({ form }: { form: UseFormReturnType }) {
   // themselves.
   const { set: setMemoryList, beginWrite, settleWrite } = useSetMemoryList()
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [creating, setCreating] = useState(false)
+  const scrollArea = useRef<HTMLDivElement>(null)
+  const listScrollTop = useRef(0)
+
+  useLayoutEffect(() => {
+    if (scrollArea.current)
+      scrollArea.current.scrollTop =
+        selectedId || creating ? 0 : listScrollTop.current
+  }, [selectedId, creating])
+
+  const openDetail = (id: string) => {
+    listScrollTop.current = scrollArea.current?.scrollTop ?? 0
+    setSelectedId(id)
+  }
 
   const sectionGroups: { section: MemorySection; label: string }[] = useMemo(
     () => [
@@ -497,8 +599,6 @@ export function MemorySettings({ form }: { form: UseFormReturnType }) {
     ],
     [t]
   )
-
-  const lcmEnabled = form.watch('memory.lcmEnabled') ?? true
 
   const selected = useMemo(
     () => memories.find((m) => m.id === selectedId) ?? null,
@@ -514,14 +614,14 @@ export function MemorySettings({ form }: { form: UseFormReturnType }) {
     [setMemoryList]
   )
 
-  const handleNew = async () => {
+  const handleCreate = async (
+    draft: Pick<MemoryItem, 'key' | 'summary' | 'details'>
+  ) => {
     beginWrite()
     try {
       const row = await createMemory({
         section: 'topic',
-        key: t('memory.settings.newMemoryDefaultKey'),
-        summary: '',
-        details: [],
+        ...draft,
         source: 'explicit'
       })
       // The row from the POST response, put straight into the cache — not
@@ -532,6 +632,7 @@ export function MemorySettings({ form }: { form: UseFormReturnType }) {
         ms.some((m) => m.id === row.id) ? ms : [...ms, row]
       )
       setSelectedId(row.id)
+      setCreating(false)
     } catch (e) {
       toast.add({
         type: 'error',
@@ -573,28 +674,6 @@ export function MemorySettings({ form }: { form: UseFormReturnType }) {
     }
   }
 
-  // ── Detail view ──
-  if (selected) {
-    return (
-      <div className="flex flex-col gap-6">
-        <MemoryDetail
-          item={selected}
-          onBack={() => setSelectedId(null)}
-          onPatched={patchLocal}
-          onDeleted={() => setSelectedId(null)}
-          beginWrite={beginWrite}
-          settleWrite={settleWrite}
-        />
-        <MemoryComposer
-          scopeMemoryId={selected.id}
-          beginWrite={beginWrite}
-          settleWrite={settleWrite}
-        />
-      </div>
-    )
-  }
-
-  // ── List view ──
   const active = memories.filter((m) => m.isActive !== false)
   const inactive = memories.filter((m) => m.isActive === false)
   const activeGroups = sectionGroups
@@ -603,6 +682,162 @@ export function MemorySettings({ form }: { form: UseFormReturnType }) {
       rows: active.filter((m) => m.section === g.section)
     }))
     .filter((g) => g.rows.length > 0)
+
+  return (
+    <>
+      <DialogHeader className="border-border flex shrink-0 flex-row items-center justify-between gap-3 border-b px-4 py-3 sm:px-5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <DialogTitle>
+            {creating
+              ? t('memory.settings.newMemoryHeading')
+              : t('memory.settings.storedMemoriesHeading')}
+          </DialogTitle>
+          {data && !creating && (
+            <span className="text-muted-foreground text-xs tabular-nums">
+              {memories.length}
+            </span>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {!selected && !creating && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              data-testid={TEST_IDS.memorySettings.new}
+              onClick={() => {
+                listScrollTop.current = scrollArea.current?.scrollTop ?? 0
+                setCreating(true)
+              }}
+            >
+              <HugeiconsIcon icon={Add01Icon} className="size-3.5" data-icon />
+              {t('memory.settings.newButton')}
+            </Button>
+          )}
+          <DialogClose
+            render={<Button type="button" variant="ghost" size="icon-sm" />}
+            aria-label={t('common:action.close')}
+          >
+            <HugeiconsIcon icon={Cancel01Icon} className="size-4" />
+          </DialogClose>
+        </div>
+      </DialogHeader>
+
+      <div
+        ref={scrollArea}
+        role="region"
+        aria-label={t('memory.settings.storedMemoriesHeading')}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5"
+      >
+        {creating ? (
+          <MemoryDraft
+            onCancel={() => setCreating(false)}
+            onSave={handleCreate}
+          />
+        ) : selected ? (
+          <MemoryDetail
+            item={selected}
+            onBack={() => setSelectedId(null)}
+            onPatched={patchLocal}
+            onDeleted={() => setSelectedId(null)}
+            beginWrite={beginWrite}
+            settleWrite={settleWrite}
+          />
+        ) : isLoading ? (
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-10 w-full rounded-lg" />
+            <Skeleton className="h-10 w-full rounded-lg" />
+            <Skeleton className="h-10 w-full rounded-lg" />
+          </div>
+        ) : loadFailed ? (
+          <SettingsEmpty
+            icon={UnplugIcon}
+            title={t('memory.settings.loadFailedTitle')}
+            description={t('memory.settings.loadFailedHint')}
+          >
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              data-testid={TEST_IDS.memorySettings.retry}
+              onClick={() => void refetch()}
+            >
+              {t('common:action.retry')}
+            </Button>
+          </SettingsEmpty>
+        ) : memories.length === 0 ? (
+          <SettingsEmpty
+            icon={AiBrainIcon}
+            title={t('memory.settings.emptyTitle')}
+            description={t('memory.settings.emptyHint')}
+          />
+        ) : (
+          <div className="divide-border divide-y">
+            {activeGroups.map((g) => (
+              <div key={g.section}>
+                <p className="text-muted-foreground text-2xs px-3 pt-3 pb-1.5 font-semibold tracking-wide uppercase">
+                  {g.label}
+                </p>
+                {g.rows.map((m) => (
+                  <MemoryRow
+                    key={m.id}
+                    item={m}
+                    onOpen={() => openDetail(m.id)}
+                    onToggle={() => handleToggle(m)}
+                    onDelete={() => handleDelete(m)}
+                  />
+                ))}
+              </div>
+            ))}
+
+            {inactive.length > 0 && (
+              <div>
+                <p className="text-muted-foreground/70 text-2xs px-3 pt-3 pb-1.5 font-semibold tracking-wide uppercase">
+                  {t('memory.settings.disabledHeading', {
+                    count: inactive.length
+                  })}
+                </p>
+                {inactive.map((m) => (
+                  <MemoryRow
+                    key={m.id}
+                    item={m}
+                    onOpen={() => openDetail(m.id)}
+                    onToggle={() => handleToggle(m)}
+                    onDelete={() => handleDelete(m)}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div
+        hidden={creating}
+        className="border-border bg-muted/25 shrink-0 border-t px-4 py-3 sm:px-5"
+      >
+        <MemoryComposer
+          key={selected?.id ?? 'all'}
+          scopeMemoryId={selected?.id}
+          beginWrite={beginWrite}
+          settleWrite={settleWrite}
+        />
+      </div>
+    </>
+  )
+}
+
+// ─── Settings ──────────────────────────────────────────────────────────────────
+
+export function MemorySettings({
+  form,
+  openManagerOnMount = false
+}: {
+  form: UseFormReturnType
+  openManagerOnMount?: boolean
+}) {
+  const { t } = useTranslation('settings')
+  const lcmEnabled = form.watch('memory.lcmEnabled') ?? true
 
   return (
     <div className="flex flex-col gap-8">
@@ -638,6 +873,31 @@ export function MemorySettings({ form }: { form: UseFormReturnType }) {
             )}
           />
         </SettingsRow>
+        <Dialog defaultOpen={openManagerOnMount}>
+          <SettingsRow
+            label={t('memory.settings.storedMemoriesHeading')}
+            description={t('memory.settings.storedMemoriesDescription')}
+          >
+            <DialogTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-testid={TEST_IDS.memorySettings.manage}
+                />
+              }
+            >
+              {t('memory.settings.manageButton')}
+            </DialogTrigger>
+          </SettingsRow>
+          <DialogContent
+            showCloseButton={false}
+            className="flex h-[min(42rem,calc(100dvh-2rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
+          >
+            <MemoryManager />
+          </DialogContent>
+        </Dialog>
       </SettingsSection>
 
       <SettingsSection title={t('memory.settings.sections.context')}>
@@ -679,7 +939,7 @@ export function MemorySettings({ form }: { form: UseFormReturnType }) {
                       {(shown) => (
                         <InputGroupInput
                           type="number"
-                          min={50}
+                          min={30}
                           max={95}
                           className="w-14"
                           {...field}
@@ -728,102 +988,6 @@ export function MemorySettings({ form }: { form: UseFormReturnType }) {
           </>
         )}
       </SettingsSection>
-
-      <div className="flex flex-col gap-2">
-        {/* The same label every SettingsSection carries, plus this list's
-            count and its "New" action. */}
-        <div className="flex items-center justify-between px-1">
-          <h2 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-            {t('memory.settings.storedMemoriesHeading')}
-            <span className="ml-1.5 tabular-nums">{memories.length}</span>
-          </h2>
-          <Button type="button" size="sm" variant="outline" onClick={handleNew}>
-            <HugeiconsIcon
-              icon={Add01Icon}
-
-              className="mr-1 size-3.5"
-              data-icon
-            />
-            {t('memory.settings.newButton')}
-          </Button>
-        </div>
-
-        {isLoading ? (
-          <div className="flex flex-col gap-2">
-            <Skeleton className="h-10 w-full rounded-lg" />
-            <Skeleton className="h-10 w-full rounded-lg" />
-            <Skeleton className="h-10 w-full rounded-lg" />
-          </div>
-        ) : loadFailed ? (
-          <SettingsSection>
-            <SettingsEmpty
-              icon={UnplugIcon}
-              title={t('memory.settings.loadFailedTitle')}
-              description={t('memory.settings.loadFailedHint')}
-            >
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                data-testid={TEST_IDS.memorySettings.retry}
-                onClick={() => void refetch()}
-              >
-                {t('common:action.retry')}
-              </Button>
-            </SettingsEmpty>
-          </SettingsSection>
-        ) : memories.length === 0 ? (
-          <SettingsSection>
-            <SettingsEmpty
-              icon={AiBrainIcon}
-              title={t('memory.settings.emptyTitle')}
-              description={t('memory.settings.emptyHint')}
-            />
-          </SettingsSection>
-        ) : (
-          <Card className="divide-border gap-0 divide-y py-0">
-            {activeGroups.map((g) => (
-              <div key={g.section}>
-                <p className="text-muted-foreground text-2xs px-3 pt-3 pb-1.5 font-semibold tracking-wide uppercase">
-                  {g.label}
-                </p>
-                {g.rows.map((m) => (
-                  <MemoryRow
-                    key={m.id}
-                    item={m}
-                    onOpen={() => setSelectedId(m.id)}
-                    onToggle={() => handleToggle(m)}
-                    onDelete={() => handleDelete(m)}
-                  />
-                ))}
-              </div>
-            ))}
-
-            {inactive.length > 0 && (
-              <div>
-                <p className="text-muted-foreground/70 text-2xs px-3 pt-3 pb-1.5 font-semibold tracking-wide uppercase">
-                  {t('memory.settings.disabledHeading', {
-                    count: inactive.length
-                  })}
-                </p>
-                {inactive.map((m) => (
-                  <MemoryRow
-                    key={m.id}
-                    item={m}
-                    onOpen={() => setSelectedId(m.id)}
-                    onToggle={() => handleToggle(m)}
-                    onDelete={() => handleDelete(m)}
-                  />
-                ))}
-              </div>
-            )}
-          </Card>
-        )}
-
-        <div className="mt-1">
-          <MemoryComposer beginWrite={beginWrite} settleWrite={settleWrite} />
-        </div>
-      </div>
     </div>
   )
 }

@@ -168,7 +168,16 @@
     "copyMarkdownTitle": "複製當天行程為 Markdown",
     "openFullscreen": "全螢幕檢視",
     "closeFullscreen": "結束全螢幕",
-    "placeCount_other": "{{count}} 個地點"
+    "recenter": "將行程置中",
+    "zoomIn": "放大",
+    "zoomOut": "縮小",
+    "placeCount_other": "{{count}} 個地點",
+    "view2D": "切換至 2D 地圖",
+    "view3D": "切換至 3D 地圖",
+    "playTour": "播放行程巡遊",
+    "stopTour": "停止行程巡遊",
+    "loading3D": "正在載入 3D 地圖…",
+    "unavailable3D": "3D 地圖暫時無法使用，已切換至 2D。"
   },
   "placeDetail": {
     "goToPhotoAriaLabel": "前往照片 {{index}}",
@@ -283,7 +292,12 @@
     },
     "deleteDialog": {
       "title": "刪除聊天？",
-      "description": "這將刪除 <strong>{{title}}</strong>。"
+      "description": "這將刪除 <strong>{{title}}</strong>。",
+      "linkedMemories": "關聯記憶（{{count}}）",
+      "keepMemories": "保留記憶",
+      "deleteMemories": "同時刪除關聯記憶",
+      "sharedMemories": "其中 {{count}} 條記憶也關聯了其他聊天，這些記憶項目也會被刪除。",
+      "linkedMemoryLoadFailed": "無法檢查關聯記憶。刪除此聊天時將保留記憶。"
     },
     "search": {
       "title": "搜尋聊天",

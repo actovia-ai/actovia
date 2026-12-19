@@ -40,6 +40,13 @@ describe('formatRunMemory', () => {
     )
   })
 
+  it('keeps a stable order for entries with the same title', () => {
+    const sameTitle = { ...music, id: 'm4', summary: 'Older music summary' }
+    expect(formatRunMemory([sameTitle, music])).toBe(
+      formatRunMemory([music, sameTitle])
+    )
+  })
+
   it('orders by section, then key, and keeps each entry whole', () => {
     const block = formatRunMemory([music, mom, work])
     expect(block.startsWith('<user_memory>')).toBe(true)

@@ -4,7 +4,7 @@ vi.mock('@main/lib/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() }
 }))
 
-const { classifyPlacesFailure } =
+const { classifyPlacesFailure, nearbyPlaceCoordinates } =
   await import('@main/lib/ai/calling-tools/map-itinerary')
 
 describe('classifyPlacesFailure', () => {
@@ -51,5 +51,27 @@ describe('classifyPlacesFailure', () => {
     ).toBeNull()
     expect(classifyPlacesFailure(new Error('5 NOT_FOUND'))).toBeNull()
     expect(classifyPlacesFailure('some unstructured string')).toBeNull()
+  })
+})
+
+describe('nearbyPlaceCoordinates', () => {
+  it('uses the Places result instead of the model estimate', () => {
+    expect(
+      nearbyPlaceCoordinates(
+        { lat: 39.91, lng: 116.39 },
+        { latitude: 39.916, longitude: 116.397 }
+      )
+    ).toEqual({ lat: 39.916, lng: 116.397 })
+  })
+
+  it('discards missing, invalid and distant same-name results', () => {
+    const estimate = { lat: 39.91, lng: 116.39 }
+    expect(nearbyPlaceCoordinates(estimate, undefined)).toBeUndefined()
+    expect(
+      nearbyPlaceCoordinates(estimate, { latitude: 100, longitude: 116 })
+    ).toBeUndefined()
+    expect(
+      nearbyPlaceCoordinates(estimate, { latitude: 31.23, longitude: 121.47 })
+    ).toBeUndefined()
   })
 })

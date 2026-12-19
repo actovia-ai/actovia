@@ -18,7 +18,7 @@
     "CONFIG_MISSING_CHAT_MODEL": "Le modèle de conversation est manquant. Veuillez configurer un modèle de conversation dans les paramètres.",
     "CONFIG_MISSING_PROVIDER": "Aucun fournisseur d'IA sélectionné. Veuillez en choisir un dans Paramètres → Fournisseurs d'IA.",
     "CONFIG_MISSING_BRAVE": "La recherche web nécessite une clé API Brave Search. Veuillez la configurer dans Paramètres → Recherche Web.",
-    "CONFIG_MISSING_S3": "La configuration S3 est incomplète. Veuillez configurer vos identifiants AWS dans les paramètres.",
+    "CONFIG_MISSING_S3": "La configuration S3 est incomplète. Veuillez configurer vos identifiants S3 dans les paramètres.",
     "CONFIG_MISSING_S3_BUCKET": "Le bucket S3 n'est pas configuré. Veuillez vérifier vos paramètres.",
     "CONFIG_MISSING_API_KEY": "{{label}} n'est pas configuré. Veuillez l'ajouter dans Paramètres → Fournisseurs d'IA avant de discuter.",
     "CONFIG_INVALID": "La configuration est invalide. Veuillez vérifier vos paramètres.",

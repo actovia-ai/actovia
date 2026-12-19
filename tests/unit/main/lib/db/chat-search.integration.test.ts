@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto'
 
+import { eq } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Real SQL on an in-memory PGlite with every migration applied (the pattern
@@ -18,14 +19,20 @@ vi.mock('@main/lib/db/db', async () => {
 })
 
 const { pglite, db } = await import('@main/lib/db/db')
-const { chat, message } = await import('@main/lib/db/schema')
-const { searchChats } = await import('@main/lib/db/queries')
+const { chat, message, memory } = await import('@main/lib/db/schema')
+const { searchChats, deleteChatById, getLinkedMemories } =
+  await import('@main/lib/db/queries')
+const { createMemory, getMemoryById, updateMemory } =
+  await import('@main/lib/db/memory-queries')
+const { searchChatHistory } =
+  await import('@main/lib/ai/calling-tools/search-chat-history')
 
 afterAll(async () => {
   await pglite.close()
 })
 
 beforeEach(async () => {
+  await db.delete(memory)
   await db.delete(message)
   await db.delete(chat)
 })
@@ -154,5 +161,126 @@ describe('searchChats', () => {
     const results = await searchChats('duck')
     expect(results).toHaveLength(30)
     expect(results[0].matchedAt).toBe(at(31).toISOString())
+  })
+})
+
+describe('cross-chat recall and memory sources', () => {
+  it('finds original messages from several chats, including the paired reply, but excludes current, hidden and tool messages', async () => {
+    const current = await addChat('Current')
+    const story = await addChat('Story')
+    const shopping = await addChat('Shopping')
+    const user = await addMessage(
+      story,
+      'What was the designation on the jumpsuit?',
+      1,
+      'user'
+    )
+    const answer = await addMessage(
+      story,
+      'The designation on my jumpsuit was LIV, file 54.',
+      2
+    )
+    await db.update(message).set({ runId: user }).where(eq(message.id, answer))
+    await addMessage(current, 'designation jumpsuit file 54', 3, 'user')
+    const hidden = await addMessage(
+      story,
+      'designation jumpsuit file 99',
+      4,
+      'user'
+    )
+    await db
+      .update(message)
+      .set({ attempt: 'hidden' })
+      .where(eq(message.id, hidden))
+    await addMessage(story, 'designation jumpsuit file secret', 5, 'toolResult')
+    const price = await addMessage(
+      shopping,
+      'Found similar boots at a budget store for $50.',
+      6,
+      'user'
+    )
+    const result = await searchChatHistory(current).execute('call', {
+      query: 'designation jumpsuit file'
+    })
+    expect(result.content[0]).toMatchObject({ type: 'text' })
+    expect(JSON.stringify(result.content)).toContain('LIV')
+    expect(JSON.stringify(result.content)).not.toContain('file 99')
+    expect(result.details).toEqual([expect.objectContaining({ chatId: story })])
+    const exact = await searchChatHistory(current).execute('call', {
+      messageId: price
+    })
+    expect(JSON.stringify(exact.content)).toContain('$50')
+    const linked = await searchChatHistory(current).execute('call', {
+      query: 'unrelated wording',
+      sourceChatIds: [shopping],
+      sourceMessageIds: [price]
+    })
+    expect(JSON.stringify(linked.content)).toContain('$50')
+    expect(linked.details).toEqual([
+      expect.objectContaining({ messageId: price })
+    ])
+    const combined = await searchChatHistory(current).execute('call', {
+      query: 'jumpsuit budget boots'
+    })
+    expect(combined.details).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ chatId: story }),
+        expect.objectContaining({ chatId: shopping })
+      ])
+    )
+  })
+
+  it('keeps summary and other sources when a chat is deleted; deletes linked memories only when requested', async () => {
+    const first = await addChat('First')
+    const second = await addChat('Second')
+    const firstMessage = await addMessage(
+      first,
+      'Paid $800 for boots',
+      1,
+      'user'
+    )
+    const secondMessage = await addMessage(second, 'Found $50 boots', 2, 'user')
+    const userId = randomUUID()
+    const entry = await createMemory({
+      userId,
+      section: 'topic',
+      key: 'Boots',
+      summary: 'Boot prices',
+      details: ['Paid $800', 'Found $50'],
+      source: 'implicit',
+      originChatId: first,
+      references: [
+        { chatId: first, messageId: firstMessage, detailIndex: 0 },
+        { chatId: second, messageId: secondMessage, detailIndex: 1 }
+      ]
+    })
+    expect(entry.references).toHaveLength(2)
+    expect(await getLinkedMemories(first)).toEqual([
+      { id: entry.id, key: 'Boots', shared: true }
+    ])
+    await deleteChatById({ id: first })
+    expect(await getMemoryById(entry.id)).toMatchObject({
+      details: ['Paid $800', 'Found $50'],
+      references: [{ chatId: second, messageId: secondMessage, detailIndex: 1 }]
+    })
+    expect(await getLinkedMemories(first)).toEqual([])
+    await expect(
+      createMemory({
+        userId,
+        section: 'topic',
+        key: 'Late capture',
+        summary: 'Stale chat',
+        source: 'implicit',
+        originChatId: first
+      })
+    ).rejects.toThrow('deleted')
+    const updated = await updateMemory(entry.id, {
+      details: ['Found $50', 'Paid $800']
+    })
+    expect(updated?.references).toEqual([
+      { chatId: second, messageId: secondMessage, detailIndex: 0 }
+    ])
+    await deleteChatById({ id: second, deleteMemories: true })
+    expect(await getMemoryById(entry.id)).toBeNull()
   })
 })

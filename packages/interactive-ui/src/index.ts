@@ -8,9 +8,11 @@ export {
   ICON_UI_VERSION,
   SERIES_UI_VERSION,
   COMPOSE_UI_VERSION,
-  LAYERS_UI_VERSION
+  LAYERS_UI_VERSION,
+  DATA_UI_VERSION
 } from './markup'
 export type { MarkupUI, MarkupUINode } from './markup'
+export { resolveMarkupUI } from './data'
 
 export const INTERACTIVE_UI_FENCE = 'actovia-ui'
 export const SVG_ILLUSTRATION_FENCE = 'actovia-svg'

@@ -466,6 +466,10 @@
         "failed": "失敗"
       },
       "moreSteps_other": "較早的 {{count}} 個步驟",
+      "changedFiles": "變更檔案",
+      "latestPatch": "最近一次修補",
+      "toolActivity": "工具活動",
+      "exitCode": "結束代碼 {{code}}",
       "wantsTo": "{{name}} 想使用 {{tool}}",
       "reasonPlaceholder": "告訴它原因（可選，拒絕時發送）",
       "allow": "允許",

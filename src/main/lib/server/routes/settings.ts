@@ -4,7 +4,8 @@ import {
   BedrockRegionSchema,
   BrowserUseSchema,
   InteractiveUIIntensitySchema,
-  PhilharmonicSettingsSchema
+  PhilharmonicSettingsSchema,
+  S3Schema
 } from '@actovia/shared/schemas/settings-schema'
 import { AiProviders } from '@actovia/shared/types/ai'
 import { Hono } from 'hono'
@@ -61,6 +62,14 @@ settingsRouter.post('/', async (c) => {
       BedrockRegionSchema,
       payload.providers.bedrockRegion,
       'Invalid Amazon Bedrock region'
+    )
+  }
+
+  if (payload.s3 !== undefined) {
+    payload.s3 = validateSchema(
+      S3Schema.nullable(),
+      payload.s3,
+      'Invalid object storage configuration'
     )
   }
 

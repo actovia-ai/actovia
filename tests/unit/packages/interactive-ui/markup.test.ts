@@ -1,10 +1,12 @@
 import {
   compileMarkupUI,
   evaluateExpression,
-  readInteractiveUIFence
+  readInteractiveUIFence,
+  resolveMarkupUI
 } from '@actovia-ai/interactive-ui'
 import {
   COMPOSE_UI_PROMPT,
+  DATA_UI_PROMPT,
   ICON_UI_PROMPT,
   LAYERS_UI_PROMPT,
   MARKUP_UI_PROMPT,
@@ -198,7 +200,7 @@ describe('Interactive UI markup', () => {
   })
 
   it.each([
-    '<UI version="8"><Divider /></UI>',
+    '<UI version="9"><Divider /></UI>',
     '<UI version="4"><LineChart label="A"><Series label="B"><Point label="C" value="1" /></Series></LineChart></UI>',
     '<UI version="5"><LineChart label="A"><Series label="B"></Series></LineChart></UI>',
     '<UI version="5"><LineChart label="A"><Series label="B"><Point label="C" value="1" /><Point label="C" value="2" /></Series></LineChart></UI>',
@@ -221,5 +223,148 @@ describe('Interactive UI markup', () => {
     `<UI version="2">${'<Divider />'.repeat(97)}</UI>`
   ])('rejects unsupported structure and values %s', (source) => {
     expect(compileMarkupUI(source, true)).toBeNull()
+  })
+})
+
+describe('V8 data interaction', () => {
+  const examples = DATA_UI_PROMPT.match(/```actovia-ui\n[\s\S]*?\n```/gu)!
+  const body = readInteractiveUIFence(
+    examples.find((fence) => fence.includes('Memory Retrieval Playground'))!
+  )!.body
+  it('compiles every V8 prompt example', () => {
+    for (const example of examples)
+      expect(
+        compileMarkupUI(readInteractiveUIFence(example)!.body, true)
+      ).not.toBeNull()
+  })
+  it('re-ranks the same data, applies the range and top K, and evaluates the displayed evidence', () => {
+    const document = compileMarkupUI(body, true)!
+    const output = (strategy: number, since: number, k: number) => {
+      const nodes = resolveMarkupUI(
+        document,
+        new Map([
+          ['strategy', strategy],
+          ['since', since],
+          ['k', k]
+        ])
+      )
+      const card = nodes[0].children
+      const list = card.find((node) => node.type === 'Stack')!
+      return {
+        titles: list.children.map((row) => row.children[0].props),
+        statuses: card
+          .filter((node) => node.type === 'Status')
+          .map((node) => node.matched)
+      }
+    }
+    expect(output(1, 20261017, 1)).toEqual({
+      titles: [{ title: 'Project was renamed' }],
+      statuses: [true, false, false]
+    })
+    expect(output(1, 20261017, 3)).toEqual({
+      titles: [
+        { title: 'Project was renamed' },
+        { title: 'Selected the AI SDK' },
+        { title: 'Designed sandboxed artifacts' }
+      ],
+      statuses: [true, true, true]
+    })
+    expect(output(0, 20261017, 1).titles).toEqual([
+      { title: 'Unrelated recent update' }
+    ])
+    expect(output(0, 0, 1).titles).toEqual([{ title: 'Earlier draft' }])
+  })
+  it('rejects missing references, old versions, nested controls, mismatched schema and illegal predicates', () => {
+    expect(
+      compileMarkupUI(body.replace('version="8"', 'version="7"'), true)
+    ).toBeNull()
+    expect(
+      compileMarkupUI(
+        body.replace('row_date &gt;= since', 'row_missing &gt;= since'),
+        true
+      )
+    ).toBeNull()
+    expect(
+      compileMarkupUI(body.replace('limit="k"', 'limit="unknown"'), true)
+    ).toBeNull()
+    expect(
+      compileMarkupUI(body.replace('list="retrieved"', 'list="missing"'), true)
+    ).toBeNull()
+    expect(
+      compileMarkupUI(body.replace('{{row_title}}', '{{row_unknown}}'), true)
+    ).toBeNull()
+    expect(
+      compileMarkupUI(
+        body.replace(
+          'row_raw + strategy * (row_fact - row_raw)',
+          'fetch(row_raw)'
+        ),
+        true
+      )
+    ).toBeNull()
+    expect(
+      compileMarkupUI(
+        body.replace(
+          '<Card title="{{row_title}}">',
+          '<Card title="{{row_title}}"><Toggle label="No" bind="bad" default="0" />'
+        ),
+        true
+      )
+    ).toBeNull()
+    expect(
+      compileMarkupUI(
+        body.replace('&quot;name&quot;:1', '&quot;unmatched&quot;:1'),
+        true
+      )
+    ).toBeNull()
+  })
+  it('rejects nested list templates before any streaming result can expand and renders bound text as plain data', () => {
+    const nested = body.replace(
+      '<Card title="{{row_title}}">',
+      '<List name="nested" data="memories"><Text text="Nested" /></List><Card title="{{row_title}}">'
+    )
+    expect(
+      compileMarkupUI(nested.slice(0, nested.indexOf('</UI>')), false)
+    ).toBeNull()
+    const document = compileMarkupUI(body, true)!
+    const card = resolveMarkupUI(document, document.defaults)[0]
+    const list = card.children.find((node) => node.type === 'Stack')!
+    const text = list.children[0].children[0].children[0]
+    expect(text).toMatchObject({
+      type: 'Text',
+      props: { text: '#1 · 2026-10-17' },
+      boundText: true
+    })
+  })
+
+  it('supports comparisons in V8 while preserving V7 conditions', () => {
+    const doc = compileMarkupUI(
+      '<UI version="8"><Toggle label="Flag" bind="flag" default="0" /><Text text="Yes" showIf="flag == 1" /><Text text="No" showIf="!flag" /></UI>',
+      true
+    )!
+    expect(
+      resolveMarkupUI(doc, doc.defaults).map((node) => node.props)
+    ).toEqual([{ label: 'Flag', bind: 'flag', default: 0 }, { text: 'No' }])
+    expect(
+      resolveMarkupUI(doc, new Map([['flag', 1]])).map((node) => node.props)
+    ).toEqual([{ label: 'Flag', bind: 'flag', default: 0 }, { text: 'Yes' }])
+    expect(
+      compileMarkupUI(
+        '<UI version="7"><Toggle label="Flag" bind="flag" default="0" /><Text text="Yes" showIf="flag == 1" /></UI>',
+        true
+      )
+    ).toBeNull()
+  })
+
+  it('keeps undefined row formulas unavailable regardless of control names', () => {
+    const document = compileMarkupUI(
+      '<UI version="8"><Data name="rows" rows="[{&quot;n&quot;:0}]" /><Toggle label="Available" bind="unavailable" default="1" /><List name="result" data="rows"><Metric label="Ratio" value="1 / row_n" /></List></UI>',
+      true
+    )!
+    const metric = resolveMarkupUI(document, document.defaults)[1].children[0]
+      .children[0]
+    expect(metric.type).toBe('Metric')
+    if (metric.type !== 'Metric') throw new Error('Expected metric')
+    expect(evaluateExpression(metric.props.value, document.defaults)).toBeNaN()
   })
 })

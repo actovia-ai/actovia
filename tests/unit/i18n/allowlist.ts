@@ -34,19 +34,25 @@ export const ALLOWLIST: AllowlistEntry[] = [
   {
     file: 'src/renderer/components/settings/settings-form/system-info.tsx',
     text: 'actovia-ai/actovia',
-    line: 141,
+    line: 161,
     reason: 'GitHub org/repo slug, a proper noun.'
   },
   {
     file: 'src/renderer/components/settings/settings-form/system-info.tsx',
     text: '@actovia_ai',
-    line: 144,
+    line: 164,
     reason: 'Social handle, a proper noun.'
   },
   {
     file: 'src/renderer/components/settings/settings-form/system-info.tsx',
+    text: 'developer@yanceyleo.com',
+    line: 170,
+    reason: 'The developer contact email address.'
+  },
+  {
+    file: 'src/renderer/components/settings/settings-form/system-info.tsx',
     text: 'MIT',
-    line: 150,
+    line: 175,
     reason: 'Software license name — never translated.'
   },
   {
@@ -58,7 +64,7 @@ export const ALLOWLIST: AllowlistEntry[] = [
   {
     file: 'src/renderer/components/settings/settings-form/mcp-servers.tsx',
     text: '{"GITHUB_TOKEN": "ghp_..."}',
-    line: 1041,
+    line: 1146,
     reason: 'A JSON example of the env field — its syntax, not prose.'
   }
   // The headers field moved from a plain Input placeholder to a Monaco JSON

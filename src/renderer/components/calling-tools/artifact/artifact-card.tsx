@@ -186,9 +186,9 @@ function ArtifactChromeBar({
         >
           {t('webAccess.downloadSource')}
         </Button>
-      ) : (
+      ) : chatId ? (
         <UrlPill title={title} artifactId={artifactId} chatId={chatId} />
-      )}
+      ) : null}
       <FullscreenButton
         isFullscreen={isFullscreen}
         onClick={onToggleFullscreen}

@@ -31,6 +31,7 @@ export const SETTINGS_TAB_SLUGS: Record<SettingsLabel, string> = {
   [SettingsLabel.AmazonS3]: 's3',
   [SettingsLabel.Logger]: 'logger',
   [SettingsLabel.ChatAudit]: 'chat-audit',
+  [SettingsLabel.ToolCardPreview]: 'tool-card-preview',
   [SettingsLabel.Devices]: 'devices',
   [SettingsLabel.AboutActovia]: 'about'
 }

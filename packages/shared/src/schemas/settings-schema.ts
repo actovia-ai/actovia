@@ -206,39 +206,32 @@ export const DeepResearchSchema = z.object({
   depth: formNumber(z.number().gte(1).lte(5)).nullish()
 })
 
-export const S3Schema = z
-  .object({
-    region: z.string().nullish(),
-    bucket: z.string().nullish(),
-    accessKeyId: z.string().nullish(),
-    secretAccessKey: z.string().nullish()
-  })
-  .superRefine((val, ctx) => {
-    const fields = [
-      'region',
-      'bucket',
-      'accessKeyId',
-      'secretAccessKey'
-    ] as const
+export const S3EndpointSchema = optionalUrl.refine(
+  (value) => {
+    if (!value) return true
+    if (!/^https?:\/\//iu.test(value)) return false
+    try {
+      const url = new URL(value)
+      return !url.username && !url.password && !url.search && !url.hash
+    } catch {
+      return false
+    }
+  },
+  {
+    message:
+      'Use an S3 endpoint without credentials, query parameters, or a fragment.'
+  }
+)
 
-    const values = fields.map((f) => val[f])
-    const filledCount = values.filter(
-      (v) => v != null && v.trim() !== ''
-    ).length
-
-    if (filledCount === 0) return
-    if (filledCount === fields.length) return
-
-    fields.forEach((f) => {
-      if (val[f] == null) {
-        ctx.addIssue({
-          path: [f],
-          code: z.ZodIssueCode.custom,
-          message: 'S3 configuration must be filled in completely.'
-        })
-      }
-    })
-  })
+// Settings autosave one field at a time. Completeness is checked when used.
+export const S3Schema = z.object({
+  endpoint: S3EndpointSchema,
+  forcePathStyle: z.boolean().nullish(),
+  region: z.string().nullish(),
+  bucket: z.string().nullish(),
+  accessKeyId: z.string().nullish(),
+  secretAccessKey: z.string().nullish()
+})
 
 export const ToolsSchema = z.object({
   disabledTools: z.array(z.string()).default([])
@@ -247,12 +240,12 @@ export const ToolsSchema = z.object({
 export const MemorySchema = z.object({
   // User memory: consolidate durable facts into memory after conversations
   autoCapture: z.boolean().default(true),
-  // User memory: surface relevant memory into the system prompt of new chats
+  // User memory: surface relevant memory and allow past-chat recall in chats
   useInChat: z.boolean().default(true),
   // LCM: enable lossless context management for long conversations
   lcmEnabled: z.boolean().default(true),
-  // LCM: trigger compaction when context exceeds this % of the context window (50-95)
-  contextWindowPercent: formNumber(z.number().gte(50).lte(95)).nullish(),
+  // LCM: trigger compaction when context exceeds this % of the context window (30-95)
+  contextWindowPercent: formNumber(z.number().gte(30).lte(95)).nullish(),
   // LCM: number of most recent runs — a user message with every model step
   // and tool result that answered it — protected from compaction (2-24). It
   // counted messages (8-64) before the chat kernel rewrite; a stored value

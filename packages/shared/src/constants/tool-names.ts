@@ -16,6 +16,7 @@ export const TOOL_NAMES = {
   grep: 'grep',
   lcmDescribe: 'lcm_describe',
   searchKnowledgeBase: 'search_knowledge_base',
+  searchChatHistory: 'search_chat_history',
   mapItinerary: 'map_itinerary',
   webSearch: 'web_search',
   lcmExpand: 'lcm_expand',

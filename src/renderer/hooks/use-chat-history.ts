@@ -11,6 +11,8 @@ import { i18n } from '@/lib/i18n'
 import { deleteChat, fetchChatPage, updateChat } from '@/services/chat'
 import type { Chat } from '@/types/db'
 
+import { memoryKeys } from './use-memory'
+
 export const historyKeys = {
   all: ['history'] as const,
   detail: (id: string) => [...historyKeys.all, 'detail', id] as const,
@@ -97,14 +99,17 @@ export function useDeleteChat() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({
-      chat
+      chat,
+      deleteMemories
     }: {
       chat: Pick<Chat, 'id' | 'title'>
       currentId?: string
-    }) => deleteChat(chat.id),
+      deleteMemories?: boolean
+    }) => (deleteMemories ? deleteChat(chat.id, true) : deleteChat(chat.id)),
     meta: { errorTitle: i18n.t('errors:generic') },
     onSuccess: (_void, { chat, currentId }) => {
       void invalidateHistory(queryClient)
+      void queryClient.invalidateQueries({ queryKey: memoryKeys.all })
       if (chat.id === currentId) {
         // Hash-only navigation — an absolute `href = '/'` resolves against the
         // packaged app's `file://` origin as the filesystem root, not index.html.

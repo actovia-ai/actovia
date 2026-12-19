@@ -20,7 +20,7 @@ Use a table when readers need to compare the same attributes across items. Keep 
 
 Use inline code for identifiers, short paths and short commands. Put multi-line code or commands in fenced blocks with an appropriate language. Preserve exact runnable content; explain it outside the fence. Show a shared snippet once instead of repeating nearly identical blocks, and include only the relevant excerpt unless the user needs the full file. For a long path, name the file in the sentence and place the exact path separately; do not combine it with heading-size text or extra bold.
 
-Use the language's punctuation and spacing conventions in prose. When half-width punctuation separates words or sentences, add one space after it. Keep decimals, times, URLs, file names, code and quotations as written.
+Prefer full-width punctuation in Chinese and Japanese prose. Follow half-width prose punctuation with a space, even before CJK text and in headings or lists. Preserve punctuation inside numbers, times, URLs, file names, code and quotes.
 
 Leave blank lines around headings, lists, tables and fenced blocks. Align list indentation, close fences and give tables a header and consistent columns. Before sending, check that the structure helps the reader and that evidence, next steps and any remaining uncertainty are easy to find.
 </response_format>`

@@ -39,6 +39,9 @@
     }
   },
   "nav": {
+    "toolCardPreview": {
+      "title": "工具卡片预览"
+    },
     "profile": {
       "title": "个人资料"
     },
@@ -52,7 +55,7 @@
       "title": "AI 服务商"
     },
     "amazonS3": {
-      "title": "AWS S3"
+      "title": "对象存储"
     },
     "mcpServers": {
       "title": "MCP 服务器"
@@ -113,6 +116,10 @@
     "philharmonic": {
       "title": "Philharmonic"
     }
+  },
+  "toolCardPreview": {
+    "description": "用示例数据体验聊天里的卡片。",
+    "files": "工作区文件"
   },
   "common": {
     "searchPlaceholder": "搜索设置…",
@@ -185,9 +192,13 @@
     "node": "Node.js",
     "v8": "V8",
     "os": "操作系统",
+    "postgresql": "PostgreSQL",
+    "databaseVersionLoading": "正在加载数据库版本…",
+    "databaseVersionUnavailable": "不可用",
     "github": "GitHub",
     "twitter": "X（Twitter）",
     "website": "网站",
+    "email": "电子邮件",
     "license": "许可协议",
     "autoUpdate": {
       "label": "自动更新",
@@ -566,17 +577,18 @@
       }
     },
     "s3": {
-      "alert": {
-        "encoding": "默认情况下，Actovia 会将附件以 <strong>base64</strong> 编码内嵌在提示词中。对于大文件或大量使用图像的工作流，上传到 S3 并传递 URL 会更高效、更可靠。",
-        "requirementsHeading": "<strong>配置前的前提条件：</strong>",
-        "publicReadAccess": "<strong>公开读取权限</strong>——AWS 默认阻止公开访问。你必须关闭存储桶的“阻止所有公开访问”，并附加一条存储桶策略，将 <2>s3:GetObject</2> 授予 <4>*</4>，让 AI 服务商无需凭证即可获取该 URL。",
-        "cors": "<strong>CORS</strong>——添加一条 CORS 规则，允许来自 <5>*</5>（或你的应用来源）的 <2>PUT</2> 请求，让 Actovia 能直接从桌面端上传。",
-        "iamCredentials": "<strong>IAM 凭证</strong>——访问密钥 ID / 私有访问密钥必须属于一个对所配置存储桶至少拥有 <2>s3:PutObject</2> 和 <5>s3:PutObjectAcl</5> 权限的 IAM 用户或角色。",
-        "objectAcl": "<strong>对象 ACL</strong>——每个上传的对象都会被设为 <3>public-read</3>。你的存储桶不能禁用 ACL（即对象所有权须设为 <6>已启用 ACL / 存储桶拥有者优先</6>）。"
+      "intro": "连接私有的 S3 兼容存储桶。Actovia 使用签名链接上传和下载。",
+      "endpoint": {
+        "label": "S3 端点",
+        "description": "AWS S3 留空。Cloudflare R2 和阿里云 OSS 填写服务提供的 S3 API 端点。"
+      },
+      "forcePathStyle": {
+        "label": "路径式寻址",
+        "description": "端点要求将存储桶名称放在 URL 路径中时启用。阿里云 OSS 使用虚拟主机式寻址。"
       },
       "region": {
         "label": "区域",
-        "description": "你的 S3 存储桶所在的 AWS 区域。"
+        "description": "填写存储桶所在区域。Cloudflare R2 使用 auto。"
       },
       "bucket": {
         "label": "存储桶",
@@ -585,11 +597,11 @@
       },
       "accessKeyId": {
         "label": "访问密钥 ID",
-        "description": "具有 S3 写入权限的 IAM 访问密钥 ID。"
+        "description": "存储桶的访问密钥 ID，请仅授权需要的操作。"
       },
       "secretAccessKey": {
         "label": "私有访问密钥",
-        "description": "与上方访问密钥 ID 配对的 IAM 私有访问密钥。"
+        "description": "与访问密钥 ID 配套的密钥。"
       }
     }
   },
@@ -717,11 +729,8 @@
   },
   "mcpServers": {
     "appearance": {
-      "brand": "品牌",
-      "search": "搜索品牌",
-      "empty": "没有匹配的品牌",
       "label": "标志",
-      "description": "选择品牌，或使用公开官网的网站图标。",
+      "description": "使用公开网站的图标，留空则自动识别。",
       "website": "官网",
       "invalid": "请输入公开官网，例如 example.com。"
     },
@@ -772,6 +781,7 @@
       "remote": "远程",
       "toolCount_other": "{{count}} 个工具",
       "editAria": "编辑服务器",
+      "moreActions": "更多操作",
       "deleteAria": "删除服务器",
       "showTools": "显示工具",
       "hideTools": "隐藏工具",
@@ -923,11 +933,11 @@
       },
       "autoCapture": {
         "label": "捕获记忆",
-        "description": "每次对话结束后，将关于你的持久事实（兴趣、环境配置、相关人物）整合进记忆——更新已有条目，而不是重复创建。"
+        "description": "对话结束后，保存关于你的长期事实、具体过往事件和有用的历史回答。有新信息时更新相关记忆条目。"
       },
       "useInChat": {
         "label": "在聊天中使用记忆",
-        "description": "助手开始回复时，带入与你的消息相关的记忆。"
+        "description": "助手回复时带入相关记忆，需要具体细节时查询以往聊天。"
       },
       "lcmEnabled": {
         "label": "摘要长对话",
@@ -935,14 +945,16 @@
       },
       "contextWindowPercent": {
         "label": "开始摘要的比例",
-        "description": "当对话占用模型上下文窗口的这一比例时开始摘要（50–95%）。默认：75%。"
+        "description": "当对话占用模型上下文窗口的这一比例时开始摘要（30–95%）。默认：40%。"
       },
       "freshTailSize": {
         "label": "逐字保留的最近对话",
         "description": "你最近的多少条消息（连同各自的完整回答）始终原样发送、从不摘要（2–24）。默认：6。"
       },
-      "newMemoryDefaultKey": "新记忆",
+      "newMemoryHeading": "新记忆",
       "storedMemoriesHeading": "已保存的记忆",
+      "storedMemoriesDescription": "查看和编辑助手保存的记忆。",
+      "manageButton": "管理",
       "newButton": "新建",
       "emptyTitle": "暂无记忆",
       "emptyHint": "对话结束后会自动添加——也可以在下方告诉助手要记住什么。",
@@ -1176,6 +1188,7 @@
     "fields": {
       "openaiApiKey": "OpenAI API 密钥",
       "azureOpenaiApiKey": "Azure OpenAI API 密钥",
+      "bedrockApiKey": "Amazon Bedrock API 密钥",
       "anthropicApiKey": "Anthropic API 密钥",
       "googleGeminiApiKey": "Gemini API 密钥",
       "xAiApiKey": "xAI API 密钥",

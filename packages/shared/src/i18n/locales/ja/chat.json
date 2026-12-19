@@ -168,7 +168,16 @@
     "copyMarkdownTitle": "その日の予定をMarkdownとしてコピー",
     "openFullscreen": "全画面で開く",
     "closeFullscreen": "全画面を閉じる",
-    "placeCount_other": "{{count}}か所"
+    "recenter": "旅程を地図の中央に表示",
+    "zoomIn": "拡大",
+    "zoomOut": "縮小",
+    "placeCount_other": "{{count}}か所",
+    "view2D": "2D マップに切り替える",
+    "view3D": "3D マップに切り替える",
+    "playTour": "旅程ツアーを再生",
+    "stopTour": "旅程ツアーを停止",
+    "loading3D": "3D マップを読み込み中…",
+    "unavailable3D": "3D マップを利用できないため、2D に切り替えました。"
   },
   "placeDetail": {
     "goToPhotoAriaLabel": "写真{{index}}へ移動",
@@ -283,7 +292,12 @@
     },
     "deleteDialog": {
       "title": "チャットを削除しますか?",
-      "description": "<strong>{{title}}</strong>を削除します。"
+      "description": "<strong>{{title}}</strong>を削除します。",
+      "linkedMemories": "関連するメモリ（{{count}} 件）",
+      "keepMemories": "メモリを保持",
+      "deleteMemories": "関連するメモリも削除",
+      "sharedMemories": "このうち {{count}} 件は他のチャットにも関連しています。これらのメモリも削除されます。",
+      "linkedMemoryLoadFailed": "関連するメモリを確認できませんでした。このチャットを削除してもメモリは保持されます。"
     },
     "search": {
       "title": "チャットを検索",

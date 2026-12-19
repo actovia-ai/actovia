@@ -67,6 +67,7 @@ export const SETTINGS_SEARCH_KEYS: Partial<
   [SettingsLabel.Memory]: [
     'memory.settings.autoCapture.label',
     'memory.settings.useInChat.label',
+    'memory.settings.storedMemoriesHeading',
     'memory.settings.lcmEnabled.label'
   ],
   [SettingsLabel.Philharmonic]: [
@@ -115,6 +116,8 @@ export const SETTINGS_SEARCH_KEYS: Partial<
     'dataControls.delete.label'
   ],
   [SettingsLabel.AmazonS3]: [
+    'tools.s3.endpoint.label',
+    'tools.s3.forcePathStyle.label',
     'tools.s3.region.label',
     'tools.s3.bucket.label',
     'tools.s3.accessKeyId.label',

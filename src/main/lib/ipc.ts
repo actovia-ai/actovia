@@ -2,6 +2,7 @@ import { existsSync } from 'fs'
 import { join, resolve, sep } from 'path'
 
 import { toAppError } from '@actovia/shared'
+import { sql } from 'drizzle-orm'
 import {
   app,
   BrowserWindow,
@@ -19,6 +20,7 @@ import {
   updaterInstall,
   updaterSetAutoDownload
 } from './auto-updater'
+import { db } from './db/db'
 import { getSettings } from './db/queries'
 import { setupLockIPC } from './lock/ipc'
 import { logger } from './logger'
@@ -74,6 +76,16 @@ export function setupIPC() {
   setupLockIPC()
   setupAttachmentIPC()
   setupWorkspaceFileIPC()
+
+  safeHandle('database-server-version', async () => {
+    const result = await db.execute<{ server_version: string }>(
+      sql`SHOW server_version`
+    )
+    const version = result.rows[0]?.server_version
+    if (typeof version !== 'string')
+      throw new TypeError('Database returned no server version')
+    return version
+  })
 
   safeHandle('find-in-page', (_, keyword) => {
     if (keyword === '') {

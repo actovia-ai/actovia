@@ -17,7 +17,7 @@ const additions = `+ <key>com.apple.security.application-groups</key>
 
 const article = `## 让信息更轻，也更容易阅读
 
-正文使用 Noto Sans SC。中英文混排、**重要结论**和行内代码 \`runtime.config.ts\` 保持同一条阅读节奏；字号更小，但段落之间仍然留出呼吸的空间。
+正文使用系统字体。中英文混排、**重要结论**和行内代码 \`runtime.config.ts\` 保持同一条阅读节奏；字号更小，但段落之间仍然留出呼吸的空间。
 
 阅读体验不只由字号决定。适当的列宽让视线容易找到下一行，较松的行距让中文、英文缩写与引用共处时不会显得拥挤。A readable interface keeps the content in focus, with a clear rhythm between paragraphs and sections.
 

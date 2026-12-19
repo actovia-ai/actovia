@@ -18,7 +18,7 @@
     "CONFIG_MISSING_CHAT_MODEL": "チャットモデルが設定されていません。設定画面でチャットモデルを設定してください。",
     "CONFIG_MISSING_PROVIDER": "AIプロバイダーが選択されていません。設定 → AIプロバイダーで選択してください。",
     "CONFIG_MISSING_BRAVE": "ウェブ検索にはBrave Search APIキーが必要です。設定 → ウェブ検索で設定してください。",
-    "CONFIG_MISSING_S3": "S3の設定が不完全です。設定画面でAWSの認証情報を設定してください。",
+    "CONFIG_MISSING_S3": "S3の設定が不完全です。設定画面で認証情報を設定してください。",
     "CONFIG_MISSING_S3_BUCKET": "S3バケットが設定されていません。設定を確認してください。",
     "CONFIG_MISSING_API_KEY": "{{label}}が設定されていません。チャットを開始する前に設定 → AIプロバイダーで追加してください。",
     "CONFIG_INVALID": "設定が無効です。設定を確認してください。",

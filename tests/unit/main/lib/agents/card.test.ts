@@ -60,6 +60,9 @@ describe('agent card', () => {
     expect(card).not.toHaveProperty('costUsd')
     expect(cardText(card)).toMatch(/You chose Blue!/u)
     expect(card.prompts).toEqual([])
+    expect(card.steps[0].changes).toEqual([
+      { path: '/tmp/actovia-project/hello.txt' }
+    ])
     expect(touchedFiles(card)).toEqual(['/tmp/actovia-project/hello.txt'])
   })
 
@@ -79,6 +82,29 @@ describe('agent card', () => {
       requestId: 'r1'
     })
     expect(answered).toMatchObject({ state: 'working', prompts: [] })
+  })
+
+  it('reports each changed path and bounds the patch previews', () => {
+    const initial = applyAgentEvent(base(), {
+      type: 'step_start',
+      id: 'edit',
+      tool: 'Edit',
+      summary: 'a.ts (+1)'
+    })
+    const changed = applyAgentEvent(initial, {
+      type: 'step_end',
+      id: 'edit',
+      isError: false,
+      changes: [
+        { path: 'a.ts', patch: '@@ -1 +1 @@\n-before\n+after' },
+        { path: 'b.ts', patch: 'x'.repeat(12_000) }
+      ]
+    })
+    expect(touchedFiles(changed)).toEqual(['a.ts', 'b.ts'])
+    expect(changed.steps[0].changes).toEqual([
+      { path: 'a.ts', patch: '@@ -1 +1 @@\n-before\n+after' },
+      { path: 'b.ts' }
+    ])
   })
 
   it('counts a denial, is stopped after an interrupted turn, and done after the next', () => {

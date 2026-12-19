@@ -4,6 +4,9 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 const handlers = new Map<string, (...args: unknown[]) => unknown>()
+const execute = vi.hoisted(() =>
+  vi.fn(() => Promise.resolve({ rows: [{ server_version: '18.6' }] }))
+)
 vi.mock('electron', () => ({
   app: { getPath: () => '/tmp', isPackaged: false },
   BrowserWindow: class {},
@@ -28,6 +31,7 @@ vi.mock('@main/lib/db/queries', () => ({
     googleCloud: { googleApiKey: 'AIzaSyREALKEY0123456789' }
   }))
 }))
+vi.mock('@main/lib/db/db', () => ({ db: { execute } }))
 vi.mock('@main/lib/auto-updater', () => ({
   updaterCheck: vi.fn(),
   updaterDownload: vi.fn(),
@@ -49,6 +53,13 @@ beforeAll(async () => {
 const invoke = (event: unknown) =>
   (handlers.get('maps:js-key') as (e: unknown) => Promise<unknown>)(event)
 
+const invokeDatabaseVersion = () => {
+  const handler = handlers.get('database-server-version')
+  if (!handler)
+    throw new Error('Database version IPC handler is not registered')
+  return handler({})
+}
+
 describe('maps:js-key', () => {
   it("answers the main window's top frame with the key", async () => {
     await expect(
@@ -66,5 +77,12 @@ describe('maps:js-key', () => {
     await expect(
       invoke({ sender: mainContents, senderFrame: { id: 'iframe' } })
     ).resolves.toBeNull()
+  })
+})
+
+describe('database-server-version', () => {
+  it('returns the PostgreSQL server version through the main process', async () => {
+    await expect(invokeDatabaseVersion()).resolves.toBe('18.6')
+    expect(execute).toHaveBeenCalledOnce()
   })
 })

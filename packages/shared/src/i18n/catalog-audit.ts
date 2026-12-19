@@ -51,9 +51,12 @@ export function auditCatalogs(input: {
       for (const [k, v] of m) locFlat.set(`${ns}:${k}`, v)
     }
 
+    const locBases = new Set<string>()
     for (const key of locFlat.keys()) {
       const [ns, dot] = key.split(':')
-      if (!enFlat.has(key) && !enBases.has(`${ns}:${stripPlural(dot)}`)) {
+      const base = `${ns}:${stripPlural(dot)}`
+      locBases.add(base)
+      if (!enFlat.has(key) && !enBases.has(base)) {
         findings.push({ locale, level: 'error', message: `orphan key ${key}` })
       }
     }
@@ -72,14 +75,7 @@ export function auditCatalogs(input: {
       }
     }
 
-    const missing = [...enBases].filter((base) => {
-      const [ns, dot] = base.split(':')
-      for (const lk of locFlat.keys()) {
-        const [lns, ldot] = lk.split(':')
-        if (lns === ns && stripPlural(ldot) === dot) return false
-      }
-      return true
-    })
+    const missing = [...enBases].filter((base) => !locBases.has(base))
     if (missing.length > 0) {
       const translated = source === 'machine' || source === 'reviewed'
       findings.push({

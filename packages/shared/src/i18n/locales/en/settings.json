@@ -39,6 +39,9 @@
     }
   },
   "nav": {
+    "toolCardPreview": {
+      "title": "Tool Card Preview"
+    },
     "profile": {
       "title": "Profile"
     },
@@ -52,7 +55,7 @@
       "title": "AI Providers"
     },
     "amazonS3": {
-      "title": "AWS S3"
+      "title": "Object Storage"
     },
     "mcpServers": {
       "title": "MCP Servers"
@@ -113,6 +116,10 @@
     "philharmonic": {
       "title": "Philharmonic"
     }
+  },
+  "toolCardPreview": {
+    "description": "Try the cards used in chat with sample data.",
+    "files": "Workspace files"
   },
   "common": {
     "searchPlaceholder": "Search settings…",
@@ -185,9 +192,13 @@
     "node": "Node.js",
     "v8": "V8",
     "os": "OS",
+    "postgresql": "PostgreSQL",
+    "databaseVersionLoading": "Loading…",
+    "databaseVersionUnavailable": "Unavailable",
     "github": "GitHub",
     "twitter": "X (Twitter)",
     "website": "Website",
+    "email": "Email",
     "license": "License",
     "autoUpdate": {
       "label": "Auto update",
@@ -566,17 +577,18 @@
       }
     },
     "s3": {
-      "alert": {
-        "encoding": "By default, Actovia encodes attachments as <strong>base64</strong> inline in the prompt. For large files or vision-heavy workflows, uploading to S3 and passing a URL is more efficient and reliable.",
-        "requirementsHeading": "<strong>Requirements before configuring:</strong>",
-        "publicReadAccess": "<strong>Public read access</strong> — AWS blocks public access by default. You must disable \"Block all public access\" on the bucket and attach a bucket policy granting <2>s3:GetObject</2> to <4>*</4>, so the AI provider can fetch the URL without credentials.",
-        "cors": "<strong>CORS</strong> — Add a CORS rule allowing <2>PUT</2> from <5>*</5> (or your app origin) so Actovia can upload directly from the desktop.",
-        "iamCredentials": "<strong>IAM credentials</strong> — The Access Key ID / Secret Access Key must belong to an IAM user or role with at least <2>s3:PutObject</2> and <5>s3:PutObjectAcl</5> permissions on the configured bucket.",
-        "objectAcl": "<strong>Object ACL</strong> — Each uploaded object is set to <3>public-read</3>. Your bucket must not have ACLs disabled (i.e., Object Ownership must be set to <6>ACLs enabled / Bucket owner preferred</6>)."
+      "intro": "Connect a private S3-compatible bucket. Actovia uses signed URLs for uploads and downloads.",
+      "endpoint": {
+        "label": "S3 endpoint",
+        "description": "Leave blank for AWS S3. For Cloudflare R2 or Alibaba Cloud OSS, enter the service’s S3 API endpoint."
+      },
+      "forcePathStyle": {
+        "label": "Path-style addressing",
+        "description": "Enable if your endpoint requires the bucket name in the URL path. Alibaba Cloud OSS uses virtual-hosted addressing."
       },
       "region": {
         "label": "Region",
-        "description": "The AWS region where your S3 bucket is hosted."
+        "description": "Use the bucket’s region. Cloudflare R2 uses auto."
       },
       "bucket": {
         "label": "Bucket",
@@ -585,11 +597,11 @@
       },
       "accessKeyId": {
         "label": "Access Key ID",
-        "description": "The IAM access key ID with S3 write permissions."
+        "description": "Access key for the bucket. Grant only the operations you use."
       },
       "secretAccessKey": {
         "label": "Secret Access Key",
-        "description": "The IAM secret access key paired with the access key ID above."
+        "description": "Secret key paired with the access key."
       }
     }
   },
@@ -719,11 +731,8 @@
   },
   "mcpServers": {
     "appearance": {
-      "brand": "Brand",
-      "search": "Search brands",
-      "empty": "No brands found",
       "label": "Logo",
-      "description": "Choose a brand or use the favicon from a public website.",
+      "description": "Use a public website’s favicon, or leave blank to detect the logo automatically.",
       "website": "Website",
       "invalid": "Enter a public website such as example.com."
     },
@@ -775,6 +784,7 @@
       "toolCount_one": "{{count}} tool",
       "toolCount_other": "{{count}} tools",
       "editAria": "Edit server",
+      "moreActions": "More actions",
       "deleteAria": "Delete server",
       "showTools": "Show tools",
       "hideTools": "Hide tools",
@@ -927,11 +937,11 @@
       },
       "autoCapture": {
         "label": "Capture memories",
-        "description": "After each conversation, consolidate durable facts about you (interests, setup, people) into memory — updating existing entries rather than duplicating them."
+        "description": "After conversations, save lasting facts about you, specific past events, and useful earlier answers. Related entries are updated as new information arrives."
       },
       "useInChat": {
         "label": "Use memory in chats",
-        "description": "Bring in the memories that relate to your message when the assistant starts a reply."
+        "description": "Bring in relevant memories and search earlier chats when the assistant needs specific details."
       },
       "lcmEnabled": {
         "label": "Summarize long conversations",
@@ -939,14 +949,16 @@
       },
       "contextWindowPercent": {
         "label": "Summarize at",
-        "description": "Start summarizing when a conversation fills this much of the model's context window (50–95%). Default: 75%."
+        "description": "Start summarizing when a conversation fills this much of the model's context window (30–95%). Default: 40%."
       },
       "freshTailSize": {
         "label": "Recent exchanges kept word for word",
         "description": "How many of your latest messages, each with the whole answer to it, are always sent as they are and never summarized (2–24). Default: 6."
       },
-      "newMemoryDefaultKey": "New memory",
+      "newMemoryHeading": "New memory",
       "storedMemoriesHeading": "Stored memories",
+      "storedMemoriesDescription": "Review and edit what the assistant remembers.",
+      "manageButton": "Manage",
       "newButton": "New",
       "emptyTitle": "No memories yet",
       "emptyHint": "They are added automatically after conversations — or tell the assistant what to remember below.",
@@ -1181,6 +1193,7 @@
     "fields": {
       "openaiApiKey": "OpenAI API key",
       "azureOpenaiApiKey": "Azure OpenAI API key",
+      "bedrockApiKey": "Amazon Bedrock API key",
       "anthropicApiKey": "Anthropic API key",
       "googleGeminiApiKey": "Gemini API key",
       "xAiApiKey": "xAI API key",

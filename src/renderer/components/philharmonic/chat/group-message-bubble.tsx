@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils'
 import type { AgentData, TeamData } from '@/stores/philharmonic'
 
 import { EmployeeAvatar } from '../employees/employee-avatar'
+import { AgentCardView } from './agent-card'
 import { BubbleMarkdown } from './bubble-markdown'
 import { DecisionProcess } from './decision-process'
 import { GroupActivity } from './group-activity'
@@ -174,7 +175,14 @@ function GroupMessageBubbleView({
             ))}
         </div>
       ) : null}
-      {bubble.streaming ? (
+      {bubble.agentCard ? (
+        <AgentCardView
+          card={bubble.agentCard}
+          messageId={bubble.messageId}
+          superseded={bubble.agentCardSuperseded ?? false}
+          fallbackText={bubble.text}
+        />
+      ) : bubble.streaming ? (
         <GroupActivity bubble={bubble} agentsById={agentsById} />
       ) : pm && bubble.question && bubble.conversationId ? (
         <QuestionCard
@@ -189,7 +197,7 @@ function GroupMessageBubbleView({
               className={cn(
                 'min-w-0 max-w-full wrap-break-word',
                 user
-                  ? 'bg-bubble text-foreground w-fit max-w-[85%] rounded-[20px] px-4 py-2.5 [--muted-foreground:var(--bubble-muted-foreground)]'
+                  ? 'bg-bubble text-foreground w-fit max-w-[85%] rounded-[20px] px-4 py-2.5 [--foreground:var(--bubble-foreground)] [--muted-foreground:var(--bubble-muted-foreground)]'
                   : 'w-full text-foreground'
               )}
             >

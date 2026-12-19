@@ -4,8 +4,7 @@ import {
   agentCardFromParts,
   cardStateKey,
   cliToolLabel,
-  relativeSummary,
-  visibleSteps
+  relativeSummary
 } from '@/lib/agent-card'
 
 const card = (over: Record<string, unknown> = {}) =>
@@ -26,23 +25,6 @@ describe('agent card helpers', () => {
     })
     expect(agentCardFromParts([{ kind: 'artifact' }])).toBeUndefined()
     expect(agentCardFromParts(null)).toBeUndefined()
-  })
-
-  it('shows the last steps and counts the rest', () => {
-    const steps = Array.from({ length: 9 }, (_, i) => ({
-      id: `${i}`,
-      tool: 'Read',
-      summary: `${i}`,
-      status: 'ok'
-    }))
-    const { shown, hidden } = visibleSteps(card({ steps }), 6)
-    expect(shown.map((s) => s.id)).toEqual(['3', '4', '5', '6', '7', '8'])
-    expect(hidden).toBe(3)
-  })
-
-  it('shows every step when there are few', () => {
-    const steps = [{ id: 'a', tool: 'Read', summary: '', status: 'ok' }]
-    expect(visibleSteps(card({ steps }))).toEqual({ shown: steps, hidden: 0 })
   })
 
   it('names the state, queued and waiting first', () => {

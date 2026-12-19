@@ -177,8 +177,17 @@
     "copyMarkdownTitle": "Copiar día como markdown",
     "openFullscreen": "Abrir a pantalla completa",
     "closeFullscreen": "Cerrar pantalla completa",
+    "recenter": "Centrar mapa en el itinerario",
+    "zoomIn": "Acercar",
+    "zoomOut": "Alejar",
     "placeCount_one": "{{count}} lugar",
-    "placeCount_other": "{{count}} lugares"
+    "placeCount_other": "{{count}} lugares",
+    "view2D": "Cambiar al mapa 2D",
+    "view3D": "Cambiar al mapa 3D",
+    "playTour": "Reproducir recorrido del itinerario",
+    "stopTour": "Detener recorrido del itinerario",
+    "loading3D": "Cargando mapa 3D…",
+    "unavailable3D": "Mapa 3D no disponible. Se cambió a 2D."
   },
   "placeDetail": {
     "goToPhotoAriaLabel": "Ir a la foto {{index}}",
@@ -295,7 +304,12 @@
     },
     "deleteDialog": {
       "title": "¿Eliminar chat?",
-      "description": "Esto eliminará <strong>{{title}}</strong>."
+      "description": "Esto eliminará <strong>{{title}}</strong>.",
+      "linkedMemories": "Recuerdos vinculados ({{count}})",
+      "keepMemories": "Conservar recuerdos",
+      "deleteMemories": "Eliminar recuerdos vinculados",
+      "sharedMemories": "{{count}} de estos recuerdos también están vinculados a otros chats. También se eliminarán.",
+      "linkedMemoryLoadFailed": "No se pudieron comprobar los recuerdos vinculados. Al eliminar este chat se conservarán sus recuerdos."
     },
     "search": {
       "title": "Buscar chats",

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { SettingsLabel } from '@/components/settings/settings-menu'
+import {
+  SettingsLabel,
+  settingsPageAvailable
+} from '@/components/settings/settings-menu'
 import {
   SETTINGS_TAB_SLUGS,
   settingsTabFromSlug,
@@ -38,9 +41,19 @@ describe('settingsTabFromSlug', () => {
   })
 
   it('round-trips with SETTINGS_TAB_SLUGS', () => {
-    for (const label of Object.values(SettingsLabel)) {
+    for (const label of Object.values(SettingsLabel).filter(
+      settingsPageAvailable
+    )) {
       expect(settingsTabFromSlug(SETTINGS_TAB_SLUGS[label])).toBe(
         label === SettingsLabel.Agents ? SettingsLabel.Philharmonic : label
+      )
+    }
+  })
+
+  it('resolves a hidden developer preview link to General', () => {
+    if (!settingsPageAvailable(SettingsLabel.ToolCardPreview)) {
+      expect(settingsTabFromSlug('tool-card-preview')).toBe(
+        SettingsLabel.General
       )
     }
   })

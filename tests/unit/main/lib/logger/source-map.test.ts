@@ -31,6 +31,8 @@ let root: string
 let bundle: string
 let stack: string
 let asyncStack: string
+let throwPosition: string
+let callPosition: string
 
 beforeAll(async () => {
   built = await buildThrowingBundle()
@@ -38,6 +40,10 @@ beforeAll(async () => {
   bundle = built.file
   stack = built.thrown().stack ?? ''
   asyncStack = (await built.thrownAsync()).stack ?? ''
+  // Minifier versions can change generated columns and function names.
+  const [, thrownFrame, callerFrame] = stack.split('\n')
+  throwPosition = thrownFrame.match(/:\d+:\d+(?=\)$)/u)![0]
+  callPosition = callerFrame.match(/:\d+:\d+(?=\)$)/u)![0]
 })
 
 afterAll(() => built.remove())
@@ -74,11 +80,15 @@ describe('mapStackTrace', () => {
   it('keeps the function name, `async` and `[as alias]` of a frame', () => {
     const generated = stack.split('\n')[2]
     const name = /^ {4}at (.+) \(/u.exec(generated)![1]
-    expect(name).toContain('[as run]')
     const mapped = mapStackTrace(stack, { root }).split('\n')[2]
     expect(mapped.startsWith(`    at ${name} (src/main/main.ts:4:`)).toBe(true)
 
-    const asyncFrame = `    at async loadChat (${bundle}:1:91)`
+    const aliasFrame = `    at invoke [as run] (${bundle}${callPosition})`
+    expect(mapStackTrace(aliasFrame, { root })).toMatch(
+      /^ {4}at invoke \[as run\] \(src\/main\/main\.ts:4:\d+\)$/u
+    )
+
+    const asyncFrame = `    at async loadChat (${bundle}${throwPosition})`
     expect(mapStackTrace(asyncFrame, { root })).toMatch(
       /^ {4}at async loadChat \(src\/main\/lib\/boom\.ts:7:\d+\)$/u
     )
@@ -92,12 +102,12 @@ describe('mapStackTrace', () => {
   })
 
   it('maps a frame with no function name', () => {
-    expect(mapStackTrace(`    at ${bundle}:1:91`, { root })).toMatch(
+    expect(mapStackTrace(`    at ${bundle}${throwPosition}`, { root })).toMatch(
       /^ {4}at src\/main\/lib\/boom\.ts:7:\d+$/u
     )
-    expect(mapStackTrace(`    at async ${bundle}:1:91`, { root })).toMatch(
-      /^ {4}at async src\/main\/lib\/boom\.ts:7:\d+$/u
-    )
+    expect(
+      mapStackTrace(`    at async ${bundle}${throwPosition}`, { root })
+    ).toMatch(/^ {4}at async src\/main\/lib\/boom\.ts:7:\d+$/u)
   })
 
   it('maps a `file://` frame, as the packaged renderer reports them', () => {
@@ -113,10 +123,10 @@ describe('mapStackTrace', () => {
     const url = pathToFileURL(bundle).href
     const componentStack = [
       '',
-      `    at WeatherCard (${url}:1:91)`,
+      `    at WeatherCard (${url}${throwPosition})`,
       '    at div (<anonymous>)',
       '    at div',
-      `    at ErrorBoundary (${url}:1:123)`
+      `    at ErrorBoundary (${url}${callPosition})`
     ].join('\n')
     expect(mapStackTrace(componentStack, { root }).split('\n')).toEqual([
       '',

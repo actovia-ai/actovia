@@ -1,6 +1,11 @@
 import { z } from 'zod'
 
-import { expressionVariables, parseExpression } from './expression'
+import { isListTemplateTag, parseDataRows, validateDataUI } from './data'
+import {
+  expressionVariables,
+  parseExpression,
+  type Expression
+} from './expression'
 
 export { evaluateExpression } from './expression'
 export const MARKUP_UI_VERSION = 2
@@ -9,6 +14,7 @@ export const ICON_UI_VERSION = 4
 export const SERIES_UI_VERSION = 5
 export const COMPOSE_UI_VERSION = 6
 export const LAYERS_UI_VERSION = 7
+export const DATA_UI_VERSION = 8
 
 export const MARKUP_ICON_NAMES = [
   'plane',
@@ -47,6 +53,18 @@ const formula = z.string().transform((value, ctx) => {
   const expression = parseExpression(value)
   if (expression) return expression
   ctx.addIssue({ code: 'custom', message: 'Invalid arithmetic formula' })
+  return z.NEVER
+})
+const predicate = z.string().transform((value, ctx) => {
+  const expression = parseExpression(value, true)
+  if (expression) return expression
+  ctx.addIssue({ code: 'custom', message: 'Invalid condition' })
+  return z.NEVER
+})
+const dataRows = z.string().transform((value, ctx) => {
+  const rows = parseDataRows(value)
+  if (rows) return rows
+  ctx.addIssue({ code: 'custom', message: 'Invalid data table' })
   return z.NEVER
 })
 const format = z.enum(['number', 'currency', 'percent']).optional()
@@ -122,6 +140,32 @@ const registry = {
     incorrect: label
   }),
   Select: z.strictObject({ label, bind: variable, default: numeric }),
+  RadioGroup: z.strictObject({ label, bind: variable, default: numeric }),
+  Data: z.strictObject({ name: variable, rows: dataRows }),
+  List: z
+    .strictObject({
+      name: variable,
+      data: variable,
+      where: predicate.optional(),
+      sort: formula.optional(),
+      order: z.enum(['asc', 'desc']).optional(),
+      limit: formula.optional(),
+      empty: body.optional()
+    })
+    .refine(({ order, sort }) => !order || !!sort),
+  Status: z.strictObject({
+    label,
+    list: variable,
+    any: predicate,
+    present: label,
+    missing: label
+  }),
+  Progress: z.strictObject({
+    label,
+    value: formula,
+    max: positive.optional(),
+    tone
+  }),
   Choice: z.strictObject({ label, value: numeric }),
   Question: z.strictObject({ text: body, explanation: body }),
   Option: z.strictObject({ text: body, correct: z.literal('true').optional() }),
@@ -197,15 +241,29 @@ export type MarkupUINode = {
     props: z.output<(typeof registry)[K]>
     children: MarkupUINode[]
     showIf?: string
+    condition?: Expression
+    /** Renderer-only metadata produced by resolveMarkupUI. */
+    key?: string
+    matched?: boolean
+    boundText?: boolean
   }
 }[Tag]
 
 export interface MarkupUI {
+  version: number
   nodes: MarkupUINode[]
   defaults: ReadonlyMap<string, number>
 }
 
-const layout = new Set(['UI', 'Card', 'Stack', 'Row', 'Grid', 'Details'])
+const layout = new Set([
+  'UI',
+  'Card',
+  'Stack',
+  'Row',
+  'Grid',
+  'Details',
+  'List'
+])
 const chart = new Set(['BarChart', 'LineChart'])
 const shape = new Set([
   'Rect',
@@ -219,6 +277,7 @@ const shape = new Set([
 const quiz = new Set(['Quiz', 'Question', 'Option'])
 const compositionTags = new Set(['Details', 'Select', 'Choice'])
 const layerTags = new Set(['Toggle', 'Layer', 'Badge'])
+const dataTags = new Set(['RadioGroup', 'Data', 'List', 'Status', 'Progress'])
 const rectStyle = new Set(['rx', 'stroke', 'fill', 'dash', 'opacity'])
 const structuralTags = new Set([
   'Point',
@@ -248,7 +307,8 @@ function parseAttributes(raw: string): Record<string, string> | null {
 }
 
 function isChild(parent: string, child: Tag): boolean {
-  if (parent === 'Select') return child === 'Choice'
+  if (parent === 'Select' || parent === 'RadioGroup') return child === 'Choice'
+  if (child === 'Data') return parent === 'UI'
   if (chart.has(parent)) return child === 'Point' || child === 'Series'
   if (parent === 'Series') return child === 'Point'
   if (parent === 'Diagram' || parent === 'Layer') return shape.has(child)
@@ -274,7 +334,9 @@ function validQuiz(node: MarkupUINode): boolean {
   )
 }
 
-function validSelect(node: Extract<MarkupUINode, { type: 'Select' }>): boolean {
+function validSelect(
+  node: Extract<MarkupUINode, { type: 'Select' | 'RadioGroup' }>
+): boolean {
   const choices = node.children.filter((child) => child.type === 'Choice')
   const values = new Set(choices.map((child) => child.props.value))
   const labels = new Set(choices.map((child) => child.props.label.normalize()))
@@ -332,7 +394,11 @@ export function compileMarkupUI(
       const pending = parent.pendingNode
       if (pending) {
         if (pending.type === 'Quiz' && !validQuiz(pending)) return null
-        if (pending.type === 'Select' && !validSelect(pending)) return null
+        if (
+          (pending.type === 'Select' || pending.type === 'RadioGroup') &&
+          !validSelect(pending)
+        )
+          return null
         parents.at(-1)?.children.push(pending)
       }
       if (name === 'UI') {
@@ -353,7 +419,8 @@ export function compileMarkupUI(
           props.version !== String(ICON_UI_VERSION) &&
           props.version !== String(SERIES_UI_VERSION) &&
           props.version !== String(COMPOSE_UI_VERSION) &&
-          props.version !== String(LAYERS_UI_VERSION)) ||
+          props.version !== String(LAYERS_UI_VERSION) &&
+          props.version !== String(DATA_UI_VERSION)) ||
         Object.keys(props).length !== 1
       )
         return null
@@ -366,7 +433,9 @@ export function compileMarkupUI(
     if (type === 'Icon' && version < ICON_UI_VERSION) return null
     if (type === 'Series' && version < SERIES_UI_VERSION) return null
     if (compositionTags.has(type) && version < COMPOSE_UI_VERSION) return null
+    if (dataTags.has(type) && version < DATA_UI_VERSION) return null
     const condition = props.showIf
+    let predicateExpression: Expression | undefined
     if (
       version < LAYERS_UI_VERSION &&
       (layerTags.has(type) ||
@@ -376,10 +445,16 @@ export function compileMarkupUI(
     )
       return null
     if (condition !== undefined) {
-      if (structuralTags.has(type) || !variable.safeParse(condition).success)
-        return null
+      if (structuralTags.has(type) || type === 'Data') return null
+      if (version >= DATA_UI_VERSION) {
+        const parsed = parseExpression(condition, true)
+        if (!parsed) return null
+        predicateExpression = parsed
+      } else {
+        if (!variable.safeParse(condition).success) return null
+        references.add(condition)
+      }
       delete props.showIf
-      references.add(condition)
     }
     if (
       version === MARKUP_UI_VERSION &&
@@ -387,6 +462,11 @@ export function compileMarkupUI(
     )
       return null
     if (!isChild(parent.type, type)) return null
+    if (
+      parents.some((ancestor) => ancestor.type === 'List') &&
+      !isListTemplateTag(type)
+    )
+      return null
     const container =
       layout.has(type) ||
       chart.has(type) ||
@@ -395,7 +475,8 @@ export function compileMarkupUI(
       type === 'Layer' ||
       type === 'Quiz' ||
       type === 'Question' ||
-      type === 'Select'
+      type === 'Select' ||
+      type === 'RadioGroup'
     if (container === Boolean(selfClosing) || parents.length > 8) return null
     const data = registry[type].safeParse(props)
     if (!data.success) return null
@@ -403,7 +484,11 @@ export function compileMarkupUI(
       type,
       props: data.data,
       children: [],
-      ...(condition === undefined ? {} : { showIf: condition })
+      ...(predicateExpression
+        ? { condition: predicateExpression }
+        : condition === undefined
+          ? {}
+          : { showIf: condition })
     } as MarkupUINode
     if (
       chart.has(parent.type) &&
@@ -425,16 +510,26 @@ export function compileMarkupUI(
     if (
       node.type === 'Slider' ||
       node.type === 'Select' ||
+      node.type === 'RadioGroup' ||
       node.type === 'Toggle'
     ) {
-      if (defaults.has(node.props.bind)) return null
+      if (
+        defaults.has(node.props.bind) ||
+        (version >= DATA_UI_VERSION && node.props.bind.startsWith('row_'))
+      )
+        return null
       defaults.set(node.props.bind, node.props.default)
     }
     if (node.type === 'Point' || node.type === 'Metric') {
       for (const binding of expressionVariables(node.props.value))
         references.add(binding)
     }
-    if (node.type === 'Quiz' || node.type === 'Select') {
+    if (
+      node.type === 'Quiz' ||
+      node.type === 'Select' ||
+      node.type === 'RadioGroup' ||
+      node.type === 'List'
+    ) {
       // Publish these controls once all their options are known.
       parents.push({ ...node, pendingNode: node })
     } else {
@@ -444,8 +539,13 @@ export function compileMarkupUI(
   }
   if (
     closed &&
-    (parents.length > 0 || [...references].some((name) => !defaults.has(name)))
+    (parents.length > 0 ||
+      (version < DATA_UI_VERSION &&
+        [...references].some((name) => !defaults.has(name))))
   )
     return null
-  return nodes.length > 0 ? { nodes, defaults } : null
+  const document = { version, nodes, defaults }
+  if (closed && version === DATA_UI_VERSION && !validateDataUI(document))
+    return null
+  return nodes.length > 0 ? document : null
 }

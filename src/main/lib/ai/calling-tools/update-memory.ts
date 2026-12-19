@@ -1,5 +1,8 @@
 import { TOOL_NAMES } from '@actovia/shared/constants/tool-names'
-import type { MemoryChange } from '@actovia/shared/types/memory'
+import type {
+  MemoryChange,
+  MemoryReference
+} from '@actovia/shared/types/memory'
 import type { AgentTool } from '@earendil-works/pi-agent-core'
 import type { Model } from '@earendil-works/pi-ai'
 import { Type } from 'typebox'
@@ -50,7 +53,8 @@ function summarize(changes: MemoryChange[]): string {
  */
 export function updateMemory(
   model: Model<string>,
-  apiKey: string
+  apiKey: string,
+  origin?: Pick<MemoryReference, 'chatId' | 'messageId'>
 ): AgentTool<typeof updateMemorySchema> {
   return {
     name: TOOL_NAMES.updateMemory,
@@ -67,7 +71,8 @@ export function updateMemory(
         instruction,
         null,
         model,
-        apiKey
+        apiKey,
+        origin
       )
       return {
         content: [{ type: 'text' as const, text: summarize(changes) }],

@@ -39,6 +39,9 @@
     }
   },
   "nav": {
+    "toolCardPreview": {
+      "title": "ツールカードのプレビュー"
+    },
     "profile": {
       "title": "プロフィール"
     },
@@ -52,7 +55,7 @@
       "title": "AIプロバイダー"
     },
     "amazonS3": {
-      "title": "AWS S3"
+      "title": "オブジェクトストレージ"
     },
     "mcpServers": {
       "title": "MCPサーバー"
@@ -113,6 +116,10 @@
     "philharmonic": {
       "title": "Philharmonic"
     }
+  },
+  "toolCardPreview": {
+    "description": "チャットで使うカードをサンプルデータで試せます。",
+    "files": "ワークスペースのファイル"
   },
   "common": {
     "searchPlaceholder": "設定を検索…",
@@ -185,9 +192,13 @@
     "node": "Node.js",
     "v8": "V8",
     "os": "OS",
+    "postgresql": "PostgreSQL",
+    "databaseVersionLoading": "データベースのバージョンを読み込み中…",
+    "databaseVersionUnavailable": "利用できません",
     "github": "GitHub",
     "twitter": "X (Twitter)",
     "website": "ウェブサイト",
+    "email": "メール",
     "license": "ライセンス",
     "autoUpdate": {
       "label": "自動更新",
@@ -566,17 +577,18 @@
       }
     },
     "s3": {
-      "alert": {
-        "encoding": "デフォルトでは、Actoviaは添付ファイルをプロンプト内に<strong>base64</strong>としてインライン埋め込みします。大きなファイルや画像を多用するワークフローでは、S3にアップロードしてURLを渡す方が効率的で信頼性が高くなります。",
-        "requirementsHeading": "<strong>設定前に必要な要件:</strong>",
-        "publicReadAccess": "<strong>パブリック読み取りアクセス</strong> — AWSはデフォルトでパブリックアクセスをブロックしています。バケットの「すべてのパブリックアクセスをブロック」を無効にし、AIプロバイダーが認証情報なしでURLを取得できるよう、<2>s3:GetObject</2>を<4>*</4>に付与するバケットポリシーを設定する必要があります。",
-        "cors": "<strong>CORS</strong> — Actoviaがデスクトップから直接アップロードできるよう、<5>*</5>(またはアプリのオリジン)からの<2>PUT</2>を許可するCORSルールを追加してください。",
-        "iamCredentials": "<strong>IAM認証情報</strong> — アクセスキーID/シークレットアクセスキーは、設定したバケットに対して少なくとも<2>s3:PutObject</2>と<5>s3:PutObjectAcl</5>の権限を持つIAMユーザーまたはロールに属している必要があります。",
-        "objectAcl": "<strong>オブジェクトACL</strong> — アップロードされた各オブジェクトは<3>public-read</3>に設定されます。バケットのACLは無効化されていない必要があります(つまり、オブジェクト所有者の設定を<6>ACL有効 / バケット所有者を優先</6>にする必要があります)。"
+      "intro": "非公開の S3 互換バケットに接続します。アップロードとダウンロードには署名付き URL を使用します。",
+      "endpoint": {
+        "label": "S3 エンドポイント",
+        "description": "AWS S3 は空欄にします。Cloudflare R2 と Alibaba Cloud OSS は S3 API エンドポイントを入力します。"
+      },
+      "forcePathStyle": {
+        "label": "パス形式のアドレス指定",
+        "description": "バケット名を URL のパスに含める必要がある場合に有効にします。Alibaba Cloud OSS は仮想ホスト形式を使用します。"
       },
       "region": {
         "label": "リージョン",
-        "description": "S3バケットがホストされているAWSリージョンです。"
+        "description": "バケットのリージョンを入力します。Cloudflare R2 は auto を使用します。"
       },
       "bucket": {
         "label": "バケット",
@@ -585,11 +597,11 @@
       },
       "accessKeyId": {
         "label": "アクセスキーID",
-        "description": "S3への書き込み権限を持つIAMアクセスキーIDです。"
+        "description": "バケットのアクセスキー ID。必要な操作だけを許可します。"
       },
       "secretAccessKey": {
         "label": "シークレットアクセスキー",
-        "description": "上記のアクセスキーIDと対になるIAMシークレットアクセスキーです。"
+        "description": "アクセスキー ID に対応するシークレットキー。"
       }
     }
   },
@@ -717,11 +729,8 @@
   },
   "mcpServers": {
     "appearance": {
-      "brand": "ブランド",
-      "search": "ブランドを検索",
-      "empty": "ブランドが見つかりません",
       "label": "ロゴ",
-      "description": "ブランドを選ぶか、公開ウェブサイトのファビコンを使用します。",
+      "description": "公開ウェブサイトのファビコンを使用するか、空欄のままロゴを自動検出します。",
       "website": "ウェブサイト",
       "invalid": "example.com のような公開ウェブサイトを入力してください。"
     },
@@ -772,6 +781,7 @@
       "remote": "リモート",
       "toolCount_other": "{{count}}個のツール",
       "editAria": "サーバーを編集",
+      "moreActions": "その他の操作",
       "deleteAria": "サーバーを削除",
       "showTools": "ツールを表示",
       "hideTools": "ツールを非表示",
@@ -923,11 +933,11 @@
       },
       "autoCapture": {
         "label": "メモリーを記録",
-        "description": "各会話の後、あなたに関する永続的な事実(興味、環境、人物など)を重複させることなく既存のエントリを更新しながらメモリーに統合します。"
+        "description": "会話の後、あなたに関する長期的な事実、具体的な過去の出来事、有用な以前の回答をメモリーに保存します。新しい情報があれば関連する項目を更新します。"
       },
       "useInChat": {
         "label": "チャットでメモリーを使用",
-        "description": "アシスタントが返信を始めるとき、メッセージに関係する記憶を取り込みます。"
+        "description": "関連するメモリを回答に活用し、具体的な情報が必要な場合は過去のチャットを検索します。"
       },
       "lcmEnabled": {
         "label": "長い会話を要約",
@@ -935,14 +945,16 @@
       },
       "contextWindowPercent": {
         "label": "要約を始める割合",
-        "description": "会話がモデルのコンテキストウィンドウのこの割合に達したら要約を始めます（50〜95%）。既定値：75%。"
+        "description": "会話がモデルのコンテキストウィンドウのこの割合に達したら要約を始めます（30〜95%）。既定値：40%。"
       },
       "freshTailSize": {
         "label": "原文のまま残す最近のやり取り",
         "description": "最新のメッセージのうち、それぞれへの回答全体を含めて、常にそのまま送信し要約しない数（2〜24）。既定値：6。"
       },
-      "newMemoryDefaultKey": "新しいメモリー",
+      "newMemoryHeading": "新しいメモリー",
       "storedMemoriesHeading": "保存されたメモリー",
+      "storedMemoriesDescription": "アシスタントが保存したメモリを確認、編集します。",
+      "manageButton": "管理",
       "newButton": "新規",
       "emptyTitle": "メモリーはまだありません",
       "emptyHint": "会話の後に自動的に追加されます。下の欄でアシスタントに覚えてほしいことを伝えることもできます。",
@@ -1176,6 +1188,7 @@
     "fields": {
       "openaiApiKey": "OpenAI API キー",
       "azureOpenaiApiKey": "Azure OpenAI API キー",
+      "bedrockApiKey": "Amazon Bedrock API キー",
       "anthropicApiKey": "Anthropic API キー",
       "googleGeminiApiKey": "Gemini API キー",
       "xAiApiKey": "xAI API キー",

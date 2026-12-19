@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest'
 describe('tool names', () => {
   it('are snake_case and unique', () => {
     const values = Object.values(TOOL_NAMES)
-    // 24 built-ins + the two MCP toolbox tools.
-    expect(values).toHaveLength(26)
-    expect(new Set(values).size).toBe(26)
+    // 25 built-ins + the two MCP toolbox tools.
+    expect(values).toHaveLength(27)
+    expect(new Set(values).size).toBe(27)
     for (const v of values) expect(v).toMatch(/^[a-z]+(_[a-z]+)*$/u)
   })
 })

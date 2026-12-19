@@ -8,6 +8,7 @@ import {
 } from './index'
 import {
   COMPOSE_UI_VERSION,
+  DATA_UI_VERSION,
   ICON_UI_VERSION,
   LAYERS_UI_VERSION,
   MARKUP_ICON_NAMES,
@@ -238,13 +239,12 @@ ${chartSeriesExtensions(COMPOSE_UI_VERSION)}
 ${compositionExtensions}`
 )
 
-export const LAYERS_UI_PROMPT = buildMarkupPrompt(
-  LAYERS_UI_VERSION,
-  `${iconExtensions}
+function layerExtensions(version: number) {
+  return `${iconExtensions}
 
-${mediaUIExtensions(LAYERS_UI_VERSION)}
+${mediaUIExtensions(version)}
 
-${chartSeriesExtensions(LAYERS_UI_VERSION)}
+${chartSeriesExtensions(version)}
 
 ${compositionExtensions}
 
@@ -254,7 +254,7 @@ Toggleable annotations and content
 - Use these primitives inline for annotated UI mockups, anatomy, maps or workflow steps. For a mockup, draw the static controls as geometry and use a real Toggle to turn annotations on and off. Keep the labels consistent with any adjacent legend. An actual editable app or external behavior uses an Artifact.
 
 ${fence}${INTERACTIVE_UI_FENCE}
-<UI version="${LAYERS_UI_VERSION}">
+<UI version="${version}">
   <Card title="Annotated sign-in mockup">
     <Toggle label="Show references" bind="refs" default="0" />
     <Diagram label="A sign-in form with email and continue controls" width="260" height="120">
@@ -268,6 +268,109 @@ ${fence}${INTERACTIVE_UI_FENCE}
       </Layer>
     </Diagram>
     <Text text="e1 – email field · e2 – continue button" showIf="refs" />
+  </Card>
+</UI>
+${fence}`
+}
+
+export const LAYERS_UI_PROMPT = buildMarkupPrompt(
+  LAYERS_UI_VERSION,
+  layerExtensions(LAYERS_UI_VERSION)
+)
+
+const retrievalRows = [
+  {
+    title: 'Project was renamed',
+    date: 20261017,
+    date_label: '2026-10-17',
+    raw: 0.82,
+    fact: 0.98,
+    name: 1,
+    library: 0,
+    artifact: 0
+  },
+  {
+    title: 'Selected the AI SDK',
+    date: 20261018,
+    date_label: '2026-10-18',
+    raw: 0.52,
+    fact: 0.92,
+    name: 0,
+    library: 1,
+    artifact: 0
+  },
+  {
+    title: 'Designed sandboxed artifacts',
+    date: 20261019,
+    date_label: '2026-10-19',
+    raw: 0.65,
+    fact: 0.91,
+    name: 0,
+    library: 0,
+    artifact: 1
+  },
+  {
+    title: 'Unrelated recent update',
+    date: 20261020,
+    date_label: '2026-10-20',
+    raw: 0.96,
+    fact: 0.62,
+    name: 0,
+    library: 0,
+    artifact: 0
+  },
+  {
+    title: 'Earlier draft',
+    date: 20261015,
+    date_label: '2026-10-15',
+    raw: 0.99,
+    fact: 0.3,
+    name: 0,
+    library: 0,
+    artifact: 0
+  }
+]
+const rowsAttribute = JSON.stringify(retrievalRows)
+  .replaceAll('&', '&amp;')
+  .replaceAll('"', '&quot;')
+  .replaceAll('<', '&lt;')
+  .replaceAll('>', '&gt;')
+
+export const DATA_UI_PROMPT = buildMarkupPrompt(
+  DATA_UI_VERSION,
+  `${layerExtensions(DATA_UI_VERSION)}
+
+V8 data-driven local interaction
+- <RadioGroup label="…" bind="strategy" default="1"> uses the same two to eight numeric Choice children as Select, for mutually exclusive options visible together.
+- Declare a small flat table as a self-closing root child <Data name="records" rows="JSON array" />. Encode JSON quotes as &quot; and use the usual XML entities for &amp;, &lt;, &gt;. A table has 1–24 rows, identical fields in every row, up to 12 lowercase field names per row, finite numeric or short string values. Use verified data, or clearly label illustrative data. Data is local to this fence and never fetched on control change.
+- <List name="results" data="records" where="row_date &gt;= since" sort="row_score" order="desc" limit="k" empty="No matches">…</List> repeats its display-only children for each matching row, in stable sorted order, capped at 12 visible rows. Where, sort, order, limit and empty are optional. Use row_FIELD for numeric fields in expressions and {{row_FIELD}} in text attributes inside the List. The runtime supplies row_rank (one-based) after sorting and truncation; do not include a rank column in Data. List Text nodes render plain text, including bound values; cite evidence in adjacent prose. No nested lists or inputs inside a list template. Each List has its own unique name; any Status reads its final, filtered and truncated rows.
+- <Status label="…" list="results" any="row_evidence == 1" present="Evidence found" missing="Evidence missing" /> shows whether any displayed row satisfies the predicate. Use localized present/missing labels for accessibility.
+- <Progress label="Similarity" value="row_score" max="1" /> is a bounded progress bar. Metric and Point still accept numeric arithmetic. In V8, showIf, where and any also support comparisons (==, !=, &lt;, &lt;=, &gt;, &gt;=), conjunction (&amp;&amp;), disjunction (||), negation (!) and parentheses; use XML entities in attributes. Nonzero means true. Inputs, predicates and data bindings are local; there are no functions, scripts, external queries, or arbitrary actions.
+- For dynamic ranking, compute scores with arithmetic, filter and sort with List, then inspect the same result with Status. Do not simulate actual retrieval or imply that changing the controls queries the server; an illustrative playground must identify its data as preset.
+
+${fence}${INTERACTIVE_UI_FENCE}
+<UI version="${DATA_UI_VERSION}">
+  <Data name="memories" rows="${rowsAttribute}" />
+  <Card title="Memory Retrieval Playground">
+    <Text text="Illustrative query: What is the project's current name and architecture?" />
+    <RadioGroup label="Index strategy" bind="strategy" default="1">
+      <Choice label="Raw conversation" value="0" /><Choice label="Fact-augmented" value="1" />
+    </RadioGroup>
+    <Grid columns="2">
+      <Select label="Time range" bind="since" default="20261017"><Choice label="All dates" value="0" /><Choice label="From Oct 17" value="20261017" /></Select>
+      <Select label="Top-K" bind="k" default="1"><Choice label="Top-1" value="1" /><Choice label="Top-2" value="2" /><Choice label="Top-3" value="3" /><Choice label="Top-5" value="5" /></Select>
+    </Grid>
+    <Divider />
+    <Heading text="Retrieved memories" />
+    <List name="retrieved" data="memories" where="row_date &gt;= since" sort="row_raw + strategy * (row_fact - row_raw)" order="desc" limit="k" empty="No matching memories">
+      <Card title="{{row_title}}"><Text text="#{{row_rank}} · {{row_date_label}}" /><Progress label="Similarity" value="row_raw + strategy * (row_fact - row_raw)" tone="positive" /></Card>
+    </List>
+    <Heading text="Evidence coverage" />
+    <Status label="Current project name" list="retrieved" any="row_name == 1" present="Retrieved" missing="Missing" />
+    <Status label="AI library" list="retrieved" any="row_library == 1" present="Retrieved" missing="Missing" />
+    <Status label="Artifact architecture" list="retrieved" any="row_artifact == 1" present="Retrieved" missing="Missing" />
+    <Text text="Explore the effect of the controls using illustrative preset similarity scores." />
+    <Button text="Reset" action="reset" />
   </Card>
 </UI>
 ${fence}`

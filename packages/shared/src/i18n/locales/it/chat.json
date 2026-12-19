@@ -177,8 +177,17 @@
     "copyMarkdownTitle": "Copia il giorno come markdown",
     "openFullscreen": "Apri a schermo intero",
     "closeFullscreen": "Chiudi schermo intero",
+    "recenter": "Centra la mappa sull’itinerario",
+    "zoomIn": "Aumenta zoom",
+    "zoomOut": "Riduci zoom",
     "placeCount_one": "{{count}} luogo",
-    "placeCount_other": "{{count}} luoghi"
+    "placeCount_other": "{{count}} luoghi",
+    "view2D": "Passa alla mappa 2D",
+    "view3D": "Passa alla mappa 3D",
+    "playTour": "Avvia il tour dell’itinerario",
+    "stopTour": "Ferma il tour dell’itinerario",
+    "loading3D": "Caricamento della mappa 3D…",
+    "unavailable3D": "Mappa 3D non disponibile. Passaggio alla 2D."
   },
   "placeDetail": {
     "goToPhotoAriaLabel": "Vai alla foto {{index}}",
@@ -295,7 +304,12 @@
     },
     "deleteDialog": {
       "title": "Eliminare la chat?",
-      "description": "Questo eliminerà <strong>{{title}}</strong>."
+      "description": "Questo eliminerà <strong>{{title}}</strong>.",
+      "linkedMemories": "Ricordi collegati ({{count}})",
+      "keepMemories": "Conserva i ricordi",
+      "deleteMemories": "Elimina i ricordi collegati",
+      "sharedMemories": "{{count}} di questi ricordi sono collegati anche ad altre chat. Verranno eliminati anch’essi.",
+      "linkedMemoryLoadFailed": "Impossibile verificare i ricordi collegati. Eliminando questa chat i ricordi verranno conservati."
     },
     "search": {
       "title": "Cerca chat",

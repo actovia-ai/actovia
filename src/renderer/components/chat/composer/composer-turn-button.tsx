@@ -17,6 +17,8 @@ export function ComposerTurnButton({
   setInput,
   stop,
   submit,
+  hasAttachments = false,
+  preparingAttachments = false,
   onRecordingStream
 }: {
   status: ChatStatus
@@ -24,6 +26,8 @@ export function ComposerTurnButton({
   setInput: (value: string) => void
   stop: (() => void) | null
   submit: () => void
+  hasAttachments?: boolean
+  preparingAttachments?: boolean
   onRecordingStream?: (stream: MediaStream | null) => void
 }) {
   const { t } = useTranslation('chat')
@@ -51,7 +55,10 @@ export function ComposerTurnButton({
       </Button>
     )
   }
-  if (input.trim() === '' || recorderBusy) {
+  if (
+    (!hasAttachments && !preparingAttachments && input.trim() === '') ||
+    recorderBusy
+  ) {
     return (
       <AudioRecorder
         input={input}
@@ -67,6 +74,7 @@ export function ComposerTurnButton({
       className="rounded-full"
       type="button"
       aria-label={t('composer.send')}
+      disabled={preparingAttachments}
       onClick={submit}
     >
       <HugeiconsIcon icon={ArrowUp02Icon} />

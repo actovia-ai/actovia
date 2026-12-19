@@ -7,6 +7,7 @@ import {
 import { UseFormReturnType } from '@actovia/shared/schemas/settings-schema'
 import { LinkSquare02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import { useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -15,7 +16,7 @@ import logoLight from '@/assets/images/logo-light.png'
 import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
 import { useUpdater } from '@/hooks/use-updater'
-import { updaterSetAutoDownload } from '@/lib/ipc'
+import { getDatabaseVersion, updaterSetAutoDownload } from '@/lib/ipc'
 
 import { version } from '../../../../../package.json'
 import { SettingsRow, SettingsSection } from '../settings-row'
@@ -92,6 +93,16 @@ export function SystemInfo({ form }: { form: UseFormReturnType }) {
   const { os } = window.api
   const { payload } = useUpdater()
   const autoUpdate = form.watch('autoUpdate') ?? true
+  const {
+    data: databaseVersion,
+    isError: databaseVersionError,
+    isPending: databaseVersionPending
+  } = useQuery({
+    queryKey: ['system-info', 'database-version'],
+    queryFn: getDatabaseVersion,
+    retry: false,
+    staleTime: Infinity
+  })
 
   useEffect(() => {
     updaterSetAutoDownload(autoUpdate)
@@ -134,6 +145,15 @@ export function SystemInfo({ form }: { form: UseFormReturnType }) {
         <SettingsRow label={t('about.os')}>
           <Value>{os}</Value>
         </SettingsRow>
+        <SettingsRow label={t('about.postgresql')}>
+          <Value>
+            {databaseVersionPending
+              ? t('about.databaseVersionLoading')
+              : databaseVersionError
+                ? t('about.databaseVersionUnavailable')
+                : `v${databaseVersion}`}
+          </Value>
+        </SettingsRow>
       </SettingsSection>
 
       <SettingsSection title={t('about.sections.links')}>
@@ -145,6 +165,11 @@ export function SystemInfo({ form }: { form: UseFormReturnType }) {
         </SettingsRow>
         <SettingsRow label={t('about.website')}>
           <ExternalLink href={ACTOVIA_WEBSITE}>{ACTOVIA_WEBSITE}</ExternalLink>
+        </SettingsRow>
+        <SettingsRow label={t('about.email')}>
+          <ExternalLink href="mailto:developer@yanceyleo.com">
+            developer@yanceyleo.com
+          </ExternalLink>
         </SettingsRow>
         <SettingsRow label={t('about.license')}>
           <Value>MIT</Value>

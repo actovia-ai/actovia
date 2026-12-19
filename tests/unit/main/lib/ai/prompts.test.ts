@@ -18,7 +18,8 @@ describe('getSystemPrompt', () => {
     expect(prompt).toContain('```actovia-ui')
     expect(prompt).toContain('<interactive_blocks>')
     expect(prompt).toContain('create_artifact')
-    expect(getSystemPrompt({ interactiveUI: 8 })).not.toContain(
+    expect(getSystemPrompt({ interactiveUI: 8 })).toContain('<RadioGroup')
+    expect(getSystemPrompt({ interactiveUI: 9 })).not.toContain(
       '<interactive_ui>'
     )
   })

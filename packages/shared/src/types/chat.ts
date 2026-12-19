@@ -29,7 +29,12 @@ export type {
  * model step and tool result that answered it; the renderer groups by it and
  * the database indexes it (`message.runId`).
  */
-export type ChatUserMessage = UserMessage & {
+export type ChatFilePart = TextContent & {
+  file: { name: string; contentType: string }
+}
+
+export type ChatUserMessage = Omit<UserMessage, 'content'> & {
+  content: string | (TextContent | ImageContent | ChatFilePart)[]
   id: string
   runId: string
   /** Regenerate groups (spec 2026-09-26): the group's first run, on every
@@ -69,6 +74,21 @@ export type Attachment = {
   name: string
   url: string
   contentType: string
+  /** Local input prepared for the model. Raw PDF/audio is sent on submit. */
+  extractedText?: string
+  videoFrames?: string[]
+}
+
+export const CHAT_FILE_MAX_BYTES = 20 * 1024 * 1024
+export const CHAT_FILE_MAX_COUNT = 4
+export const CHAT_FILE_TEXT_LIMIT = 24_000
+
+export function isChatFilePart(
+  part: TextContent | ImageContent
+): part is ChatFilePart {
+  if (part.type !== 'text' || !('file' in part)) return false
+  const file = part.file as Partial<ChatFilePart['file']> | undefined
+  return typeof file?.name === 'string' && typeof file.contentType === 'string'
 }
 
 /**
@@ -166,6 +186,7 @@ export interface ApprovalRequiredEvent {
 
 // ─── Chat UI Types ─────────────────────────────────────────────────────────
 
+import type { ChatHistorySource } from './chat-search'
 import type { WebSearchResult } from './web-search'
 
 export type ChatStatus = 'idle' | 'submitted' | 'streaming' | 'error'
@@ -173,6 +194,8 @@ export type ChatStatus = 'idle' | 'submitted' | 'streaming' | 'error'
 export interface SendMessageOptions {
   text?: string
   attachments?: Attachment[]
+  /** Prepared file context from a saved turn when regenerating it. */
+  preparedContent?: ChatUserMessage['content']
   /** MCP servers scoped to this send; omitted means all active servers. */
   mcpServerIds?: string[]
 }
@@ -187,6 +210,7 @@ export interface TimelineStep {
   isError?: boolean
   toolName?: string
   webSearchResults?: WebSearchResult[]
+  chatHistoryResults?: ChatHistorySource[]
   // Longer, code-shaped argument (e.g. a shell command) rendered as a
   // monospace block below `text` instead of inline — keeps the timeline row
   // compact while still showing the full command.

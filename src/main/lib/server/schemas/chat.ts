@@ -1,5 +1,10 @@
 import { EffortLevelSchema } from '@actovia/shared/schemas/settings-schema'
 import { AdvancedTools, AiProviders } from '@actovia/shared/types/ai'
+import {
+  CHAT_FILE_MAX_BYTES,
+  CHAT_FILE_MAX_COUNT,
+  CHAT_FILE_TEXT_LIMIT
+} from '@actovia/shared/types/chat'
 import { z } from 'zod'
 
 // Chat routes schemas
@@ -60,7 +65,32 @@ const imageContentSchema = z.object({
   mimeType: z.string()
 })
 
-const userContentSchema = z.union([textContentSchema, imageContentSchema])
+const fileMetadataSchema = z.object({
+  name: z.string().min(1).max(255),
+  contentType: z.string().min(1).max(100)
+})
+const filePartSchema = textContentSchema.extend({
+  file: fileMetadataSchema,
+  text: z.string().max(CHAT_FILE_TEXT_LIMIT + 1024)
+})
+const userContentSchema = z.union([
+  filePartSchema,
+  textContentSchema,
+  imageContentSchema
+])
+
+export const uploadedChatFileSchema = fileMetadataSchema.extend({
+  contentType: z.enum([
+    'application/pdf',
+    'audio/mpeg',
+    'audio/mp4',
+    'audio/wav',
+    'audio/flac',
+    'audio/ogg',
+    'audio/webm'
+  ]),
+  data: z.string().max(Math.ceil(CHAT_FILE_MAX_BYTES / 3) * 4 + 100)
+})
 
 /** The new question of a send: a user message, its id the run's id. */
 const userMessageSchema = z.looseObject({
@@ -99,6 +129,7 @@ export const postRequestBodySchema = z
     // An older client's whole conversation: only its last message — the new
     // question — is used.
     messages: z.array(messageSchema).optional(),
+    files: z.array(uploadedChatFileSchema).max(CHAT_FILE_MAX_COUNT).optional(),
     advancedTools: z.array(z.enum(AdvancedTools)),
     // Omitted by older clients (all active MCP servers); a supplied list
     // scopes this run to those server ids.
@@ -110,6 +141,7 @@ export const postRequestBodySchema = z
     interactiveUIChartSeries: z.boolean().optional(),
     interactiveUIComposition: z.boolean().optional(),
     interactiveUILayers: z.boolean().optional(),
+    interactiveUIData: z.boolean().optional(),
     interactiveUIIllustrations: z.boolean().optional(),
     followUps: z.boolean().optional(),
     // 2: `done` carries the run and the attempt states, for the client to

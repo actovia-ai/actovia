@@ -6,6 +6,9 @@ import renderer from './vite.renderer.config.mts'
 // Match Forge's packaged asset URLs, including entries nested below the build root.
 const config = mergeConfig(renderer, {
   base: './',
+  define: {
+    'import.meta.env.VITE_TOOL_CARD_PREVIEW_TEST': JSON.stringify('1')
+  },
   build: { outDir: '.vite/web-test' }
 })
 config.build!.rollupOptions!.input = {

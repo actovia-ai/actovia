@@ -1,8 +1,37 @@
-import { type AgentCard, CLI_NAMES } from '@actovia/shared/types/agents'
+import {
+  type AgentCard,
+  type AgentFileChange,
+  CLI_NAMES,
+  isAgentEditTool
+} from '@actovia/shared/types/agents'
 
+import { maskLogText } from '../logger/secret-mask'
 import type { AgentEvent } from './driver'
 
-const EDIT_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit'])
+// Cards are sent in full as they update and are persisted in the Group transcript.
+const PATCH_BUDGET = 32_768
+const FILE_PATCH_LIMIT = 8_192
+
+function previewChanges(
+  card: AgentCard,
+  stepId: string,
+  changes: AgentFileChange[]
+): AgentFileChange[] {
+  let remaining = PATCH_BUDGET
+  for (const step of card.steps) {
+    if (step.id === stepId) continue
+    for (const change of step.changes ?? [])
+      remaining -= change.patch?.length ?? 0
+  }
+  return changes.map(({ path, patch }) => {
+    if (!patch || patch.length > FILE_PATCH_LIMIT || patch.length > remaining)
+      return { path }
+    const preview = maskLogText(patch)
+    if (preview.length > remaining) return { path }
+    remaining -= preview.length
+    return { path, patch: preview }
+  })
+}
 
 export function newCard(
   init: Pick<
@@ -40,8 +69,12 @@ export function touchedFiles(card: AgentCard): string[] {
   return [
     ...new Set(
       card.steps
-        .filter((s) => EDIT_TOOLS.has(s.tool) && s.status === 'ok' && s.summary)
-        .map((s) => s.summary)
+        .filter((s) => isAgentEditTool(s.tool) && s.status === 'ok')
+        .flatMap(
+          (s) =>
+            s.changes?.map((change) => change.path) ??
+            (s.summary ? [s.summary] : [])
+        )
     )
   ]
 }
@@ -65,16 +98,31 @@ export function applyAgentEvent(card: AgentCard, e: AgentEvent): AgentCard {
         ...card,
         steps: [
           ...card.steps,
-          { id: e.id, tool: e.tool, summary: e.summary, status: 'running' }
+          {
+            id: e.id,
+            tool: e.tool,
+            summary: e.summary,
+            status: 'running',
+            ...(e.changes ? { changes: e.changes } : {})
+          }
         ]
       }
-    case 'step_end':
+    case 'step_end': {
+      const changes = e.changes && previewChanges(card, e.id, e.changes)
       return {
         ...card,
         steps: card.steps.map((s) =>
-          s.id === e.id ? { ...s, status: e.isError ? 'error' : 'ok' } : s
+          s.id === e.id
+            ? {
+                ...s,
+                status: e.isError ? 'error' : 'ok',
+                ...(changes ? { changes } : {}),
+                ...(e.exitCode !== undefined ? { exitCode: e.exitCode } : {})
+              }
+            : s
         )
       }
+    }
     case 'blocked':
       return { ...card, state: 'blocked', prompts: [...card.prompts, e.prompt] }
     case 'answered': {

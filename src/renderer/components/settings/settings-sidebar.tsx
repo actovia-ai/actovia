@@ -61,6 +61,14 @@ export function SettingsSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
               match(page),
               title === SettingsLabel.Philharmonic
                 ? match(t('nav.agents.title'))
+                : 0,
+              title === SettingsLabel.AmazonS3
+                ? Math.max(
+                    match('AWS S3'),
+                    match('Cloudflare R2'),
+                    match('Alibaba Cloud OSS'),
+                    match('Aliyun OSS')
+                  )
                 : 0
             )
           },
@@ -92,7 +100,7 @@ export function SettingsSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
           {t('common.backToApp')}
         </Button>
 
-        <InputGroup>
+        <InputGroup focusRing={false}>
           <InputGroupInput
             type="search"
             value={query}

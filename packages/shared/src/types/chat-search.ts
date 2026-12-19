@@ -32,3 +32,12 @@ export interface ChatSearchSnippet {
   text: string
   createdAt: string
 }
+/** An original message matched by the assistant's cross-chat history lookup. */
+export interface ChatHistorySource {
+  chatId: string
+  title: string
+  messageId: string
+  runId: string
+  role: 'user' | 'assistant'
+  createdAt: string
+}

@@ -1,5 +1,9 @@
 // src/main/lib/agents/codex/protocol.ts
-import type { AgentQuestion, CliQuota } from '@actovia/shared/types/agents'
+import type {
+  AgentFileChange,
+  AgentQuestion,
+  CliQuota
+} from '@actovia/shared/types/agents'
 
 import type { AgentEvent } from '../driver'
 import { toMs } from '../epoch'
@@ -167,6 +171,15 @@ export function describePermissions(params: Json): string {
 }
 
 const firstLine = (s: string) => s.split('\n')[0].slice(0, 160)
+
+function fileChangeOf(change: Json | FileChange): AgentFileChange[] {
+  const path = str(change.path)
+  if (!path) return []
+  const kind = isObj(change.kind) ? change.kind : null
+  // Codex uses the diff field for raw file content on adds and deletes.
+  const patch = kind?.type === 'update' ? str(change.diff) : null
+  return [{ path: str(kind?.move_path) ?? path, ...(patch ? { patch } : {}) }]
+}
 
 function stepOf(item: Json): { tool: string; summary: string } | null {
   switch (item.type) {
@@ -437,23 +450,42 @@ export function createCodexParser(nonce: string): CodexParser {
             : { events: [] }
         }
         case 'item/completed': {
-          if (!item || !str(item.id)) return { events: [] }
+          const id = str(item?.id)
+          if (!item || !id) return { events: [] }
           if (item.type === 'agentMessage') {
             const text = str(item.text) ?? ''
             if (!text) return { events: [] }
             lastText = text
             return { events: [{ type: 'text', text }] }
           }
-          fileChanges.delete(str(item.id)!)
+          const recordedChanges = fileChanges.get(id)
+          fileChanges.delete(id)
           if (!stepOf(item)) return { events: [] }
-          openSteps.delete(str(item.id)!)
+          openSteps.delete(id)
           if (item.status === 'declined') declined++
+          const exitCode =
+            item.type === 'commandExecution' &&
+            typeof item.exitCode === 'number'
+              ? item.exitCode
+              : undefined
+          const changes =
+            item.type === 'fileChange' && item.status === 'completed'
+              ? (Array.isArray(item.changes)
+                  ? item.changes.filter(isObj)
+                  : (recordedChanges ?? [])
+                ).flatMap(fileChangeOf)
+              : undefined
           return {
             events: [
               {
                 type: 'step_end',
-                id: str(item.id)!,
-                isError: item.status === 'failed' || item.status === 'declined'
+                id,
+                isError:
+                  item.status === 'failed' ||
+                  item.status === 'declined' ||
+                  (exitCode !== undefined && exitCode !== 0),
+                ...(changes ? { changes } : {}),
+                ...(exitCode !== undefined ? { exitCode } : {})
               }
             ]
           }

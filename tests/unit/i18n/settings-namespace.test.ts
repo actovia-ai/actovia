@@ -54,7 +54,7 @@ describe('settings namespace (en)', () => {
     expect(settings.nav.general.title).toBe('General')
     expect(settings.nav.personality.title).toBe('Personality')
     expect(settings.nav.aiProviders.title).toBe('AI Providers')
-    expect(settings.nav.amazonS3.title).toBe('AWS S3')
+    expect(settings.nav.amazonS3.title).toBe('Object Storage')
     expect(settings.nav.mcpServers.title).toBe('MCP Servers')
     expect(settings.nav.skillsMarket.title).toBe('Skills Market')
     expect(settings.nav.knowledgeBase.title).toBe('Knowledge Base')
@@ -516,24 +516,13 @@ describe('settings namespace (en)', () => {
   })
 
   it('has the S3 tab keys', () => {
-    expect(settings.tools.s3.region).toMatchObject({
-      label: 'Region',
-      description: 'The AWS region where your S3 bucket is hosted.'
-    })
-    expect(settings.tools.s3.bucket).toMatchObject({
-      label: 'Bucket',
-      description: 'The name of your S3 bucket for file uploads.',
-      placeholder: 'Your S3 bucket'
-    })
-    expect(settings.tools.s3.accessKeyId).toMatchObject({
-      label: 'Access Key ID',
-      description: 'The IAM access key ID with S3 write permissions.'
-    })
-    expect(settings.tools.s3.secretAccessKey).toMatchObject({
-      label: 'Secret Access Key',
-      description:
-        'The IAM secret access key paired with the access key ID above.'
-    })
+    expect(settings.tools.s3.region.label).toBe('Region')
+    expect(settings.tools.s3.region.description).toContain('auto')
+    expect(settings.tools.s3.endpoint.label).toBe('S3 endpoint')
+    expect(settings.tools.s3.forcePathStyle.label).toBe('Path-style addressing')
+    expect(settings.tools.s3.bucket.label).toBe('Bucket')
+    expect(settings.tools.s3.accessKeyId.label).toBe('Access Key ID')
+    expect(settings.tools.s3.secretAccessKey.label).toBe('Secret Access Key')
   })
 
   it('has the Data Controls tab keys', () => {
@@ -608,7 +597,7 @@ describe('settings namespace (en)', () => {
 
   it('has the memory settings tab keys', () => {
     expect(settings.memory.settings.autoCapture.label).toBe('Capture memories')
-    expect(settings.memory.settings.newMemoryDefaultKey).toBe('New memory')
+    expect(settings.memory.settings.newMemoryHeading).toBe('New memory')
     expect(settings.memory.settings.disabledHeading).toBe(
       'Disabled · {{count}}'
     )
@@ -640,85 +629,6 @@ describe('settings namespace tools.voice.alert renders correctly via Trans', () 
     )
     expect(html).toBe(
       'The Text-to-Speech and Speech-to-Text services <strong>only support OpenAI</strong>. Please make sure you have configured the OpenAI API setting correctly before using these features.'
-    )
-  })
-})
-
-describe('settings namespace tools.s3.alert.* renders correctly via Trans', () => {
-  // Render the REAL exported components from s3.tsx (not a hand-copied
-  // children array) — a formatter reflow of that file can insert/remove
-  // `{' '}` around wrapped JSX text, which shifts these numbered
-  // placeholders' positions. A hand-copied array wouldn't notice that
-  // drift; rendering the actual source will.
-  async function renderReal(Component: () => React.JSX.Element) {
-    const { createElement } = await import('react')
-    const { renderToStaticMarkup } = await import('react-dom/server')
-    const { I18nextProvider, initReactI18next } = await import('react-i18next')
-    const i18next = (await import('i18next')).default
-
-    const i18n = i18next.createInstance()
-    await i18n.use(initReactI18next).init({
-      lng: 'en',
-      resources: { en: { settings } },
-      ns: ['settings'],
-      defaultNS: 'settings',
-      interpolation: { escapeValue: false }
-    })
-
-    return renderToStaticMarkup(
-      createElement(I18nextProvider, { i18n }, createElement(Component))
-    )
-  }
-
-  it('encoding — one literal <strong>, no numbered placeholders', async () => {
-    const { EncodingNotice } =
-      await import('@/components/settings/settings-form/s3')
-    const html = await renderReal(EncodingNotice)
-    expect(html).toBe(
-      'By default, Actovia encodes attachments as <strong>base64</strong> inline in the prompt. For large files or vision-heavy workflows, uploading to S3 and passing a URL is more efficient and reliable.'
-    )
-  })
-
-  it('requirementsHeading — whole text wrapped in one literal <strong>', async () => {
-    const { RequirementsHeading } =
-      await import('@/components/settings/settings-form/s3')
-    const html = await renderReal(RequirementsHeading)
-    expect(html).toBe('<strong>Requirements before configuring:</strong>')
-  })
-
-  it('publicReadAccess — <strong> plus two <code>, correct positions', async () => {
-    const { PublicReadAccessNotice } =
-      await import('@/components/settings/settings-form/s3')
-    const html = await renderReal(PublicReadAccessNotice)
-    expect(html).toBe(
-      '<strong>Public read access</strong> — AWS blocks public access by default. You must disable &quot;Block all public access&quot; on the bucket and attach a bucket policy granting <code>s3:GetObject</code> to <code>*</code>, so the AI provider can fetch the URL without credentials.'
-    )
-  })
-
-  it('cors — <strong> plus two <code>, correct positions', async () => {
-    const { CorsNotice } =
-      await import('@/components/settings/settings-form/s3')
-    const html = await renderReal(CorsNotice)
-    expect(html).toBe(
-      '<strong>CORS</strong> — Add a CORS rule allowing <code>PUT</code> from <code>*</code> (or your app origin) so Actovia can upload directly from the desktop.'
-    )
-  })
-
-  it('iamCredentials — <strong> plus two <code>, correct positions', async () => {
-    const { IamCredentialsNotice } =
-      await import('@/components/settings/settings-form/s3')
-    const html = await renderReal(IamCredentialsNotice)
-    expect(html).toBe(
-      '<strong>IAM credentials</strong> — The Access Key ID / Secret Access Key must belong to an IAM user or role with at least <code>s3:PutObject</code> and <code>s3:PutObjectAcl</code> permissions on the configured bucket.'
-    )
-  })
-
-  it('objectAcl — <strong>, one <code>, one <em>, correct positions', async () => {
-    const { ObjectAclNotice } =
-      await import('@/components/settings/settings-form/s3')
-    const html = await renderReal(ObjectAclNotice)
-    expect(html).toBe(
-      '<strong>Object ACL</strong> — Each uploaded object is set to <code>public-read</code>. Your bucket must not have ACLs disabled (i.e., Object Ownership must be set to <em>ACLs enabled / Bucket owner preferred</em>).'
     )
   })
 })

@@ -27,7 +27,8 @@ export const CHAT_AUDIT_PRESETS: ChatAuditPreset[] = [
   WHERE role = 'assistant' AND run_id IS NOT NULL
 )
 SELECT c.title, f.created_at, f.model, f.cache_read, f.cache_write, f.uncached,
-  round(100.0 * f.cache_read / nullif(f.cache_read + f.cache_write + f.uncached, 0), 1) AS hit_pct
+  round(100.0 * f.cache_read / nullif(f.cache_read + f.cache_write + f.uncached, 0), 1) AS hit_pct,
+  f.run_id
 FROM firsts f
 JOIN chats c ON c.id = f.chat_id
 WHERE f.step = 1

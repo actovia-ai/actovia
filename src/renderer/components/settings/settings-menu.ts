@@ -19,6 +19,7 @@ import {
   MonitorSmartphoneIcon,
   SparklesIcon,
   BrainCircuitIcon,
+  SourceCodeIcon,
   MusicNote01Icon
 } from '@hugeicons/core-free-icons'
 import type { ParseKeys } from 'i18next'
@@ -43,6 +44,7 @@ export enum SettingsLabel {
   DataControls = 'Data Controls',
   Logger = 'Logger',
   ChatAudit = 'Chat Audit',
+  ToolCardPreview = 'Tool Card Preview',
   Devices = 'Devices',
   KeyboardShortcuts = 'Keyboard Shortcuts',
   AboutActovia = 'About Actovia'
@@ -84,6 +86,7 @@ export const NAV_TITLE_KEYS = {
   [SettingsLabel.DataControls]: 'nav.dataControls.title',
   [SettingsLabel.Logger]: 'nav.logger.title',
   [SettingsLabel.ChatAudit]: 'nav.chatAudit.title',
+  [SettingsLabel.ToolCardPreview]: 'nav.toolCardPreview.title',
   [SettingsLabel.Devices]: 'nav.devices.title',
   [SettingsLabel.KeyboardShortcuts]: 'nav.keyboardShortcuts.title',
   [SettingsLabel.AboutActovia]: 'nav.about.title'
@@ -140,7 +143,8 @@ const allMenus = {
       label: 'nav.group.developer',
       items: [
         { title: SettingsLabel.Logger, icon: Scroll01Icon },
-        { title: SettingsLabel.ChatAudit, icon: DatabaseIcon }
+        { title: SettingsLabel.ChatAudit, icon: DatabaseIcon },
+        { title: SettingsLabel.ToolCardPreview, icon: SourceCodeIcon }
       ]
     },
     {
@@ -161,7 +165,15 @@ const NATIVE_SETTINGS = new Set<SettingsLabel>([
   SettingsLabel.ComputerUse
 ])
 
+export const loadToolCardPreview =
+  (import.meta.env.DEV && !IS_WEB_CLIENT) ||
+  import.meta.env.VITE_TOOL_CARD_PREVIEW_TEST === '1'
+    ? () => import('./settings-form/tool-card-preview')
+    : null
+
 export function settingsPageAvailable(page: SettingsLabel) {
+  if (page === SettingsLabel.ToolCardPreview)
+    return loadToolCardPreview !== null
   return !IS_WEB_CLIENT || !NATIVE_SETTINGS.has(page)
 }
 

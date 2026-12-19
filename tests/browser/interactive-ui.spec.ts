@@ -438,3 +438,68 @@ test('one reply can interleave separate blocks with prose or use prose alone', a
   await expect(blocks).toHaveCount(0)
   await expect(page.getByText('A short answer in plain text.')).toBeVisible()
 })
+
+test('V8 controls rank, filter and limit rows and update evidence together', async ({
+  page
+}, testInfo) => {
+  await page.setViewportSize({ width: 1024, height: 900 })
+  await page.goto('/__test/settings?interactive-data')
+  const card = page.locator('[data-interactive="interactive-ui"]')
+  const since = card.getByRole('combobox', { name: 'Time range' })
+  const k = card.getByRole('combobox', { name: 'Top-K' })
+  const evidence = (label: string) =>
+    card.getByText(label, { exact: true }).locator('..')
+  await expect(
+    card.getByText('Project was renamed', { exact: true })
+  ).toBeVisible()
+  await expect(
+    card.getByText('Selected the AI SDK', { exact: true })
+  ).toHaveCount(0)
+  await expect(evidence('Current project name')).toHaveText(
+    'Current project nameRetrieved'
+  )
+  await expect(evidence('AI library')).toHaveText('AI libraryMissing')
+  await k.selectOption('3')
+  await expect(
+    card.getByText('Selected the AI SDK', { exact: true })
+  ).toBeVisible()
+  await expect(
+    card.getByText('Designed sandboxed artifacts', { exact: true })
+  ).toBeVisible()
+  await expect(evidence('AI library')).toHaveText('AI libraryRetrieved')
+  await expect(evidence('Artifact architecture')).toHaveText(
+    'Artifact architectureRetrieved'
+  )
+  await card.getByRole('radio', { name: 'Raw conversation' }).click()
+  await k.selectOption('1')
+  await expect(
+    card.getByText('Unrelated recent update', { exact: true })
+  ).toBeVisible()
+  await expect(evidence('Current project name')).toHaveText(
+    'Current project nameMissing'
+  )
+  await since.selectOption('0')
+  await expect(card.getByText('Earlier draft', { exact: true })).toBeVisible()
+  await card.getByRole('button', { name: 'Reset', exact: true }).click()
+  await expect(k).toHaveValue('1')
+  await expect(since).toHaveValue('20261017')
+  await expect(
+    card.getByRole('radio', { name: 'Fact-augmented' })
+  ).toBeChecked()
+  await expect(
+    card.getByRole('progressbar', { name: 'Similarity' })
+  ).toHaveAttribute('aria-valuenow', '0.98')
+  await page.screenshot({
+    path: testInfo.outputPath('retrieval-desktop.png'),
+    animations: 'disabled'
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  expect(
+    await card.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+  ).toBe(true)
+  await page.screenshot({
+    path: testInfo.outputPath('retrieval-narrow.png'),
+    fullPage: true,
+    animations: 'disabled'
+  })
+})

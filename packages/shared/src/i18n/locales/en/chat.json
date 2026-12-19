@@ -177,8 +177,17 @@
     "copyMarkdownTitle": "Copy day as markdown",
     "openFullscreen": "Open full screen",
     "closeFullscreen": "Close full screen",
+    "recenter": "Center map on itinerary",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
     "placeCount_one": "{{count}} place",
-    "placeCount_other": "{{count}} places"
+    "placeCount_other": "{{count}} places",
+    "view2D": "Switch to 2D map",
+    "view3D": "Switch to 3D map",
+    "playTour": "Play itinerary tour",
+    "stopTour": "Stop itinerary tour",
+    "loading3D": "Loading 3D map…",
+    "unavailable3D": "3D map unavailable. Switched to 2D."
   },
   "placeDetail": {
     "goToPhotoAriaLabel": "Go to photo {{index}}",
@@ -295,7 +304,12 @@
     },
     "deleteDialog": {
       "title": "Delete chat?",
-      "description": "This will delete <strong>{{title}}</strong>."
+      "description": "This will delete <strong>{{title}}</strong>.",
+      "linkedMemories": "Linked memories ({{count}})",
+      "keepMemories": "Keep memories",
+      "deleteMemories": "Delete linked memories",
+      "sharedMemories": "{{count}} of these memories are also linked to other chats. They will be deleted too.",
+      "linkedMemoryLoadFailed": "Could not check linked memories. Deleting this chat will keep its memories."
     },
     "search": {
       "title": "Search chats",

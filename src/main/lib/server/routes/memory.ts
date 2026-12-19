@@ -36,6 +36,15 @@ const memorySnapshotSchema = z.object({
   key: z.string(),
   summary: z.string(),
   details: z.array(z.string()),
+  references: z
+    .array(
+      z.object({
+        chatId: z.uuid(),
+        messageId: z.uuid().optional(),
+        detailIndex: z.number().int().nonnegative().optional()
+      })
+    )
+    .optional(),
   isActive: z.boolean()
 })
 
@@ -198,7 +207,16 @@ memoryRouter.patch('/:id', async (c) => {
   }>()
 
   const updated = await handleDatabaseOperation(
-    () => updateMemory(id, body),
+    () =>
+      updateMemory(id, {
+        section: body.section,
+        key: body.key,
+        summary: body.summary,
+        details: body.details,
+        confidence: body.confidence,
+        source: body.source,
+        isActive: body.isActive
+      }),
     'Failed to update memory'
   )
   if (!updated) {

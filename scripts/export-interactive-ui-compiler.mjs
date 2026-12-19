@@ -7,7 +7,8 @@ const result = await Bun.build({
   target: 'browser',
   minify: true
 })
-if (!result.success) throw new AggregateError(result.logs, 'Compiler build failed')
+if (!result.success)
+  throw new AggregateError(result.logs, 'Compiler build failed')
 
 const license = await Bun.file(
   new URL('./LICENSE', import.meta.resolve('zod/package.json'))

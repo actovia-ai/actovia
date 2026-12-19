@@ -32,6 +32,34 @@ type MemoryConsolidatePayload = { model: Model<string> } & (
   | { messages: Array<{ role: string; content: unknown }>; chatId?: undefined }
 )
 
+async function readMemoryConversation(chatId: string) {
+  const rows = await getMessagesByChatId({ id: chatId })
+  const excludedRuns = new Set(
+    rows
+      .filter(
+        (m) =>
+          m.role === 'user' &&
+          (m.attempt === 'hidden' ||
+            m.attempt === 'folded' ||
+            m.attempt === 'comparing')
+      )
+      .map((m) => m.runId)
+  )
+  return rows
+    .filter(
+      (m) =>
+        !excludedRuns.has(m.runId) &&
+        m.stopReason !== 'error' &&
+        m.stopReason !== 'aborted'
+    )
+    .map((m) => ({
+      role: m.role,
+      content: m.content,
+      id: m.id,
+      timestamp: m.createdAt.getTime()
+    }))
+}
+
 async function keyFor(
   queue: QueueName,
   model: Model<string>
@@ -69,13 +97,8 @@ export const handlers: Record<QueueName, (payload: unknown) => Promise<void>> =
       const p = payload as MemoryConsolidatePayload
       const apiKey = await keyFor('memory-consolidate', p.model)
       if (!apiKey) return
-      const messages =
-        p.messages ??
-        (await getMessagesByChatId({ id: p.chatId })).map((m) => ({
-          role: m.role,
-          content: m.content
-        }))
-      await runMemoryConsolidation(messages, p.model, apiKey)
+      const messages = p.messages ?? (await readMemoryConversation(p.chatId))
+      await runMemoryConsolidation(messages, p.model, apiKey, p.chatId)
     },
 
     'kb-sync': async (payload) => {

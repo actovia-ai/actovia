@@ -51,15 +51,17 @@ export function workspaceFileChange(
  */
 export function WorkspaceFileCard({
   toolName,
-  output
+  output,
+  inspectFile = true
 }: {
   toolName: string
   output: WorkspaceFileToolOutput
+  inspectFile?: boolean
 }) {
   const { t, i18n } = useTranslation('chat')
   const [previewing, setPreviewing] = useState(false)
   const path = typeof output.path === 'string' ? output.path : ''
-  const stat = useWorkspaceFileStat(path || null)
+  const stat = useWorkspaceFileStat(inspectFile ? path || null : null)
   const file = stat?.ok ? stat.file : null
   const change = workspaceFileChange(toolName, output)
   const size =

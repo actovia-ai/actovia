@@ -11,6 +11,7 @@ import { ENTER_UP, SettingsNotice } from '../settings-kit'
 const FIELD_NAMES: Record<string, ParseKeys<'settings'>> = {
   'providers.openaiApiKey': 'secrets.fields.openaiApiKey',
   'providers.azureOpenaiApiKey': 'secrets.fields.azureOpenaiApiKey',
+  'providers.bedrockApiKey': 'secrets.fields.bedrockApiKey',
   'providers.anthropicApiKey': 'secrets.fields.anthropicApiKey',
   'providers.googleGeminiApiKey': 'secrets.fields.googleGeminiApiKey',
   'providers.xAiApiKey': 'secrets.fields.xAiApiKey',
@@ -28,7 +29,6 @@ const MCP_LABEL = /^mcp:(.+):((?:env|headers|extraConfig)\..+|url|args)$/u
 function secretName(t: TFunction<'settings'>, path: string): string {
   const mcp = MCP_LABEL.exec(path)
   if (mcp) return t('secrets.fields.mcp', { server: mcp[1], field: mcp[2] })
-  if (path === 'providers.bedrockApiKey') return 'Amazon Bedrock API key'
   const key = FIELD_NAMES[path]
   return key ? t(key) : path
 }

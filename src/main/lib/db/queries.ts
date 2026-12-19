@@ -1,8 +1,12 @@
 import { ErrorCode, DatabaseError } from '@actovia/shared'
 import { TOOL_NAMES } from '@actovia/shared/constants/tool-names'
 import type { ChatContextSnapshot } from '@actovia/shared/types/chat-context'
-import type { ChatSearchResult } from '@actovia/shared/types/chat-search'
+import type {
+  ChatHistorySource,
+  ChatSearchResult
+} from '@actovia/shared/types/chat-search'
 import type { LibraryItem } from '@actovia/shared/types/library'
+import type { LinkedMemory } from '@actovia/shared/types/memory'
 import { chatHistoryCursor } from '@actovia/shared/utils/chat-history-cursor'
 import { orderMessagesByRun } from '@actovia/shared/utils/run-order'
 import type { PGliteInterface, Transaction } from '@electric-sql/pglite'
@@ -46,6 +50,8 @@ import {
   DBMessage,
   deepResearch,
   deepResearchMessage,
+  memory,
+  memoryReference,
   message,
   settings,
   vote,
@@ -173,12 +179,47 @@ export async function getFavoriteChats() {
   }
 }
 
-export async function deleteChatById({ id }: { id: string }) {
-  try {
-    await db.delete(vote).where(eq(vote.chatId, id))
-    await db.delete(message).where(eq(message.chatId, id))
+export async function getLinkedMemories(
+  chatId: string
+): Promise<LinkedMemory[]> {
+  return db
+    .selectDistinct({
+      id: memory.id,
+      key: memory.key,
+      shared: sql<boolean>`EXISTS (SELECT 1 FROM ${memoryReference} other WHERE other."memoryId" = ${memory.id} AND other."chatId" <> ${chatId})`
+    })
+    .from(memory)
+    .innerJoin(memoryReference, eq(memoryReference.memoryId, memory.id))
+    .where(eq(memoryReference.chatId, chatId))
+    .orderBy(memory.key, memory.id)
+}
 
-    return await db.delete(chat).where(eq(chat.id, id))
+export async function deleteChatById({
+  id,
+  deleteMemories = false
+}: {
+  id: string
+  deleteMemories?: boolean
+}) {
+  try {
+    return await db.transaction(async (tx) => {
+      // Serialize with a memory capture that began before the deletion.
+      await tx
+        .select({ id: chat.id })
+        .from(chat)
+        .where(eq(chat.id, id))
+        .for('update')
+      if (deleteMemories) {
+        await tx
+          .delete(memory)
+          .where(
+            sql`EXISTS (SELECT 1 FROM ${memoryReference} r WHERE r."memoryId" = ${memory.id} AND r."chatId" = ${id})`
+          )
+      }
+      await tx.delete(vote).where(eq(vote.chatId, id))
+      await tx.delete(message).where(eq(message.chatId, id))
+      return tx.delete(chat).where(eq(chat.id, id))
+    })
   } catch (error) {
     logDbError('Failed to delete chat', error)
     throw error
@@ -591,6 +632,111 @@ export async function searchChats(query: string): Promise<ChatSearchResult[]> {
   }
 }
 
+export interface PastChatMessage extends ChatHistorySource {
+  searchText: string
+  contextMessageId: string | null
+  contextRole: 'user' | 'assistant' | null
+  contextText: string | null
+}
+
+/** Search the original visible transcript for memory recall. Unlike the
+ * sidebar's exact AND search, rank by the number of matching terms, so a
+ * question spanning more than one event can find evidence in several chats.
+ * The run head also supplies the original request for a matching reply. */
+export async function searchPastChatMessages({
+  currentChatId,
+  chatId,
+  messageId,
+  terms,
+  limit,
+  sourceChatIds = [],
+  sourceMessageIds = []
+}: {
+  currentChatId: string
+  chatId?: string
+  messageId?: string
+  terms: string[]
+  limit: number
+  sourceChatIds?: string[]
+  sourceMessageIds?: string[]
+}): Promise<PastChatMessage[]> {
+  if (!messageId && terms.length === 0 && sourceMessageIds.length === 0)
+    return []
+
+  const matches = terms.map(
+    (term) => sql`m."searchText" ILIKE ${`%${escapeLikePattern(term)}%`}`
+  )
+  const indexedMessage = sourceMessageIds.length
+    ? sql`m.id IN (${sql.join(
+        sourceMessageIds.map((id) => sql`${id}`),
+        sql`, `
+      )})`
+    : sql`FALSE`
+  const indexedChat = sourceChatIds.length
+    ? sql`m."chatId" IN (${sql.join(
+        sourceChatIds.map((id) => sql`${id}`),
+        sql`, `
+      )})`
+    : sql`FALSE`
+  const lexicalScore = matches.length
+    ? sql.join(
+        matches.map((match) => sql`CASE WHEN ${match} THEN 1 ELSE 0 END`),
+        sql` + `
+      )
+    : sql`0`
+  const score = sql`(${lexicalScore}) + CASE WHEN ${indexedMessage} THEN 3 ELSE 0 END + CASE WHEN ${indexedChat} THEN 1 ELSE 0 END`
+  const result = await db.execute(sql`
+    WITH hit AS (
+      SELECT m.id AS "messageId", m."chatId", m."runId", m.role,
+        m."searchText", m."createdAt", c.title, ${score} AS score
+      FROM ${message} m
+      JOIN ${chat} c ON c.id = m."chatId"
+      WHERE m."chatId" <> ${currentChatId}
+        ${chatId ? sql`AND m."chatId" = ${chatId}` : sql``}
+        AND m.role IN ('user', 'assistant')
+        AND m."searchText" IS NOT NULL
+        AND (m."stopReason" IS NULL OR m."stopReason" NOT IN ('error', 'aborted'))
+        AND NOT EXISTS (
+          SELECT 1 FROM ${message} head
+          WHERE head.id = m."runId" AND head."chatId" = m."chatId"
+            AND head.attempt IN ('hidden', 'folded', 'comparing')
+        )
+        AND (${messageId ? sql`m.id = ${messageId}` : sql.join([...matches, indexedMessage], sql` OR `)})
+    ), ranked AS (
+      SELECT *, row_number() OVER (
+        PARTITION BY "chatId", "runId"
+        ORDER BY score DESC, (role = 'user') DESC, "createdAt" DESC, "messageId"
+      ) AS rank
+      FROM hit
+    ), diversified AS (
+      SELECT *, row_number() OVER (
+        PARTITION BY "chatId"
+        ORDER BY score DESC, (role = 'user') DESC, "createdAt" DESC, "messageId"
+      ) AS chat_rank
+      FROM ranked WHERE rank = 1
+    )
+    SELECT d."messageId", d."chatId", d."runId", d.role, d.title,
+      d."searchText", ${isoText(sql`d."createdAt"`)} AS "createdAt",
+      companion.id AS "contextMessageId", companion.role AS "contextRole",
+      companion."searchText" AS "contextText"
+    FROM diversified d
+    LEFT JOIN LATERAL (
+      SELECT c.id, c.role, c."searchText"
+      FROM ${message} c
+      WHERE c."chatId" = d."chatId" AND c."runId" = d."runId"
+        AND c.role = CASE WHEN d.role = 'user' THEN 'assistant' ELSE 'user' END
+        AND c."searchText" IS NOT NULL
+        AND (c."stopReason" IS NULL OR c."stopReason" NOT IN ('error', 'aborted'))
+      ORDER BY c."createdAt" DESC, c.id
+      LIMIT 1
+    ) companion ON TRUE
+    WHERE ${chatId || messageId ? sql`TRUE` : sql`d.chat_rank <= 3`}
+    ORDER BY d.score DESC, (d.role = 'user') DESC, d."createdAt" DESC, d."messageId"
+    LIMIT ${limit}
+  `)
+  return (result as unknown as { rows: PastChatMessage[] }).rows
+}
+
 export async function voteMessage({
   chatId,
   messageId,
@@ -746,6 +892,7 @@ export async function resetAllData(
     'lcm_summary_parents',
     'lcm_summary',
     'memory_usage_log',
+    'memory_reference',
     'memory',
     'agent_memory',
     'agent',

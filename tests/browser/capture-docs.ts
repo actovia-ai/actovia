@@ -7,7 +7,7 @@ import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
 import { TEST_IDS } from '@actovia/shared/constants/test-ids'
-import { chromium, expect } from '@playwright/test'
+import { chromium, expect, type Locator } from '@playwright/test'
 
 const output = process.argv[2]
 if (!output) throw new Error('Pass the documentation screenshot directory.')
@@ -29,7 +29,11 @@ try {
     const page = await context.newPage()
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
-    const capture = async (id: string) => {
+    const capture = async (
+      id: string,
+      panel: Locator = page.locator('main > div').first(),
+      padding = 24
+    ) => {
       await page.evaluate(() => document.fonts.ready)
       expect(
         await page.evaluate(
@@ -47,25 +51,55 @@ try {
           elements.forEach((element) => (element as HTMLElement).blur())
         )
       await page.mouse.move(0, 0)
-      const box = (await page.locator('main > div').first().boundingBox())!
+      const box = (await panel.boundingBox())!
       await page.screenshot({
         path: resolve(output, `${id}${theme === 'dark' ? '-dark' : ''}.png`),
         animations: 'disabled',
         clip: {
-          x: box.x - 24,
-          y: box.y - 24,
-          width: box.width + 48,
-          height: box.height + 48
+          x: box.x - padding,
+          y: box.y - padding,
+          width: box.width + padding * 2,
+          height: box.height + padding * 2
         }
       })
     }
     await page.request.post('/__test/reset')
     await page.goto('/__test/settings?computer-use')
     await expect(
-      page.getByTestId(TEST_IDS.computerUse.browserMaxSteps)
-    ).toHaveValue('100')
-    await expect(page.getByText('Notes', { exact: true })).toBeVisible()
+      page.getByTestId(TEST_IDS.computerUse.enableToggle)
+    ).toBeVisible()
+    await expect(
+      page.getByTestId(TEST_IDS.computerUse.browserEnabled)
+    ).toBeVisible()
     await capture('settings-computer-use')
+
+    await page.goto('/__test/settings?settings-search&tab=memory&locale=en')
+    await expect(page.getByText(/Default: 40%/)).toBeVisible()
+    await capture('settings-memory', page.locator('form').first())
+
+    await page.goto('/__test/settings?interactive-data&locale=en')
+    await expect(page.getByText('Memory Retrieval Playground')).toBeVisible()
+    await capture(
+      'chat-interactive-retrieval',
+      page.locator('main > div').first(),
+      0
+    )
+
+    await page.route('**/api/v1/chat/*/linked-memories', (route) =>
+      route.fulfill({
+        json: [
+          { id: 'memory-demo-1', key: 'Trip planning', shared: true },
+          { id: 'memory-demo-2', key: 'Kyoto itinerary', shared: false }
+        ]
+      })
+    )
+    await page.goto('/__test/settings?chat-deletion&locale=en')
+    await page.getByRole('button', { name: 'Delete trip chat' }).click()
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog.getByText('Linked memories (2)')).toBeVisible()
+    await dialog.getByRole('radio', { name: 'Delete linked memories' }).click()
+    await expect(dialog.getByText(/also linked to other chats/)).toBeVisible()
+    await capture('chat-linked-memory-deletion', dialog, 0)
 
     await page.goto('/__test/settings')
     await expect(page.getByTestId(TEST_IDS.webAccess.enabled)).toBeEnabled()

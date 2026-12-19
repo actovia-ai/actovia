@@ -2,6 +2,7 @@ import { faviconUrl } from '@actovia/shared/constants/external-urls'
 import { mcpRemoteBridgeUrl } from '@actovia/shared/utils/mcp-remote-bridge'
 import { PlugIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import { useTheme } from 'next-themes'
 import { useState } from 'react'
 
 import { cn } from '@/lib/utils'
@@ -14,7 +15,7 @@ type Brand = {
   hosts?: readonly string[]
 }
 
-export const MCP_BRANDS: readonly Brand[] = [
+const MCP_BRANDS: readonly Brand[] = [
   {
     id: 'alphaVantage',
     name: 'Alpha Vantage',
@@ -318,20 +319,49 @@ type McpFaviconProps =
   | { src: string; className?: string }
 
 export function McpFavicon(props: McpFaviconProps) {
-  const [failed, setFailed] = useState(false)
-  const src =
+  const { resolvedTheme } = useTheme()
+  const [loadedSrc, setLoadedSrc] = useState<string>()
+  const [failedSrc, setFailedSrc] = useState<string>()
+  let src =
     'site' in props ? faviconUrl(`https://${props.site}`, 256) : props.src
-  return failed ? (
-    <HugeiconsIcon icon={PlugIcon} aria-hidden="true" className="size-5" />
-  ) : (
-    <img
-      src={src}
-      alt=""
-      referrerPolicy="no-referrer"
-      loading="lazy"
-      className={cn('size-full rounded-md object-contain', props.className)}
-      onError={() => setFailed(true)}
-    />
+  // GitHub ships a transparent dark mark and a white variant for dark surfaces.
+  // Use the app's resolved theme consistently in the directory, picker and chat.
+  if (
+    src === 'https://github.githubassets.com/favicons/favicon.svg' ||
+    ('site' in props && /^(?:www\.)?github\.com$/iu.test(props.site))
+  ) {
+    src =
+      resolvedTheme === 'dark'
+        ? 'https://github.githubassets.com/favicons/favicon-dark.svg'
+        : 'https://github.githubassets.com/favicons/favicon.svg'
+  }
+  const loaded = loadedSrc === src && failedSrc !== src
+  return (
+    <span className="relative grid size-full place-items-center">
+      {!loaded && (
+        <HugeiconsIcon
+          icon={PlugIcon}
+          aria-hidden="true"
+          className="absolute size-1/2 max-h-5 max-w-5"
+        />
+      )}
+      {failedSrc !== src && (
+        <img
+          key={src}
+          src={src}
+          alt=""
+          referrerPolicy="no-referrer"
+          loading="lazy"
+          className={cn(
+            'size-full rounded-md object-contain',
+            !loaded && 'opacity-0',
+            props.className
+          )}
+          onLoad={() => setLoadedSrc(src)}
+          onError={() => setFailedSrc(src)}
+        />
+      )}
+    </span>
   )
 }
 

@@ -1,11 +1,13 @@
 import type {
   ChatAssistantMessage,
   ChatMessage,
+  ChatUserMessage,
   ChatStatus,
   RunError,
   SendMessageOptions,
   Usage
 } from '@actovia/shared/types/chat'
+import { isChatFilePart } from '@actovia/shared/types/chat'
 import {
   applyAttempts,
   attemptsAfterRegenerate,
@@ -71,6 +73,8 @@ export function lastQuestionOf(
   const last = messages.findLast((m) => m.role === 'user')
   if (!last) return null
   if (typeof last.content === 'string') return { text: last.content }
+  if (last.content.some(isChatFilePart))
+    return { preparedContent: last.content }
 
   const text: string[] = []
   const attachments: SendMessageOptions['attachments'] = []
@@ -198,20 +202,32 @@ export function useChat(options: UseChatOptions): UseChatHelpers {
       const { text = '', attachments = [] } = opts
       lastUserMsgRef.current = opts
 
-      const content: Array<
-        | { type: 'text'; text: string }
-        | { type: 'image'; data: string; mimeType: string }
-      > = []
+      const content: Exclude<ChatUserMessage['content'], string> = []
+      const files = []
 
       if (text.trim()) {
         content.push({ type: 'text', text: text.trim() })
       }
       for (const att of attachments) {
+        if (att.contentType.startsWith('image/')) {
+          content.push({
+            type: 'image',
+            data: att.url,
+            mimeType: att.contentType
+          })
+          continue
+        }
+        const file = { name: att.name, contentType: att.contentType }
         content.push({
-          type: 'image',
-          data: att.url,
-          mimeType: att.contentType
+          type: 'text',
+          file,
+          text: att.extractedText
+            ? `Attached file ${JSON.stringify(att.name)}\n${att.extractedText}`
+            : ''
         })
+        for (const data of att.videoFrames ?? [])
+          content.push({ type: 'image', data, mimeType: 'image/jpeg' })
+        if (!att.extractedText) files.push({ ...file, data: att.url })
       }
 
       // A user message opens a run named by its own id.
@@ -223,9 +239,12 @@ export function useChat(options: UseChatOptions): UseChatHelpers {
         runId: userId,
         role: 'user',
         content:
-          content.length === 1 && content[0].type === 'text'
+          opts.preparedContent ??
+          (content.length === 1 &&
+          content[0].type === 'text' &&
+          !isChatFilePart(content[0])
             ? content[0].text
-            : content,
+            : content),
         timestamp: Date.now(),
         ...(regenerateOf ? { alternateOf: regenerateOf } : {})
       }
@@ -242,6 +261,7 @@ export function useChat(options: UseChatOptions): UseChatHelpers {
       const prepare = prepareBodyRef.current
       const requestBody = {
         ...extraBodyRef.current,
+        ...(files.length ? { files } : {}),
         ...(opts.mcpServerIds?.length
           ? { mcpServerIds: opts.mcpServerIds }
           : {})
@@ -284,7 +304,15 @@ export function useChat(options: UseChatOptions): UseChatHelpers {
   // attempt of another.
   const regenerate = useCallback(() => {
     const last = messagesRef.current.findLast((m) => m.role === 'user')
-    const opts = lastUserMsgRef.current ?? lastQuestionOf(messagesRef.current)
+    const saved = lastQuestionOf(messagesRef.current)
+    const pendingFile =
+      last &&
+      Array.isArray(last.content) &&
+      last.content.some((block) => isChatFilePart(block) && !block.text)
+    const opts =
+      saved?.preparedContent && !pendingFile
+        ? saved
+        : (lastUserMsgRef.current ?? saved)
     if (last && opts) send(opts, last.alternateOf ?? last.id)
   }, [send])
 

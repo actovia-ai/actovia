@@ -1,4 +1,5 @@
 import type { ChatMessage, TextContent } from '@actovia/shared/types/chat'
+import { isChatFilePart } from '@actovia/shared/types/chat'
 
 /**
  * Flatten a message's content down to its plain text — a `string` body is
@@ -11,7 +12,9 @@ export function userMessageText(message: ChatMessage): string {
   if (!Array.isArray(content)) return ''
   return content
     .flatMap((part) =>
-      part.type === 'text' ? [(part as TextContent).text] : []
+      part.type === 'text' && !isChatFilePart(part)
+        ? [(part as TextContent).text]
+        : []
     )
     .join('')
     .trim()

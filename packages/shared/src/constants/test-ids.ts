@@ -240,6 +240,9 @@ export const TEST_IDS = {
     /** A PM's live thought stream, folded while the round is running. */
     questionAttach: 'philharmonic.question-attach',
     activityToggle: 'philharmonic.activity-toggle',
+    codingActivity: 'philharmonic.coding-activity',
+    codingChanges: 'philharmonic.coding-changes',
+    codingPatch: 'philharmonic.coding-patch',
     liveThinkingToggle: 'philharmonic.live-thinking-toggle',
     /** The PM's question to the owner, saved in the transcript (`data-status`). */
     questionCard: 'philharmonic.question-card',
@@ -275,7 +278,6 @@ export const TEST_IDS = {
     recommendation: 'mcp-servers.recommendation',
     search: 'mcp-servers.search',
     preview: 'mcp-servers.preview',
-    brand: 'mcp-servers.brand',
     website: 'mcp-servers.website',
     /** The stdio server's environment variables (JSON). */
     envInput: 'mcp-servers.env-input',
@@ -434,6 +436,11 @@ export const TEST_IDS = {
   },
   /** Settings → Memory. */
   memorySettings: {
+    manage: 'memory-settings.manage',
+    composer: 'memory-settings.composer',
+    new: 'memory-settings.new',
+    saveDraft: 'memory-settings.save-draft',
+    toggle: 'memory-settings.toggle',
     /** Retry on the stored-memories list after its read failed. */
     retry: 'memory-settings.retry'
   },

@@ -13,6 +13,7 @@ import { listDirectory } from './list-directory'
 import { mapItinerary } from './map-itinerary'
 import { readFile } from './read-file'
 import { recall } from './recall'
+import { searchChatHistory } from './search-chat-history'
 import { searchKnowledgeBase } from './search-knowledge-base'
 import { startBackground } from './start-background'
 import { terminal } from './terminal'
@@ -39,6 +40,7 @@ export {
   readFile,
   recall,
   searchKnowledgeBase,
+  searchChatHistory,
   terminal,
   startBackground,
   updateMemory,

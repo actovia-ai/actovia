@@ -39,6 +39,9 @@
     }
   },
   "nav": {
+    "toolCardPreview": {
+      "title": "Anteprima delle schede degli strumenti"
+    },
     "profile": {
       "title": "Profilo"
     },
@@ -52,7 +55,7 @@
       "title": "Provider AI"
     },
     "amazonS3": {
-      "title": "AWS S3"
+      "title": "Storage a oggetti"
     },
     "mcpServers": {
       "title": "Server MCP"
@@ -113,6 +116,10 @@
     "philharmonic": {
       "title": "Philharmonic"
     }
+  },
+  "toolCardPreview": {
+    "description": "Prova le schede della chat con dati di esempio.",
+    "files": "File dell’area di lavoro"
   },
   "common": {
     "searchPlaceholder": "Cerca nelle impostazioni…",
@@ -185,9 +192,13 @@
     "node": "Node.js",
     "v8": "V8",
     "os": "Sistema operativo",
+    "postgresql": "PostgreSQL",
+    "databaseVersionLoading": "Caricamento della versione del database…",
+    "databaseVersionUnavailable": "Non disponibile",
     "github": "GitHub",
     "twitter": "X (Twitter)",
     "website": "Sito web",
+    "email": "E-mail",
     "license": "Licenza",
     "autoUpdate": {
       "label": "Aggiornamento automatico",
@@ -566,17 +577,18 @@
       }
     },
     "s3": {
-      "alert": {
-        "encoding": "Per impostazione predefinita, Actovia codifica gli allegati come <strong>base64</strong> inline nel prompt. Per file di grandi dimensioni o flussi di lavoro incentrati sulla visione, caricare su S3 e passare un URL è più efficiente e affidabile.",
-        "requirementsHeading": "<strong>Requisiti prima della configurazione:</strong>",
-        "publicReadAccess": "<strong>Accesso pubblico in lettura</strong> — AWS blocca l'accesso pubblico per impostazione predefinita. Devi disabilitare \"Blocca tutto l'accesso pubblico\" sul bucket e collegare una policy del bucket che conceda <2>s3:GetObject</2> a <4>*</4>, in modo che il provider AI possa recuperare l'URL senza credenziali.",
-        "cors": "<strong>CORS</strong> — Aggiungi una regola CORS che consenta <2>PUT</2> da <5>*</5> (o dall'origine della tua app), in modo che Actovia possa caricare direttamente dal desktop.",
-        "iamCredentials": "<strong>Credenziali IAM</strong> — L'Access Key ID / Secret Access Key deve appartenere a un utente o ruolo IAM con almeno le autorizzazioni <2>s3:PutObject</2> e <5>s3:PutObjectAcl</5> sul bucket configurato.",
-        "objectAcl": "<strong>ACL dell'oggetto</strong> — Ogni oggetto caricato viene impostato su <3>public-read</3>. Il tuo bucket non deve avere le ACL disabilitate (ovvero, Object Ownership deve essere impostato su <6>ACL abilitate / Proprietario del bucket preferito</6>)."
+      "intro": "Connetti un bucket privato compatibile con S3. Actovia usa URL firmati per i trasferimenti.",
+      "endpoint": {
+        "label": "Endpoint S3",
+        "description": "Lascia vuoto per AWS S3. Per Cloudflare R2 o Alibaba Cloud OSS, inserisci l’endpoint dell’API S3."
+      },
+      "forcePathStyle": {
+        "label": "Indirizzamento tramite percorso",
+        "description": "Attivalo se il nome del bucket deve comparire nel percorso URL. Alibaba Cloud OSS usa host virtuali."
       },
       "region": {
         "label": "Regione",
-        "description": "La regione AWS in cui è ospitato il tuo bucket S3."
+        "description": "Regione del bucket. Cloudflare R2 usa auto."
       },
       "bucket": {
         "label": "Bucket",
@@ -585,11 +597,11 @@
       },
       "accessKeyId": {
         "label": "Access Key ID",
-        "description": "L'ID della chiave di accesso IAM con autorizzazioni di scrittura su S3."
+        "description": "Chiave di accesso al bucket. Concedi solo le autorizzazioni necessarie."
       },
       "secretAccessKey": {
         "label": "Secret Access Key",
-        "description": "La chiave di accesso segreta IAM abbinata all'ID della chiave di accesso sopra."
+        "description": "Chiave segreta associata all’ID della chiave di accesso."
       }
     }
   },
@@ -719,11 +731,8 @@
   },
   "mcpServers": {
     "appearance": {
-      "brand": "Marchio",
-      "search": "Cerca marchi",
-      "empty": "Nessun marchio trovato",
       "label": "Logo",
-      "description": "Scegli un marchio o usa la favicon di un sito pubblico.",
+      "description": "Usa la favicon di un sito pubblico o lascia vuoto il campo per rilevare automaticamente il logo.",
       "website": "Sito web",
       "invalid": "Inserisci un sito pubblico, ad esempio example.com."
     },
@@ -775,6 +784,7 @@
       "toolCount_one": "{{count}} strumento",
       "toolCount_other": "{{count}} strumenti",
       "editAria": "Modifica server",
+      "moreActions": "Altre azioni",
       "deleteAria": "Elimina server",
       "showTools": "Mostra strumenti",
       "hideTools": "Nascondi strumenti",
@@ -927,11 +937,11 @@
       },
       "autoCapture": {
         "label": "Cattura memorie",
-        "description": "Dopo ogni conversazione, consolida in memoria i fatti duraturi su di te (interessi, configurazione, persone) — aggiornando le voci esistenti anziché duplicarle."
+        "description": "Dopo le conversazioni, salva fatti duraturi su di te, eventi passati specifici e risposte precedenti utili. Le voci correlate vengono aggiornate quando arrivano nuove informazioni."
       },
       "useInChat": {
         "label": "Usa la memoria nelle chat",
-        "description": "Porta nel contesto i ricordi legati al tuo messaggio quando l’assistente inizia a rispondere."
+        "description": "Usa i ricordi pertinenti e cerca nelle chat precedenti quando servono dettagli specifici."
       },
       "lcmEnabled": {
         "label": "Riassumi le conversazioni lunghe",
@@ -939,14 +949,16 @@
       },
       "contextWindowPercent": {
         "label": "Riassumi al",
-        "description": "Inizia a riassumere quando una conversazione occupa questa parte della finestra di contesto del modello (50–95%). Predefinito: 75%."
+        "description": "Inizia a riassumere quando una conversazione occupa questa parte della finestra di contesto del modello (30–95%). Predefinito: 40%."
       },
       "freshTailSize": {
         "label": "Scambi recenti parola per parola",
         "description": "Quanti dei tuoi messaggi più recenti, ciascuno con la sua risposta completa, vengono sempre inviati così come sono e mai riassunti (2–24). Predefinito: 6."
       },
-      "newMemoryDefaultKey": "Nuova memoria",
+      "newMemoryHeading": "Nuova memoria",
       "storedMemoriesHeading": "Memorie salvate",
+      "storedMemoriesDescription": "Visualizza e modifica i ricordi salvati dall’assistente.",
+      "manageButton": "Gestisci",
       "newButton": "Nuova",
       "emptyTitle": "Ancora nessuna memoria",
       "emptyHint": "Vengono aggiunte automaticamente dopo le conversazioni, oppure di’ all’assistente cosa ricordare qui sotto.",
@@ -1181,6 +1193,7 @@
     "fields": {
       "openaiApiKey": "Chiave API OpenAI",
       "azureOpenaiApiKey": "Chiave API Azure OpenAI",
+      "bedrockApiKey": "Chiave API Amazon Bedrock",
       "anthropicApiKey": "Chiave API Anthropic",
       "googleGeminiApiKey": "Chiave API Gemini",
       "xAiApiKey": "Chiave API xAI",

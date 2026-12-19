@@ -94,6 +94,28 @@ describe('Codex protocol', () => {
     >[]
     expect(ends.every((e) => starts.has(e.id))).toBe(true)
     expect(ends.some((e) => e.isError)).toBe(true)
+    expect(ends).toContainEqual(
+      expect.objectContaining({ exitCode: 0, isError: false })
+    )
+  })
+
+  it('retains the nonzero exit code when the CLI reports it', () => {
+    const { events } = createCodexParser('n').parse(
+      JSON.stringify({
+        method: 'item/completed',
+        params: {
+          item: {
+            id: 'command',
+            type: 'commandExecution',
+            status: 'failed',
+            exitCode: 1
+          }
+        }
+      })
+    )
+    expect(events).toEqual([
+      { type: 'step_end', id: 'command', isError: true, exitCode: 1 }
+    ])
   })
 
   it('streams deltas that add up to the message', () => {
@@ -270,10 +292,18 @@ describe('Codex protocol', () => {
       .detail
     expect(d).toMatch(/SECOND/u)
     expect(d).not.toMatch(/FIRST/u)
-    send({
+    const completed = send({
       method: 'item/completed',
       params: { item: { id: 'f', type: 'fileChange', status: 'completed' } }
     })
+    expect(completed.events).toEqual([
+      {
+        type: 'step_end',
+        id: 'f',
+        isError: false,
+        changes: [{ path: 'a.txt', patch: 'SECOND' }]
+      }
+    ])
     expect(
       (send(req).events[0] as { prompt: { detail: string } }).prompt.detail
     ).toMatch(/wasn.t shown/u)

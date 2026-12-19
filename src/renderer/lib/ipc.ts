@@ -87,6 +87,10 @@ export function setAppLocale(locale: string) {
   return window.electron.ipcRenderer.invoke('set-app-locale', locale)
 }
 
+export function getDatabaseVersion(): Promise<string> {
+  return window.api.databaseVersion()
+}
+
 export function updaterGetState() {
   return window.electron.ipcRenderer.invoke('updater-get-state')
 }

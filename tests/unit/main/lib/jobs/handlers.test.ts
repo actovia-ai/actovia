@@ -143,9 +143,46 @@ describe('handlers.memory-consolidate', () => {
 
   it('reads the conversation from the database when it runs', async () => {
     mockGetSettings.mockResolvedValue(withOpenAiKey())
+    const createdAt = new Date('2025-03-01T12:00:00Z')
     mockGetMessagesByChatId.mockResolvedValue([
-      { role: 'user', content: 'hi', details: { big: true } },
-      { role: 'assistant', content: [{ type: 'text', text: 'yo' }] }
+      {
+        id: 'u1',
+        runId: 'u1',
+        role: 'user',
+        content: 'hi',
+        details: { big: true },
+        createdAt
+      },
+      {
+        id: 'a1',
+        runId: 'u1',
+        role: 'assistant',
+        content: [{ type: 'text', text: 'yo' }],
+        createdAt
+      },
+      {
+        id: 'u2',
+        runId: 'u2',
+        role: 'user',
+        content: 'hi',
+        attempt: 'hidden',
+        createdAt
+      },
+      {
+        id: 'a2',
+        runId: 'u2',
+        role: 'assistant',
+        content: [{ type: 'text', text: 'hidden answer' }],
+        createdAt
+      },
+      {
+        id: 'a3',
+        runId: 'u1',
+        role: 'assistant',
+        content: 'failed response',
+        stopReason: 'error',
+        createdAt
+      }
     ])
 
     await handlers['memory-consolidate']({
@@ -156,11 +193,22 @@ describe('handlers.memory-consolidate', () => {
     expect(mockGetMessagesByChatId).toHaveBeenCalledWith({ id: 'chat-1' })
     expect(mockRunMemoryConsolidation).toHaveBeenCalledWith(
       [
-        { role: 'user', content: 'hi' },
-        { role: 'assistant', content: [{ type: 'text', text: 'yo' }] }
+        {
+          id: 'u1',
+          role: 'user',
+          content: 'hi',
+          timestamp: createdAt.getTime()
+        },
+        {
+          id: 'a1',
+          role: 'assistant',
+          content: [{ type: 'text', text: 'yo' }],
+          timestamp: createdAt.getTime()
+        }
       ],
       fakeModel,
-      'sk-from-settings'
+      'sk-from-settings',
+      'chat-1'
     )
   })
 
@@ -176,7 +224,8 @@ describe('handlers.memory-consolidate', () => {
     expect(mockRunMemoryConsolidation).toHaveBeenCalledWith(
       [{ role: 'user', content: 'hi' }],
       fakeModel,
-      'sk-from-settings'
+      'sk-from-settings',
+      undefined
     )
   })
 

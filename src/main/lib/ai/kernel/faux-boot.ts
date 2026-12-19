@@ -45,7 +45,7 @@ export const FAUX_PROMPT_MARKERS = {
   title: 'You name conversations',
   readFilter: 'You select which memory entries are directly relevant',
   instruction: "You edit the user's long-term memory from a direct instruction",
-  consolidate: 'You maintain a durable, long-term memory of the user',
+  consolidate: 'You maintain long-term memory of the user across conversations',
   userMemory: '<user_memory>'
 } as const
 const TITLE_SYSTEM_MARKER = FAUX_PROMPT_MARKERS.title

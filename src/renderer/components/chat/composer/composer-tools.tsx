@@ -40,6 +40,7 @@ import {
 import { useChatModel } from '@/hooks/use-chat-model'
 import { useMcpTools } from '@/hooks/use-mcp'
 import { useUpload } from '@/hooks/use-upload'
+import { CHAT_ATTACHMENT_ACCEPT } from '@/lib/prepare-chat-attachment'
 import { cn } from '@/lib/utils'
 import { advancedToolsAtom, reasoningEffortAtom } from '@/stores/chat'
 
@@ -112,8 +113,9 @@ function useAvailableEffortLevels(): typeof EFFORT_LEVELS {
 
 /** The composer's `+` button: attachments, reasoning effort/deep-research, MCP tools. */
 export function ComposerToolsButton({
-  allowDeepResearch = true
-}: { allowDeepResearch?: boolean } = {}) {
+  allowDeepResearch = true,
+  imagesOnly = false
+}: { allowDeepResearch?: boolean; imagesOnly?: boolean } = {}) {
   const { t } = useTranslation(['common', 'chat'])
   const { uploadFile } = useUpload()
   const fileRef = useRef<HTMLInputElement>(null)
@@ -144,7 +146,7 @@ export function ComposerToolsButton({
       <input
         ref={fileRef}
         type="file"
-        accept="image/*"
+        accept={imagesOnly ? 'image/*' : CHAT_ATTACHMENT_ACCEPT}
         multiple
         aria-hidden="true"
         tabIndex={-1}

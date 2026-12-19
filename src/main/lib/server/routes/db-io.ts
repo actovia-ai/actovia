@@ -34,6 +34,7 @@ const tableNames = [
   'vote',
   'settings',
   'memory',
+  'memory_reference',
   'deep_research',
   'deep_research_message'
 ]

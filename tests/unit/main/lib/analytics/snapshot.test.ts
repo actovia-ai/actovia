@@ -344,6 +344,7 @@ describe('buildSnapshot + runQuery (real DuckDB)', () => {
     expect(byRun.rows).toHaveLength(1)
     expect(byRun.rows[0]).toMatchObject({
       title: 'Hello',
+      run_id: 'm1',
       cache_read: 10,
       hit_pct: 7.7
     })

@@ -11,7 +11,13 @@ import { cn } from '@/lib/utils'
 import { languageName } from './language-names'
 
 /** One scroll surface per file; file identity and totals stay above the code. */
-export const CodeDiff = memo(function CodeDiff({ source }: { source: string }) {
+export const CodeDiff = memo(function CodeDiff({
+  source,
+  filePath
+}: {
+  source: string
+  filePath?: string
+}) {
   const files = useMemo(() => parseUnifiedDiff(source), [source])
   const { t } = useTranslation('common')
   const { copied, handleCopy } = useClipboard()
@@ -31,7 +37,7 @@ export const CodeDiff = memo(function CodeDiff({ source }: { source: string }) {
         const numbered = file.rows.some(
           (row) => row.newLine !== undefined || row.oldLine !== undefined
         )
-        const name = file.path ?? languageName('diff')
+        const name = file.path ?? filePath ?? languageName('diff')
         const caption = file.previousPath
           ? `${file.previousPath} → ${name}`
           : name
@@ -43,7 +49,7 @@ export const CodeDiff = memo(function CodeDiff({ source }: { source: string }) {
             <figcaption className="flex min-h-11 min-w-0 items-center gap-2 px-4 py-1.5 font-sans text-sm leading-tight">
               <span
                 className="min-w-0 flex-1 font-medium wrap-anywhere"
-                title={file.path ? caption : undefined}
+                title={file.path || filePath ? caption : undefined}
               >
                 {file.previousPath && (
                   <span className="text-muted-foreground">

@@ -256,7 +256,7 @@ function ProviderIcon({ preset }: { preset: McpCatalogEntry }) {
   return (
     <span
       aria-hidden="true"
-      className="grid size-8 place-items-center overflow-hidden rounded-md"
+      className="bg-muted grid size-8 shrink-0 place-items-center overflow-hidden rounded-md"
     >
       <McpFavicon src={preset.iconSite} />
     </span>
@@ -289,15 +289,15 @@ export function McpRecommendations({
           <section
             key={group}
             aria-labelledby={groupId}
-            className="grid gap-1.5 border-t pt-3.5"
+            className="grid gap-2.5"
           >
             <h3
               id={groupId}
-              className="text-muted-foreground text-xs font-medium"
+              className="text-muted-foreground px-0.5 text-xs font-medium"
             >
               {t(`mcpServers.directory.groups.${group}`)}
             </h3>
-            <ul role="list" className="grid @lg:grid-cols-2 @lg:gap-x-5">
+            <ul role="list" className="grid gap-x-4 gap-y-2 @lg:grid-cols-2">
               {items.map(({ preset, description }) => {
                 const nameId = `${headingId}-${preset.id}`
                 const actionId = `${nameId}-action`
@@ -313,14 +313,17 @@ export function McpRecommendations({
                 return (
                   <li
                     key={preset.id}
-                    className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg py-2.5"
+                    className="bg-card grid min-w-0 grid-cols-[2rem_minmax(0,1fr)_auto] items-start gap-3 rounded-xl border p-3"
                   >
                     <ProviderIcon preset={preset} />
                     <div className="grid min-w-0 gap-0.5">
-                      <h4 id={nameId} className="text-sm font-medium">
+                      <h4
+                        id={nameId}
+                        className="text-sm font-semibold break-words"
+                      >
                         {preset.name}
                       </h4>
-                      <p className="text-muted-foreground text-xs leading-relaxed">
+                      <p className="text-muted-foreground text-xs leading-relaxed break-words">
                         {description}
                       </p>
                     </div>
@@ -331,7 +334,7 @@ export function McpRecommendations({
                         rel="noopener noreferrer"
                         aria-labelledby={`${actionId} ${nameId}`}
                         title={action}
-                        className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring grid size-9 place-items-center rounded-lg focus-visible:ring-2 focus-visible:outline-none pointer-coarse:size-12"
+                        className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring border-border grid size-8 place-items-center rounded-lg border focus-visible:ring-2 focus-visible:outline-none pointer-coarse:size-12"
                       >
                         <HugeiconsIcon
                           icon={ArrowUpRight01Icon}
@@ -344,7 +347,7 @@ export function McpRecommendations({
                     ) : (
                       <Button
                         type="button"
-                        size="icon-lg"
+                        size="icon"
                         variant={added ? 'ghost' : 'outline'}
                         className="pointer-coarse:size-12"
                         disabled={pending || added}

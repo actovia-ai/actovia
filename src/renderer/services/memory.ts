@@ -1,6 +1,7 @@
 import type {
   MemoryChange,
   MemoryInstructionResult,
+  MemoryReference,
   MemorySection,
   UsedMemory
 } from '@actovia/shared/types/memory'
@@ -19,6 +20,7 @@ export interface MemoryItem {
   key: string
   summary: string
   details: string[]
+  references?: MemoryReference[]
   confidence: number | null
   source: MemorySource
   createdAt: string | null

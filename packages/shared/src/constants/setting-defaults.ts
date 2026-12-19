@@ -6,7 +6,7 @@
  * placeholder, so an untouched field reads as set, like the others.
  */
 export const SETTING_DEFAULTS = {
-  memory: { contextWindowPercent: 75, freshTailSize: 6 },
+  memory: { contextWindowPercent: 40, freshTailSize: 6 },
   computerUse: { settleMs: 800 },
   agents: { maxRunning: 2, keepAliveMinutes: 10 },
   browserUse: { enabled: true, headed: false },

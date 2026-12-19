@@ -9,10 +9,12 @@ import {
   UserGroupIcon
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import { useHotkey } from '@tanstack/react-hotkeys'
 import { differenceInCalendarDays, isToday, isYesterday } from 'date-fns'
 import { useMemo, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 
+import { ConversationSearchDialog } from '@/components/app/conversation-search-dialog'
 import { WindowToolbar } from '@/components/app/window-drag-region'
 import { WorkspaceSwitcher } from '@/components/app/workspace-switcher'
 import { PhilharmonicEmptyState } from '@/components/philharmonic/empty-state'
@@ -26,6 +28,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
+import { CommandItem, CommandShortcut } from '@/components/ui/command'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -40,11 +44,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput
-} from '@/components/ui/input-group'
+import { Kbd } from '@/components/ui/kbd'
 import {
   Sidebar,
   SidebarContent,
@@ -57,6 +57,8 @@ import {
 } from '@/components/ui/sidebar'
 import { toast } from '@/components/ui/toast'
 import { useClipboard } from '@/hooks/use-clipboard'
+import { MOD_KEY } from '@/hooks/use-keyboard-shortcuts'
+import { useSettings } from '@/hooks/use-settings'
 import { NavFooter } from '@/layouts/chat-layout/nav-footer'
 import { makeFormatters } from '@/lib/format'
 import { i18n } from '@/lib/i18n'
@@ -184,9 +186,22 @@ export function ConversationList({
     if (title && title !== before) void onRename(renaming.id, title)
   }
   const [query, setQuery] = useState('')
+  const [searchOpen, setSearchOpen] = useState(false)
+  const { data: settings } = useSettings()
+  const searchShortcut = !settings?.keyboardShortcuts?.disabled?.includes(
+    'search-chat-history'
+  )
+  useHotkey('Mod+Shift+F', () => setSearchOpen(true), {
+    enabled: searchShortcut
+  })
+  const searchTitle = t('philharmonic:chat.conversationList.searchPlaceholder')
+  const changeSearchOpen = (open: boolean) => {
+    setSearchOpen(open)
+    if (!open) setQuery('')
+  }
 
   const filtered = useMemo(() => {
-    if (!query.trim()) return conversations
+    if (!query.trim()) return conversations.slice(0, 8)
     const q = query.trim().toLowerCase()
     return conversations.filter((c) => {
       const inTitle = c.title.toLowerCase().includes(q)
@@ -208,18 +223,17 @@ export function ConversationList({
         </div>
 
         <div className="px-1">
-          <InputGroup>
-            <InputGroupInput
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t(
-                'philharmonic:chat.conversationList.searchPlaceholder'
-              )}
-            />
-            <InputGroupAddon align="inline-start">
-              <HugeiconsIcon icon={SearchIcon} />
-            </InputGroupAddon>
-          </InputGroup>
+          <Button
+            variant="outline"
+            className="text-muted-foreground focus-visible:bg-accent focus-visible:border-input w-full justify-start font-normal focus-visible:ring-0"
+            aria-haspopup="dialog"
+            aria-expanded={searchOpen}
+            onClick={() => changeSearchOpen(true)}
+          >
+            <HugeiconsIcon icon={SearchIcon} />
+            {searchTitle}
+            {searchShortcut && <Kbd className="ms-auto">{MOD_KEY}⇧F</Kbd>}
+          </Button>
         </div>
       </SidebarHeader>
 
@@ -237,15 +251,9 @@ export function ConversationList({
               onClick: onCreate
             }}
           />
-        ) : filtered.length === 0 ? (
-          <div className="text-muted-foreground flex h-full items-center justify-center px-4 text-center text-xs">
-            {t('philharmonic:chat.conversationList.searchNoMatch', {
-              query
-            })}
-          </div>
         ) : (
           <SidebarMenu className="gap-0.5 px-2">
-            {filtered.map((c) => {
+            {conversations.map((c) => {
               const isActive = activePage === 'chat' && c.id === activeId
               const preview = previewLine(c.latestMessage, agentsById)
               return (
@@ -361,6 +369,46 @@ export function ConversationList({
         {/* The account menu, as Chat's sidebar has it (ISSUE-276). */}
         <NavFooter />
       </SidebarFooter>
+
+      <ConversationSearchDialog
+        open={searchOpen}
+        onOpenChange={changeSearchOpen}
+        title={searchTitle}
+        placeholder={searchTitle}
+        query={query}
+        onQueryChange={setQuery}
+      >
+        {filtered.map((group) => (
+          <CommandItem
+            key={group.id}
+            value={group.id}
+            onSelect={() => {
+              changeSearchOpen(false)
+              onSelect(group.id)
+            }}
+            className="items-start gap-3 px-3 py-2"
+          >
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="truncate text-sm">{group.title}</span>
+              <span className="text-muted-foreground line-clamp-2 text-xs">
+                {previewLine(group.latestMessage, agentsById)}
+              </span>
+            </span>
+            <CommandShortcut className="pt-0.5 tracking-normal tabular-nums">
+              {smartTime(group.lastMessageAt)}
+            </CommandShortcut>
+          </CommandItem>
+        ))}
+        {filtered.length === 0 && (
+          <p className="text-muted-foreground px-3 py-10 text-center text-sm">
+            {query.trim()
+              ? t('philharmonic:chat.conversationList.searchNoMatch', {
+                  query: query.trim()
+                })
+              : t('philharmonic:chat.conversationList.emptyState.title')}
+          </p>
+        )}
+      </ConversationSearchDialog>
 
       <AlertDialog
         open={renaming !== null}

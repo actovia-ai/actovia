@@ -195,10 +195,19 @@
     "copyMarkdownTitle": "Скопировать день в Markdown",
     "openFullscreen": "Открыть во весь экран",
     "closeFullscreen": "Закрыть полноэкранный режим",
+    "recenter": "Центрировать карту по маршруту",
+    "zoomIn": "Приблизить",
+    "zoomOut": "Отдалить",
     "placeCount_one": "{{count}} место",
     "placeCount_few": "{{count}} места",
     "placeCount_many": "{{count}} мест",
-    "placeCount_other": "{{count}} места"
+    "placeCount_other": "{{count}} места",
+    "view2D": "Переключиться на 2D-карту",
+    "view3D": "Переключиться на 3D-карту",
+    "playTour": "Запустить тур по маршруту",
+    "stopTour": "Остановить тур по маршруту",
+    "loading3D": "Загрузка 3D-карты…",
+    "unavailable3D": "3D-карта недоступна. Включена 2D-карта."
   },
   "placeDetail": {
     "goToPhotoAriaLabel": "Перейти к фото {{index}}",
@@ -319,7 +328,12 @@
     },
     "deleteDialog": {
       "title": "Удалить чат?",
-      "description": "Чат <strong>{{title}}</strong> будет удалён."
+      "description": "Чат <strong>{{title}}</strong> будет удалён.",
+      "linkedMemories": "Связанные воспоминания ({{count}})",
+      "keepMemories": "Сохранить воспоминания",
+      "deleteMemories": "Удалить связанные воспоминания",
+      "sharedMemories": "{{count}} из этих воспоминаний связаны и с другими чатами. Они также будут удалены.",
+      "linkedMemoryLoadFailed": "Не удалось проверить связанные воспоминания. При удалении этого чата воспоминания сохранятся."
     },
     "search": {
       "title": "Поиск по чатам",

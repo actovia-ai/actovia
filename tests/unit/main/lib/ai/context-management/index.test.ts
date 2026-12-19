@@ -104,6 +104,31 @@ describe('LcmManager.compactAfterTurn emits status events', () => {
     expect(runFullCompaction).not.toHaveBeenCalled()
   })
 
+  it('compacts at the default 40% trigger even when the context is below 60%', async () => {
+    vi.mocked(getContextItems)
+      .mockResolvedValueOnce(makeItems(45, 100))
+      .mockResolvedValueOnce(makeItems(45, 100))
+      .mockResolvedValueOnce(makeItems(32, 100))
+      .mockResolvedValueOnce(makeItems(32, 100))
+    vi.mocked(runFullCompaction).mockResolvedValue(undefined)
+    const lcm = new LcmManager('chat-test', fakeModel, 'k', {
+      contextWindow: 10_000
+    })
+    expect(lcm.tokenBudget).toBe(4_000)
+    await lcm.compactAfterTurn()
+    expect(runFullCompaction).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops repeating compaction when the protected tail prevents progress', async () => {
+    vi.mocked(getContextItems).mockResolvedValue(makeItems(45, 100))
+    vi.mocked(runFullCompaction).mockResolvedValue(undefined)
+    const lcm = new LcmManager('chat-test', fakeModel, 'k', {
+      contextWindow: 10_000
+    })
+    await lcm.compactAfterTurn()
+    expect(runFullCompaction).toHaveBeenCalledTimes(1)
+  })
+
   it('emits start then complete when over threshold', async () => {
     // First call (before): 100 items × 100 = 10000 tokens, ABOVE 75% of 10_000.
     // Subsequent calls (loop guard + after): same items but shrink each round.

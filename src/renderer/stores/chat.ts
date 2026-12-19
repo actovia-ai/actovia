@@ -22,6 +22,7 @@ export const renamedChatTitleAtom = atom({
 })
 
 export const attachmentAtom = atom<Attachment[] | undefined>()
+export const attachmentUploadsAtom = atom(0)
 
 export const advancedToolsAtom = atom<AdvancedTools[]>([])
 

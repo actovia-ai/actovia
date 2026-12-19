@@ -15,6 +15,7 @@ const { exportData, importData, replaceImportedData, resetAllData } =
 const { IMPORTABLE_TABLES } = await import('@main/lib/db/csv-import')
 const chatId = '00000000-0000-4000-8000-000000000001'
 const messageId = '00000000-0000-4000-8000-000000000002'
+const memoryId = '00000000-0000-4000-8000-000000000003'
 const title = '跨平台, "CSV"\n第二行 🥟'
 const content = [{ type: 'text', text: '保留逗号, 引号" 和\n换行' }]
 
@@ -29,6 +30,14 @@ async function seed() {
   await pglite.query(
     'INSERT INTO message (id,"chatId","runId",role,content) VALUES ($1,$2,$1,$3,$4)',
     [messageId, chatId, 'user', JSON.stringify(content)]
+  )
+  await pglite.query(
+    `INSERT INTO memory (id, "userId", key, summary, source) VALUES ($1, $1, 'Trip', 'Travel notes', 'implicit')`,
+    [memoryId]
+  )
+  await pglite.query(
+    `INSERT INTO memory_reference ("memoryId", "chatId", "messageId") VALUES ($1, $2, $3)`,
+    [memoryId, chatId, messageId]
   )
 }
 
@@ -49,6 +58,13 @@ describe('portable CSV import', () => {
     expect((await pglite.query('SELECT content FROM message')).rows).toEqual([
       { content }
     ])
+    expect(
+      (
+        await pglite.query(
+          'SELECT "memoryId", "chatId", "messageId" FROM memory_reference'
+        )
+      ).rows
+    ).toEqual([{ memoryId, chatId, messageId }])
   })
 
   it('maps older headers by name and accepts Windows CRLF', async () => {

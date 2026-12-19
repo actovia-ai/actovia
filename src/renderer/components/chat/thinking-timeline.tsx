@@ -5,6 +5,7 @@ import type {
   ChatToolResultMessage,
   TimelineStep
 } from '@actovia/shared/types/chat'
+import type { ChatHistorySource } from '@actovia/shared/types/chat-search'
 import type { WebSearchResult } from '@actovia/shared/types/web-search'
 import {
   AiBrainIcon,
@@ -23,6 +24,7 @@ import {
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react'
 import { memo, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import {
   MODE_FRAMES,
   type ModeFrame,
@@ -103,7 +105,8 @@ const TOOL_ICON: Record<string, IconSvgElement> = {
   [TOOL_NAMES.grep]: FileSearchIcon,
   [TOOL_NAMES.findFiles]: FolderOpenIcon,
   [TOOL_NAMES.listDirectory]: FolderOpenIcon,
-  [TOOL_NAMES.webFetch]: Link01Icon
+  [TOOL_NAMES.webFetch]: Link01Icon,
+  [TOOL_NAMES.searchChatHistory]: FileSearchIcon
 }
 
 function StepIcon({ step }: { step: TimelineStep }) {
@@ -160,6 +163,25 @@ const SearchResultPill = memo(function SearchResultPill({
     </Badge>
   )
 })
+
+function HistoryResultPill({ item }: { item: ChatHistorySource }) {
+  return (
+    <Badge
+      variant="outline"
+      className="max-w-[14rem] gap-1 font-normal"
+      render={
+        <Link
+          to={`/chat/${item.chatId}`}
+          state={{ runId: item.runId, role: item.role, words: [] }}
+          title={item.title}
+        />
+      }
+    >
+      <HugeiconsIcon icon={MessageSquareTextIcon} className="size-3 shrink-0" />
+      <span className="truncate">{item.title}</span>
+    </Badge>
+  )
+}
 
 /**
  * The card of a tool whose result folds into the timeline (a command run, a
@@ -398,6 +420,14 @@ export function ThinkingTimeline({
                     ))}
                   </div>
                 )}
+                {step.chatHistoryResults &&
+                  step.chatHistoryResults.length > 0 && (
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {step.chatHistoryResults.map((item) => (
+                        <HistoryResultPill key={item.messageId} item={item} />
+                      ))}
+                    </div>
+                  )}
               </TimelineStepRow>
             )
           })}

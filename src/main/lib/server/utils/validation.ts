@@ -1,5 +1,6 @@
 import { ErrorCode } from '@actovia/shared/constants/error-codes'
 import { ConfigurationError } from '@actovia/shared/errors/app-error'
+import { S3EndpointSchema } from '@actovia/shared/schemas/settings-schema'
 import { S3Client } from '@aws-sdk/client-s3'
 
 import { Settings } from '../../db/schema'
@@ -10,24 +11,30 @@ import { Settings } from '../../db/schema'
  */
 export function validateS3Config(setting: Settings) {
   const s3Config = setting.s3
+  const region = s3Config?.region?.trim()
+  const endpoint = s3Config?.endpoint?.trim() || undefined
 
   if (
-    !s3Config?.region ||
+    !region ||
     !s3Config?.accessKeyId ||
-    !s3Config?.secretAccessKey
+    !s3Config?.secretAccessKey ||
+    !S3EndpointSchema.safeParse(endpoint).success
   ) {
     throw new ConfigurationError(ErrorCode.CONFIG_MISSING_S3)
   }
 
-  if (!s3Config?.bucket) {
+  const bucket = s3Config.bucket?.trim()
+  if (!bucket) {
     throw new ConfigurationError(ErrorCode.CONFIG_MISSING_S3_BUCKET)
   }
 
   return {
-    region: s3Config.region as string,
-    bucket: s3Config.bucket as string,
-    accessKeyId: s3Config.accessKeyId as string,
-    secretAccessKey: s3Config.secretAccessKey as string
+    region,
+    bucket,
+    endpoint,
+    forcePathStyle: s3Config.forcePathStyle ?? false,
+    accessKeyId: s3Config.accessKeyId,
+    secretAccessKey: s3Config.secretAccessKey
   }
 }
 
@@ -66,6 +73,12 @@ export function createS3ClientFromSettings(setting: Settings): S3Client {
 
   return new S3Client({
     region: s3Config.region,
+    endpoint: s3Config.endpoint,
+    forcePathStyle: s3Config.forcePathStyle,
+    ...(s3Config.endpoint && {
+      requestChecksumCalculation: 'WHEN_REQUIRED',
+      responseChecksumValidation: 'WHEN_REQUIRED'
+    }),
     credentials: {
       accessKeyId: s3Config.accessKeyId,
       secretAccessKey: s3Config.secretAccessKey

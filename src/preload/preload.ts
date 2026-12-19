@@ -59,7 +59,8 @@ function readLocale(): string {
 
 const api = {
   os: `${process.platform} ${process.arch} v${process.getSystemVersion()}`,
-  locale: readLocale()
+  locale: readLocale(),
+  databaseVersion: () => ipcRenderer.invoke('database-server-version')
 }
 
 // Use `contextBridge` APIs to expose Electron APIs to

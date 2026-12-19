@@ -175,12 +175,14 @@ messages only — is filled in from its messages the first time it is read (`ens
     "alternateOf": "…"           // optional: a Regenerate (§6)
   },
   "protocol": 2,
+  "files": [],                  // optional: PDF/audio payloads from the Chat composer
   "advancedTools": [],           // [] or ["Deep Research"]
   "mcpServerIds": ["…"],         // optional: restrict this run to selected active servers
   "reasoningEffort": "medium",   // optional: off | low | medium | high | xhigh | max
   "interactiveUI": 3,           // optional: shared markup fallback
   "interactiveUIComposition": true, // optional: opt into markup v6
   "interactiveUILayers": true,  // optional: opt into markup v7
+  "interactiveUIData": true,    // optional: opt into markup v8 local data queries
   "interactiveUIIllustrations": true, // optional: inline static SVG drawings
   "followUps": true,            // optional: render reply suggestions
   "projectId": "…"               // optional: the chat's project (its instructions join the system prompt)
@@ -189,8 +191,14 @@ messages only — is filled in from its messages the first time it is read (`ens
 
 - `message` is validated (`userMessageSchema`): a v4 UUID id, `role: "user"`, text or text/image parts. Other
   fields are kept and ignored; an `attempt` a client sends is dropped — only the server sets one.
+- **File attachments.** The Chat composer prepares plain text and sampled video frames locally. Video requires a model
+  that accepts images and supplies visual context only. PDF and supported audio formats use the optional `files`
+  array of up to four `{ name, contentType, data }` entries. `data` is a base64 data URL for a file up to 20 MiB.
+  The host extracts selectable PDF text from the first 24 pages or transcribes audio with the configured OpenAI
+  speech-to-text model. The transcript keeps the resulting text and frames, with filename and MIME type in a text
+  part's optional `file` property. The original PDF, audio and video binaries are transient.
 - **Interactive UI capabilities.** Request v3 with the flags the client supports. When a v3 request supplies flags,
-  the host prefers `interactiveUILayers` (v7), then `interactiveUIComposition` (v6), then `interactiveUIChartSeries` (v5), then
+  the host prefers `interactiveUIData` (v8), then `interactiveUILayers` (v7), then `interactiveUIComposition` (v6), then `interactiveUIChartSeries` (v5), then
   `interactiveUIIcons` (v4). The original v3 value is the fallback for a host that predates these flags.
 - **Inline illustrations.** Desktop and Web send `interactiveUIIllustrations: true` to opt into standalone
   `actovia-svg` fences alongside existing Interactive UI. The renderer displays a validated closed fence as
@@ -388,6 +396,20 @@ So a past run's block is the same bytes on every request; an entry edited since 
 a deleted entry drops out of every run — the model is never told what the user deleted. The row saved, the history
 in `done` and the clients' copy are the question alone.
 
+Automatic memory capture preserves durable personalization as well as specific historical evidence. A topic can
+record an event, a dated state change, or a previous assistant answer. Evidence details carry the reporting role,
+message date and source message ID when available. The existing memory editor and enable/delete controls apply to
+these entries. Recall questions require sufficient evidence, including every event needed for a comparison or total.
+On a later update, a reference to an existing source message retains its previously stored evidence, while the
+numbered message references for newly learned facts resolve against the new conversation.
+If consolidation omitted an ordered answer to the latest request, an additional model check can retain its original
+text and list positions. The read filter gets a bounded excerpt of each shortlisted entry's details so it can select
+supporting context that may be missing from the title or summary. Ordinary recall selects at most three entries.
+For a total, count, comparison or ordering that requires complete evidence, the filter may select all relevant
+entries from its eight candidates.
+With memory enabled, a run without selected entries has a short `<memory_status>` block to make the missing saved
+evidence explicit. This status is rendered the same way for earlier runs and does not produce memory usage events.
+
 ### 5.4 Tool output ages
 
 A tool's output is for the step that called it. Afterwards it is in the answer (search results), drawn for the user
@@ -564,8 +586,10 @@ compactAt, lcmTokens, total, estimated, parts: [{ key, tokens }] }`, all seven p
 `contextWindow` is the window LCM compacts against — the model's when known, else LCM's 128k fallback (a window that
 is only `resolveModel()`'s provider default does not count: `trustedContextWindow()`) — `compactAt` its mark
 (`floor(contextWindow × memory.contextWindowPercent / 100)`), and `lcmTokens` LCM's own count once the run was
-tracked (the stored token counts of the context items, what the post-run check compares); past the mark, compaction
-follows the run. With LCM off, `contextWindow` is the known window or 0, and `compactAt` / `lcmTokens` are `null` —
+tracked (the stored token counts of the context items, what the post-run check compares). The default trigger is
+40% of the context window (configurable from 30–95%), and the compaction target is 80% of that trigger, or 32% by
+default, subject to the protected fresh tail. Past the mark, compaction follows the run. With LCM off,
+`contextWindow` is the known window or 0, and `compactAt` / `lcmTokens` are `null` —
 or `404 CONTEXT_NOT_FOUND`. The chat list (`GET /api/v1/history`) leaves the column out.
 
 ## 11. Compatibility

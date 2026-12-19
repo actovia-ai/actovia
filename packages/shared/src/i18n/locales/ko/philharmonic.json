@@ -466,6 +466,10 @@
         "failed": "실패"
       },
       "moreSteps_other": "이전 단계 {{count}}개",
+      "changedFiles": "변경된 파일",
+      "latestPatch": "최근 패치",
+      "toolActivity": "도구 활동",
+      "exitCode": "종료 코드 {{code}}",
       "wantsTo": "{{name}}에서 {{tool}}을(를) 사용하려고 합니다",
       "reasonPlaceholder": "이유 알려주기(선택, 거부할 때 전송)",
       "allow": "허용",

@@ -1,5 +1,6 @@
 import type {
   AgentAnswer,
+  AgentFileChange,
   AgentPrompt,
   CliQuota,
   PermissionMode
@@ -19,8 +20,20 @@ export type AgentEvent =
   | { type: 'init'; cliSessionId: string; model: string | null }
   | { type: 'text_delta'; delta: string }
   | { type: 'text'; text: string }
-  | { type: 'step_start'; id: string; tool: string; summary: string }
-  | { type: 'step_end'; id: string; isError: boolean }
+  | {
+      type: 'step_start'
+      id: string
+      tool: string
+      summary: string
+      changes?: AgentFileChange[]
+    }
+  | {
+      type: 'step_end'
+      id: string
+      isError: boolean
+      changes?: AgentFileChange[]
+      exitCode?: number
+    }
   | { type: 'blocked'; prompt: AgentPrompt }
   | { type: 'answered'; requestId: string }
   | { type: 'notice'; text: string }

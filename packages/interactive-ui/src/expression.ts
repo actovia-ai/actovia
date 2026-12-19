@@ -1,14 +1,46 @@
-type Operator = '+' | '-' | '*' | '/'
+type Operator =
+  | '+'
+  | '-'
+  | '*'
+  | '/'
+  | '=='
+  | '!='
+  | '>'
+  | '>='
+  | '<'
+  | '<='
+  | '&&'
+  | '||'
 
 export type Expression =
   | { number: number }
   | { variable: string }
   | { operator: Operator; left: Expression; right: Expression }
 
-const token = /(?:\d+(?:\.\d+)?|\.\d+)|[a-z][a-z0-9_]*|[()+*/-]/guy
+const arithmeticToken = /(?:\d+(?:\.\d+)?|\.\d+)|[a-z][a-z0-9_]*|[()+*/-]/guy
+const conditionToken =
+  /(?:\d+(?:\.\d+)?|\.\d+)|[a-z][a-z0-9_]*|==|!=|>=|<=|&&|\|\||[()+*/!<>-]/guy
+const precedence: Partial<Record<Operator, number>> = {
+  '||': 1,
+  '&&': 2,
+  '==': 3,
+  '!=': 3,
+  '>': 4,
+  '>=': 4,
+  '<': 4,
+  '<=': 4,
+  '+': 5,
+  '-': 5,
+  '*': 6,
+  '/': 6
+}
 
 /** Numeric formulas for card-local state. There are no calls or properties. */
-export function parseExpression(source: string): Expression | null {
+export function parseExpression(
+  source: string,
+  conditions = false
+): Expression | null {
+  const token = conditions ? conditionToken : arithmeticToken
   if (source.length > 240) return null
   const tokens: string[] = []
   for (let offset = 0; offset < source.length;) {
@@ -32,9 +64,15 @@ export function parseExpression(source: string): Expression | null {
       const value = expression(0)
       return tokens[cursor++] === ')' ? value : null
     }
-    if (next === '-') {
+    if (next === '-' || next === '!') {
       const right = primary()
-      return right && { operator: '-', left: { number: 0 }, right }
+      return (
+        right && {
+          operator: next === '-' ? '-' : '==',
+          left: { number: 0 },
+          right
+        }
+      )
     }
     if (/^[a-z]/u.test(next)) return { variable: next }
     const number = Number(next)
@@ -45,8 +83,7 @@ export function parseExpression(source: string): Expression | null {
     let left = primary()
     while (left) {
       const next = tokens[cursor]
-      const priority =
-        next === '+' || next === '-' ? 1 : next === '*' || next === '/' ? 2 : 0
+      const priority = precedence[next as Operator] ?? 0
       if (priority <= minimum) break
       cursor++
       const right = expression(priority)
@@ -76,7 +113,10 @@ export function evaluateExpression(
   if ('number' in value) return value.number
   if ('variable' in value) return state.get(value.variable) ?? NaN
   const left = evaluateExpression(value.left, state)
+  if (value.operator === '&&' && (!Number.isFinite(left) || !left)) return 0
+  if (value.operator === '||' && Number.isFinite(left) && left) return 1
   const right = evaluateExpression(value.right, state)
+  if (!Number.isFinite(left) || !Number.isFinite(right)) return NaN
   switch (value.operator) {
     case '+':
       return left + right
@@ -86,5 +126,20 @@ export function evaluateExpression(
       return left * right
     case '/':
       return left / right
+    case '==':
+      return Number(left === right)
+    case '!=':
+      return Number(left !== right)
+    case '>':
+      return Number(left > right)
+    case '>=':
+      return Number(left >= right)
+    case '<':
+      return Number(left < right)
+    case '<=':
+      return Number(left <= right)
+    case '&&':
+    case '||':
+      return Number(Boolean(right))
   }
 }

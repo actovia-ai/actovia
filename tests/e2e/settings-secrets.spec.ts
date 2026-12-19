@@ -111,9 +111,11 @@ test.describe('Settings — masked keys and the secrets status', () => {
     await openSettings(mainWindow, 'MCP Servers')
     await mainWindow.getByRole('button', { name: 'Edit server' }).click()
 
-    const env = mainWindow.getByTestId(TEST_IDS.mcpServers.envInput)
-    await expect(env).toHaveValue(/•••• QRST/u)
-    await expect(env).not.toHaveValue(new RegExp(MCP_TOKEN, 'u'))
+    const env = mainWindow
+      .getByTestId(TEST_IDS.mcpServers.envInput)
+      .locator('.view-lines')
+    await expect(env).toContainText(/••••\s+QRST/u)
+    await expect(env).not.toContainText(MCP_TOKEN)
     // `--token <value>` is visible to `ps` while the server runs.
     await expect(
       mainWindow.getByTestId(TEST_IDS.mcpServers.argsSecretNotice)

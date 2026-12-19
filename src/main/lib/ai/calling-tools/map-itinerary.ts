@@ -220,6 +220,32 @@ const PLACES_FIELD_MASK = [
   'places.reviews.relativePublishTimeDescription'
 ].join(',')
 
+/** Reject a distant same-name result while correcting ordinary coordinate estimates. */
+export function nearbyPlaceCoordinates(
+  estimate: { lat: number; lng: number },
+  location?: { latitude?: number | null; longitude?: number | null } | null
+): { lat: number; lng: number } | undefined {
+  const lat = location?.latitude
+  const lng = location?.longitude
+  if (
+    lat == null ||
+    lng == null ||
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    Math.abs(lat) > 90 ||
+    Math.abs(lng) > 180
+  )
+    return undefined
+  const deltaLng = ((lng - estimate.lng + 540) % 360) - 180
+  const distanceKm =
+    111.2 *
+    Math.hypot(
+      lat - estimate.lat,
+      deltaLng * Math.cos((((lat + estimate.lat) / 2) * Math.PI) / 180)
+    )
+  return distanceKm <= 10 ? { lat, lng } : undefined
+}
+
 /** Single Places SearchText call biased to the LLM's coordinates. The
  *  500m radius is tight enough that a same-name place in another city
  *  won't win, loose enough to absorb the LLM's coordinate inaccuracy. */
@@ -247,6 +273,11 @@ async function enrichPlace(
   const top = response[0]?.places?.[0]
   if (!top) return {}
 
+  // Text Search biases its results toward the estimate but can return a
+  // same-named place elsewhere. Only use a nearby, valid resolved position.
+  const resolved = nearbyPlaceCoordinates(place, top.location)
+  if (top.location && !resolved) return {}
+
   const reviews: EnrichedReview[] = (top.reviews ?? [])
     .slice(0, 3)
     .map((r) => ({
@@ -259,7 +290,8 @@ async function enrichPlace(
     .filter((r) => r.text || r.author)
 
   return {
-    rating: top.rating ?? undefined,
+    ...resolved,
+    rating: top.rating != null && top.rating > 0 ? top.rating : undefined,
     reviewCount: top.userRatingCount ?? undefined,
     phone: top.internationalPhoneNumber ?? undefined,
     websiteUri: top.websiteUri ?? undefined,
@@ -348,8 +380,8 @@ export const mapItinerary = (
         // data when present.
         return {
           name: p.name,
-          lat: p.lat,
-          lng: p.lng,
+          lat: enriched.lat ?? p.lat,
+          lng: enriched.lng ?? p.lng,
           type: enriched.type ?? p.type,
           timeLabel: p.timeLabel,
           note: p.note,

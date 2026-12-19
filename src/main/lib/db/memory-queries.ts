@@ -1,13 +1,21 @@
 import type {
+  MemoryReference,
   MemorySection,
   MemorySnapshot,
   UsedMemory
 } from '@actovia/shared/types/memory'
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm'
 import { v4 as uuidV4 } from 'uuid'
 
+import { remapMemoryReferences } from '../memory-references'
 import { db } from './db'
-import { memory, memoryUsageLog } from './schema'
+import {
+  chat,
+  memory,
+  memoryReference,
+  memoryUsageLog,
+  message
+} from './schema'
 
 export type { MemorySection, UsedMemory }
 export type MemorySource = 'explicit' | 'implicit' | 'system'
@@ -19,12 +27,70 @@ export interface MemoryRow {
   key: string
   summary: string
   details: string[]
+  references?: MemoryReference[]
   confidence: number | null
   source: MemorySource
   createdAt: Date | null
   updatedAt: Date | null
   lastUsedAt: Date | null
   isActive: boolean | null
+}
+
+const memoryFields = {
+  ...getTableColumns(memory),
+  references: sql<MemoryReference[]>`COALESCE((
+    SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+      'chatId', r."chatId", 'messageId', r."messageId", 'detailIndex', r."detailIndex"
+    )) ORDER BY r."detailIndex", r."chatId", r."messageId")
+    FROM ${memoryReference} r WHERE r."memoryId" = "memory"."id"
+  ), '[]'::jsonb)`.as('references')
+}
+
+type MemoryTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
+async function lockOriginChat(tx: MemoryTransaction, chatId?: string) {
+  if (!chatId) return
+  const [origin] = await tx
+    .select({ id: chat.id })
+    .from(chat)
+    .where(eq(chat.id, chatId))
+    .for('update')
+  if (!origin)
+    throw new Error(
+      'The original chat was deleted before memory capture completed'
+    )
+}
+
+/** The chat and message must still exist and belong together. Restoring a
+ * memory snapshot after deleting a source must never resurrect its link. */
+async function replaceReferences(
+  tx: MemoryTransaction,
+  memoryId: string,
+  references: MemoryReference[],
+  detailCount: number
+) {
+  await tx.delete(memoryReference).where(eq(memoryReference.memoryId, memoryId))
+  const valid = references.filter(
+    (r) =>
+      r.detailIndex === undefined ||
+      (r.detailIndex >= 0 && r.detailIndex < detailCount)
+  )
+  if (!valid.length) return
+  const values = sql.join(
+    valid.map(
+      (r) =>
+        sql`(${r.chatId}::uuid, ${r.messageId ?? null}::uuid, ${r.detailIndex ?? null}::integer)`
+    ),
+    sql`, `
+  )
+  await tx.execute(sql`
+    INSERT INTO ${memoryReference} ("memoryId", "chatId", "messageId", "detailIndex")
+    SELECT DISTINCT ${memoryId}::uuid, s."chatId", s."messageId", s."detailIndex"
+    FROM (VALUES ${values}) AS s("chatId", "messageId", "detailIndex")
+    JOIN ${chat} c ON c.id = s."chatId"
+    LEFT JOIN ${message} m ON m.id = s."messageId" AND m."chatId" = c.id
+    WHERE s."messageId" IS NULL OR m.id IS NOT NULL
+  `)
 }
 
 // ─── CRUD ─────────────────────────────────────────────────────────────────────
@@ -35,28 +101,43 @@ export async function createMemory(data: {
   key: string
   summary: string
   details?: string[]
+  references?: MemoryReference[]
+  originChatId?: string
   confidence?: number
   source: MemorySource
 }): Promise<MemoryRow> {
-  const [row] = await db
-    .insert(memory)
-    .values({
-      id: uuidV4(),
-      userId: data.userId,
-      section: data.section,
-      key: data.key,
-      summary: data.summary,
-      details: data.details ?? [],
-      confidence: data.confidence ?? 0.8,
-      source: data.source
-    })
-    .returning()
-  return row as unknown as MemoryRow
+  return db.transaction(async (tx) => {
+    await lockOriginChat(tx, data.originChatId)
+    const [row] = await tx
+      .insert(memory)
+      .values({
+        id: uuidV4(),
+        userId: data.userId,
+        section: data.section,
+        key: data.key,
+        summary: data.summary,
+        details: data.details ?? [],
+        confidence: data.confidence ?? 0.8,
+        source: data.source
+      })
+      .returning()
+    await replaceReferences(
+      tx,
+      row.id,
+      data.references ?? [],
+      row.details.length
+    )
+    const [result] = await tx
+      .select(memoryFields)
+      .from(memory)
+      .where(eq(memory.id, row.id))
+    return result as MemoryRow
+  })
 }
 
 export async function getActiveMemories(userId: string): Promise<MemoryRow[]> {
   const rows = await db
-    .select()
+    .select(memoryFields)
     .from(memory)
     .where(and(eq(memory.userId, userId), eq(memory.isActive, true)))
     .orderBy(desc(memory.updatedAt))
@@ -65,7 +146,7 @@ export async function getActiveMemories(userId: string): Promise<MemoryRow[]> {
 
 export async function getAllMemories(userId: string): Promise<MemoryRow[]> {
   const rows = await db
-    .select()
+    .select(memoryFields)
     .from(memory)
     .where(eq(memory.userId, userId))
     .orderBy(desc(memory.updatedAt))
@@ -73,7 +154,10 @@ export async function getAllMemories(userId: string): Promise<MemoryRow[]> {
 }
 
 export async function getMemoryById(id: string): Promise<MemoryRow | null> {
-  const [row] = await db.select().from(memory).where(eq(memory.id, id))
+  const [row] = await db
+    .select(memoryFields)
+    .from(memory)
+    .where(eq(memory.id, id))
   return (row as unknown as MemoryRow) ?? null
 }
 
@@ -84,28 +168,73 @@ export async function updateMemory(
     key: string
     summary: string
     details: string[]
+    references: MemoryReference[]
+    originChatId: string
     confidence: number
     source: MemorySource
     isActive: boolean
   }>
 ): Promise<MemoryRow | null> {
-  const [row] = await db
-    .update(memory)
-    .set({ ...data, updatedAt: new Date() })
-    .where(eq(memory.id, id))
-    .returning()
-  return (row as unknown as MemoryRow) ?? null
+  const { references, originChatId, ...fields } = data
+  return db.transaction(async (tx) => {
+    await lockOriginChat(tx, originChatId)
+    const [previous] = await tx
+      .select(memoryFields)
+      .from(memory)
+      .where(eq(memory.id, id))
+      .for('update')
+    if (!previous) return null
+    const [row] = await tx
+      .update(memory)
+      .set({ ...fields, updatedAt: new Date() })
+      .where(eq(memory.id, id))
+      .returning()
+    if (
+      references !== undefined ||
+      fields.details !== undefined ||
+      fields.summary !== undefined
+    ) {
+      await replaceReferences(
+        tx,
+        id,
+        references ??
+          remapMemoryReferences(
+            previous as MemoryRow,
+            row.details,
+            previous.summary === row.summary
+          ),
+        row.details.length
+      )
+    }
+    const [result] = await tx
+      .select(memoryFields)
+      .from(memory)
+      .where(eq(memory.id, id))
+    return result as MemoryRow
+  })
 }
 
-export async function softDeleteMemory(id: string): Promise<void> {
-  await db
-    .update(memory)
-    .set({ isActive: false, updatedAt: new Date() })
-    .where(eq(memory.id, id))
+export async function softDeleteMemory(
+  id: string,
+  originChatId?: string
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    await lockOriginChat(tx, originChatId)
+    await tx
+      .update(memory)
+      .set({ isActive: false, updatedAt: new Date() })
+      .where(eq(memory.id, id))
+  })
 }
 
-export async function hardDeleteMemory(id: string): Promise<void> {
-  await db.delete(memory).where(eq(memory.id, id))
+export async function hardDeleteMemory(
+  id: string,
+  originChatId?: string
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    await lockOriginChat(tx, originChatId)
+    await tx.delete(memory).where(eq(memory.id, id))
+  })
 }
 
 /** Re-inserts a snapshot under its original id — what undo uses to reverse a
@@ -116,9 +245,8 @@ export async function restoreMemory(
   s: MemorySnapshot,
   source: MemorySource
 ): Promise<MemoryRow> {
-  const [row] = await db
-    .insert(memory)
-    .values({
+  return db.transaction(async (tx) => {
+    await tx.insert(memory).values({
       id,
       userId,
       section: s.section,
@@ -128,8 +256,13 @@ export async function restoreMemory(
       isActive: s.isActive,
       source
     })
-    .returning()
-  return row as unknown as MemoryRow
+    await replaceReferences(tx, id, s.references ?? [], s.details.length)
+    const [row] = await tx
+      .select(memoryFields)
+      .from(memory)
+      .where(eq(memory.id, id))
+    return row as MemoryRow
+  })
 }
 
 /** Bump `lastUsedAt` for memories that were surfaced into a chat. */

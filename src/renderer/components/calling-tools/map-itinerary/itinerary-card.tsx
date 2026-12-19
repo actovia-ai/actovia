@@ -1,94 +1,19 @@
-import { TEST_IDS } from '@actovia/shared/constants/test-ids'
 import type { ToolNotice } from '@actovia/shared/types/chat'
-import {
-  Tick02Icon,
-  Copy01Icon,
-  FullScreenIcon,
-  LinkSquare02Icon,
-  InformationCircleIcon,
-  Alert02Icon
-} from '@hugeicons/core-free-icons'
+import { InformationCircleIcon, Alert02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { useTheme } from 'next-themes'
-import { memo, useCallback, useMemo, useState } from 'react'
+import { memo, useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { useClipboard } from '@/hooks/use-clipboard'
 import { useMapsJsKey } from '@/hooks/use-maps-key'
 import { cn } from '@/lib/utils'
 
 import { FocusedPlaceContext } from './day-layer'
 import { ItineraryFullscreen } from './itinerary-fullscreen'
-import { MapSurface } from './map-surface'
+import { MapSurface, type MapViewMode } from './map-surface'
 import { PlaceDetail } from './place-detail'
-import type { ItineraryDay, MapItineraryDetails } from './types'
-
-const MODE_TO_GMAPS_PARAM: Record<
-  NonNullable<ItineraryDay['routeMode']>,
-  string
-> = {
-  walking: 'walking',
-  driving: 'driving',
-  transit: 'transit'
-}
-
-/** Build a Google Maps deep-link that opens the day's route with all
- *  waypoints in order. */
-function buildGoogleMapsUrl(day: ItineraryDay): string | null {
-  const places = day.places
-  if (places.length === 0) return null
-  if (places.length === 1) {
-    const p = places[0]
-    return `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`
-  }
-  const origin = places[0]
-  // Two places or more here, so there is a last one; `at()` cannot know.
-  const destination = places.at(-1) ?? origin
-  const waypoints = places.slice(1, -1)
-  const url = new URL('https://www.google.com/maps/dir/')
-  url.searchParams.set('api', '1')
-  url.searchParams.set('origin', `${origin.lat},${origin.lng}`)
-  url.searchParams.set('destination', `${destination.lat},${destination.lng}`)
-  if (waypoints.length > 0) {
-    url.searchParams.set(
-      'waypoints',
-      waypoints.map((p) => `${p.lat},${p.lng}`).join('|')
-    )
-  }
-  url.searchParams.set(
-    'travelmode',
-    MODE_TO_GMAPS_PARAM[day.routeMode ?? 'walking']
-  )
-  return url.toString()
-}
-
-/** Markdown summary of a day for the Copy button — pastes into another
- *  chat / notes app preserving structure. */
-function buildDayMarkdown(day: ItineraryDay): string {
-  const header = `## ${day.label}${day.title ? ` — ${day.title}` : ''}`
-  const summary = day.summary ? `\n${day.summary}\n` : ''
-  const places = day.places
-    .map((p, i) => {
-      const lines: string[] = []
-      lines.push(`${i + 1}. **${p.name}**`)
-      const meta: string[] = []
-      if (p.type) meta.push(p.type)
-      if (p.rating !== undefined) meta.push(`★ ${p.rating.toFixed(1)}`)
-      if (p.timeLabel) meta.push(p.timeLabel)
-      if (meta.length > 0) lines.push(`   ${meta.join(' · ')}`)
-      if (p.note) lines.push(`   ${p.note}`)
-      if (p.address) lines.push(`   ${p.address}`)
-      if (p.phone) lines.push(`   ${p.phone}`)
-      if (p.websiteUri) lines.push(`   ${p.websiteUri}`)
-      lines.push(
-        `   ${p.googleMapsUri ?? `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`}`
-      )
-      return lines.join('\n')
-    })
-    .join('\n\n')
-  return `${header}${summary}\n${places}`
-}
+import type { MapItineraryDetails } from './types'
 
 /** Non-fatal degradation banner — e.g. Places enrichment couldn't run, so the
  *  map renders from the LLM's coordinates but ratings/photos/hours are missing. */
@@ -121,7 +46,6 @@ function MapItineraryCardImpl({
 }) {
   const { t } = useTranslation('chat')
   const apiKey = useMapsJsKey()
-  const { copied, handleCopy } = useClipboard()
   const { resolvedTheme } = useTheme()
 
   const [activeDayIdx, setActiveDayIdx] = useState(0)
@@ -129,6 +53,7 @@ function MapItineraryCardImpl({
   // visible from initial render — matches the reference design.
   const [focusedPlaceIdx, setFocusedPlaceIdx] = useState<number | null>(0)
   const [fullscreen, setFullscreen] = useState(false)
+  const [fullscreenMode, setFullscreenMode] = useState<MapViewMode>('2d')
 
   const activeDay = toolResult.days[activeDayIdx] ?? toolResult.days[0]
 
@@ -167,17 +92,11 @@ function MapItineraryCardImpl({
     stopPropagation: false
   })
 
-  const onCopy = useCallback(() => {
-    if (!activeDay) return
-    handleCopy(buildDayMarkdown(activeDay))
-  }, [activeDay, handleCopy])
-
   const onMarkerClick = useCallback((i: number) => setFocusedPlaceIdx(i), [])
-
-  const gmapsUrl = useMemo(
-    () => (activeDay ? buildGoogleMapsUrl(activeDay) : null),
-    [activeDay]
-  )
+  const onOpenFullscreen = useCallback((mode: MapViewMode = '2d') => {
+    setFullscreenMode(mode)
+    setFullscreen(true)
+  }, [])
 
   const colorScheme = resolvedTheme === 'dark' ? 'DARK' : 'LIGHT'
 
@@ -195,87 +114,58 @@ function MapItineraryCardImpl({
 
   const focusedPlace =
     focusedPlaceIdx == null ? null : activeDay.places[focusedPlaceIdx]
-  const copyMarkdown = buildDayMarkdown(activeDay)
 
   return (
-    <div className="border-border bg-card relative overflow-hidden rounded-2xl border shadow-sm">
+    <div className="border-border bg-card @container relative overflow-hidden rounded-2xl border shadow-sm">
       {toolResult.notice && <ItineraryNotice notice={toolResult.notice} />}
-      <div className="relative h-120 w-full">
-        <FocusedPlaceContext.Provider value={focusedPlaceIdx}>
-          <MapSurface
-            apiKey={apiKey}
-            colorScheme={colorScheme}
-            places={activeDay.places}
-            onMarkerClick={onMarkerClick}
-          />
-        </FocusedPlaceContext.Provider>
+      <div className="relative">
+        <div className="relative h-120 w-full">
+          <FocusedPlaceContext.Provider value={focusedPlaceIdx}>
+            <MapSurface
+              apiKey={apiKey}
+              colorScheme={colorScheme}
+              day={activeDay}
+              onOpenFullscreen={onOpenFullscreen}
+              onMarkerClick={onMarkerClick}
+            />
+          </FocusedPlaceContext.Provider>
 
-        {/* Floating tab strip — only rendered for >1 day. */}
-        {toolResult.days.length > 1 && (
-          <div
-            role="tablist"
-            aria-label={t('mapItineraryCard.tabsAriaLabel')}
-            className="bg-background/85 absolute top-3 left-3 z-10 flex gap-1 overflow-x-auto rounded-full p-1 shadow-md backdrop-blur"
-          >
-            {toolResult.days.map((day, i) => {
-              const active = i === activeDayIdx
-              return (
-                <button
-                  key={day.label}
-                  role="tab"
-                  aria-selected={active}
-                  type="button"
-                  onClick={() => onSelectDay(i)}
-                  className={cn(
-                    'shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors',
-                    active
-                      ? 'bg-foreground text-background'
-                      : 'text-muted-foreground hover:text-foreground'
-                  )}
-                >
-                  {day.label}
-                </button>
-              )
-            })}
-          </div>
-        )}
-
-        {/* Per-day actions, beside the detail card while it is open. */}
-        <div
-          className={cn(
-            'absolute top-3 z-10 flex items-center gap-1.5',
-            focusedPlace ? 'right-[calc(20rem+1.5rem)]' : 'right-3'
-          )}
-        >
-          <MapAction
-            onClick={() => setFullscreen(true)}
-            label={t('mapItineraryCard.openFullscreen')}
-            testId={TEST_IDS.mapItinerary.fullscreenButton}
-          >
-            <HugeiconsIcon icon={FullScreenIcon} size={14} />
-          </MapAction>
-          {gmapsUrl && (
-            <a
-              href={gmapsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={t('mapItineraryCard.openRouteTitle')}
-              aria-label={t('mapItineraryCard.openRouteTitle')}
-              className={MAP_ACTION}
+          {/* Floating tab strip — only rendered for >1 day. */}
+          {toolResult.days.length > 1 && (
+            <div
+              className={cn(
+                'absolute top-3 right-3 left-3 z-10',
+                focusedPlace && '@min-[640px]:right-[calc(20rem+1.5rem)]'
+              )}
             >
-              <HugeiconsIcon icon={LinkSquare02Icon} size={14} />
-            </a>
+              <div
+                role="tablist"
+                aria-label={t('mapItineraryCard.tabsAriaLabel')}
+                className="bg-background/90 flex w-fit max-w-full gap-1 overflow-x-auto rounded-2xl p-1 shadow-md backdrop-blur"
+              >
+                {toolResult.days.map((day, i) => {
+                  const active = i === activeDayIdx
+                  return (
+                    <button
+                      key={day.label}
+                      role="tab"
+                      aria-selected={active}
+                      type="button"
+                      onClick={() => onSelectDay(i)}
+                      className={cn(
+                        'shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors',
+                        active
+                          ? 'bg-foreground text-background'
+                          : 'text-muted-foreground hover:text-foreground'
+                      )}
+                    >
+                      {day.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
           )}
-          <MapAction
-            onClick={onCopy}
-            label={t('mapItineraryCard.copyMarkdownTitle')}
-          >
-            {copied === copyMarkdown ? (
-              <HugeiconsIcon icon={Tick02Icon} size={14} />
-            ) : (
-              <HugeiconsIcon icon={Copy01Icon} size={14} />
-            )}
-          </MapAction>
         </div>
 
         {focusedPlace && focusedPlaceIdx != null && (
@@ -297,37 +187,9 @@ function MapItineraryCardImpl({
         apiKey={apiKey}
         colorScheme={colorScheme}
         dayIdx={activeDayIdx}
+        initialMode={fullscreenMode}
       />
     </div>
-  )
-}
-
-const MAP_ACTION =
-  'bg-background/90 text-foreground hover:bg-background ring-foreground/10 flex size-8 items-center justify-center rounded-full shadow-md ring-1 backdrop-blur transition-colors'
-
-/** A round button floating over the map's top-right corner. */
-function MapAction({
-  onClick,
-  label,
-  testId,
-  children
-}: {
-  onClick: () => void
-  label: string
-  testId?: string
-  children: React.ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={label}
-      aria-label={label}
-      data-testid={testId}
-      className={MAP_ACTION}
-    >
-      {children}
-    </button>
   )
 }
 

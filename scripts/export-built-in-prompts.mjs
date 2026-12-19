@@ -147,7 +147,7 @@ for (const page of pages) {
     }
     const line = module.source.slice(0, node.start).split('\n').length
     output += `## ${item.title}\n\n${item.description}\n\n`
-    output += `[Source: ${item.name}](https://github.com/actovia-ai/actovia/blob/main/${item.file}#L${line})\n\n`
+    output += `[Source: ${item.name}](https://github.com/actovia-ai/actovia/blob/master/${item.file}#L${line})\n\n`
     // Prompt prose wraps visually without inserting newlines into copied text.
     // Keep construction code in the ordinary scrollable code treatment.
     output +=

@@ -43,6 +43,13 @@
         "mode": "text"
       },
       {
+        "title": "Follow-up actions",
+        "file": "src/main/lib/ai/interactive-blocks-prompt.ts",
+        "name": "FOLLOW_UP_PROMPT",
+        "description": "Optional next requests or scheduling suggestions after a complete answer.",
+        "mode": "text"
+      },
+      {
         "title": "Interactive block examples",
         "file": "src/main/lib/ai/interactive-blocks-prompt.ts",
         "name": "ASK_EXAMPLE",
@@ -75,6 +82,41 @@
         "file": "packages/interactive-ui/src/prompt.ts",
         "name": "chartSeriesExtensions",
         "description": "The v5 guidance for grouped bars and multiple trends with shared categories and live formulas.",
+        "mode": "text"
+      },
+      {
+        "title": "Interactive UI composition",
+        "file": "packages/interactive-ui/src/prompt.ts",
+        "name": "compositionExtensions",
+        "description": "The v6 guidance for dropdown inputs and expandable details.",
+        "mode": "text"
+      },
+      {
+        "title": "Interactive UI layers",
+        "file": "packages/interactive-ui/src/prompt.ts",
+        "name": "layerExtensions",
+        "description": "The v7 guidance for toggleable annotated diagrams and content.",
+        "mode": "return"
+      },
+      {
+        "title": "Interactive UI data example",
+        "file": "packages/interactive-ui/src/prompt.ts",
+        "name": "retrievalRows",
+        "description": "The illustrative dataset used by the v8 retrieval playground.",
+        "mode": "source"
+      },
+      {
+        "title": "Interactive UI data queries",
+        "file": "packages/interactive-ui/src/prompt.ts",
+        "name": "DATA_UI_PROMPT",
+        "description": "The v8 guidance for radio controls, data tables, filtered and ranked lists, evidence status, and progress bars. All calculations operate locally on embedded data.",
+        "mode": "source"
+      },
+      {
+        "title": "Inline SVG illustrations",
+        "file": "packages/interactive-ui/src/prompt.ts",
+        "name": "SVG_ILLUSTRATION_PROMPT",
+        "description": "Static, original illustrations and diagrams for clients that support the inline SVG format.",
         "mode": "text"
       },
       {
@@ -256,10 +298,24 @@
     "introduction": "These internal tasks have dedicated formats. The conversational writing defaults are not added to JSON-producing memory operations or compact summaries.",
     "entries": [
       {
+        "title": "Memory entry model",
+        "file": "src/main/lib/ai/memory/manager.ts",
+        "name": "MEMORY_MODEL",
+        "description": "Shared representation for durable personalization and historical evidence.",
+        "mode": "text"
+      },
+      {
+        "title": "Prior ordered answers",
+        "file": "src/main/lib/ai/memory/manager.ts",
+        "name": "ORDERED_ANSWER_SYSTEM",
+        "description": "Captures useful ordered answers with a link to the original reply.",
+        "mode": "text"
+      },
+      {
         "title": "Memory consolidation",
         "file": "src/main/lib/ai/memory/manager.ts",
         "name": "CONSOLIDATE_SYSTEM",
-        "description": "Extracts and updates durable user memory.",
+        "description": "Consolidates durable facts and historical evidence with links to supporting messages.",
         "mode": "text"
       },
       {
@@ -296,6 +352,27 @@
         "name": "loadRelevantMemories",
         "description": "The memory index and current question supplied to the relevance filter.",
         "mode": "source"
+      },
+      {
+        "title": "Memory recall grounding",
+        "file": "src/main/lib/ai/memory/run-memory.ts",
+        "name": "MEMORY_RECALL_PROMPT",
+        "description": "Evidence grounding, chronological reasoning, exact facts and abstention.",
+        "mode": "text"
+      },
+      {
+        "title": "Original chat history recall",
+        "file": "src/main/lib/ai/memory/run-memory.ts",
+        "name": "HISTORY_RECALL_PROMPT",
+        "description": "Instructions for retrieving original messages and citing their conversation titles.",
+        "mode": "text"
+      },
+      {
+        "title": "Empty memory guidance",
+        "file": "src/main/lib/ai/memory/run-memory.ts",
+        "name": "NO_RUN_MEMORY",
+        "description": "Fallback when no saved memory was selected.",
+        "mode": "text"
       },
       {
         "title": "Per-message memory wrapper",

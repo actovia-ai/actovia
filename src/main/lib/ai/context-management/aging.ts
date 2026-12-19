@@ -166,6 +166,7 @@ export const TOOL_POLICIES = {
   [TOOL_NAMES.lcmGrep]: head,
   [TOOL_NAMES.lcmDescribe]: head,
   [TOOL_NAMES.searchKnowledgeBase]: head,
+  [TOOL_NAMES.searchChatHistory]: head,
   [TOOL_NAMES.callMcpTool]: head,
   [TOOL_NAMES.listMcpTools]: listing,
   [TOOL_NAMES.recall]: head

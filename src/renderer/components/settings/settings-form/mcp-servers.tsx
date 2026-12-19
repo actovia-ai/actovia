@@ -4,18 +4,6 @@ import { IS_WEB_CLIENT } from '@actovia/shared/constants/systems'
 import { TEST_IDS } from '@actovia/shared/constants/test-ids'
 import { HttpError } from '@actovia/shared/utils/http'
 import { argsHoldSecret } from '@actovia/shared/utils/secret-detect'
-import { useQueryClient } from '@tanstack/react-query'
-import { lazy, Suspense, useCallback, useId, useState } from 'react'
-import { Trans, useTranslation } from 'react-i18next'
-
-import Markdown from '@/components/markdown/markdown'
-import { toast } from '@/components/ui/toast'
-
-const CodeEditor = lazy(() =>
-  import('@/components/markdown/code-editor.js').then((m) => ({
-    default: m.StandaloneCodeEditor
-  }))
-)
 import {
   ArrowDown01Icon,
   Loading03Icon,
@@ -28,10 +16,15 @@ import {
   LockKeyIcon,
   CheckmarkCircle02Icon,
   Logout03Icon,
-  Search01Icon
+  Search01Icon,
+  MoreHorizontalIcon
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import { useQueryClient } from '@tanstack/react-query'
+import { lazy, Suspense, useCallback, useId, useState } from 'react'
+import { Trans, useTranslation } from 'react-i18next'
 
+import Markdown from '@/components/markdown/markdown'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -42,15 +35,23 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from '@/components/ui/alert-dialog'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput
 } from '@/components/ui/input-group'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { toast } from '@/components/ui/toast'
 import {
   mcpKeys,
   useAuthorizeMcpServer,
@@ -74,16 +75,9 @@ import type {
 } from '@/services/mcp-service'
 
 import { DestinationInput } from '../secret-fields'
-import {
-  ENTER,
-  ENTER_UP,
-  SettingsItem,
-  SettingsNotice,
-  staggerDelay
-} from '../settings-kit'
+import { ENTER, IconTile, SettingsNotice } from '../settings-kit'
 import { SettingsRow, SettingsSection } from '../settings-row'
 import { SettingsSelect } from '../settings-select'
-import { McpBrandPicker } from './mcp-brand-picker'
 import {
   MCP_APPEARANCE_KEY,
   type McpAppearance,
@@ -97,12 +91,66 @@ import {
   websiteHostname
 } from './mcp-brands'
 import { McpConfigPreview, McpTokenSetup } from './mcp-directory-dialogs'
+import { McpLogoPicker } from './mcp-logo-picker'
 import {
   MCP_RECOMMENDATIONS,
   McpRecommendations,
   type AddableMcpRecommendation,
   type McpTokenRecommendation
 } from './mcp-recommendations'
+
+const CodeEditor = lazy(() =>
+  import('@/components/markdown/code-editor.js').then((m) => ({
+    default: m.StandaloneCodeEditor
+  }))
+)
+
+function McpJsonEditor({
+  value,
+  onChange,
+  label,
+  placeholder,
+  testId
+}: {
+  value: string
+  onChange: (value: string) => void
+  label: string
+  placeholder?: string
+  testId?: string
+}) {
+  return (
+    <div
+      className="border-border overflow-hidden rounded-md border"
+      data-testid={testId}
+    >
+      <Suspense
+        fallback={
+          <div className="flex h-32 items-center justify-center">
+            <HugeiconsIcon
+              icon={Loading03Icon}
+              className="text-muted-foreground h-4 w-4 animate-spin"
+            />
+          </div>
+        }
+      >
+        <CodeEditor
+          className="h-32"
+          value={value}
+          onChange={onChange}
+          language="json"
+          monacoEditorOption={{
+            ariaLabel: label,
+            placeholder,
+            lineNumbers: 'off',
+            minimap: { enabled: false },
+            scrollBeyondLastLine: false,
+            folding: false
+          }}
+        />
+      </Suspense>
+    </div>
+  )
+}
 
 // ─── JSON serialisation (read-only view) ────────────────────────────────────
 
@@ -196,6 +244,7 @@ function ServerCard({
 }) {
   const { t } = useTranslation('settings')
   const [expanded, setExpanded] = useState(false)
+  const toolsId = useId()
   const isActive = server.isActive ?? false
   const endpoint = mcpServerEndpoint(server)
   const local = isLocalMcpServer(endpoint)
@@ -209,178 +258,201 @@ function ServerCard({
   const needsAuth = server.authStatus === 'unauthorized'
   const isAuthorized = server.authStatus === 'authorized'
 
+  const address = endpoint
+    ? maskUrlSecrets(endpoint)
+    : `${server.command} ${(server.args ?? []).join(' ')}`.trim()
+
   return (
-    <SettingsItem
-      wrapActions
-      className={ENTER_UP}
-      icon={
-        site ? (
-          <McpWebsiteMark key={site} site={site} />
-        ) : brand ? (
-          <McpBrandMark brand={brand} />
-        ) : (
-          <HugeiconsIcon icon={PlugIcon} aria-hidden="true" />
-        )
-      }
-      title={
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <span className="min-w-0 truncate">{server.name}</span>
-          <Badge variant="outline" className="text-muted-foreground">
-            {t(
-              local
-                ? 'mcpServers.serverCard.local'
-                : 'mcpServers.serverCard.remote'
-            )}
-          </Badge>
-          {tools.length > 0 && (
-            <Badge variant="secondary" className="tabular-nums">
-              {t('mcpServers.serverCard.toolCount', { count: tools.length })}
-            </Badge>
-          )}
-          {isAuthorized && (
-            <Badge variant="secondary" className="gap-1">
-              <HugeiconsIcon icon={CheckmarkCircle02Icon} className="h-3 w-3" />
-              {t('mcpServers.serverCard.authorized')}
-            </Badge>
-          )}
-          {needsAuth && (
-            <Badge variant="outline" className="text-muted-foreground gap-1">
-              <HugeiconsIcon icon={LockKeyIcon} className="h-3 w-3" />
-              {t('mcpServers.serverCard.needsAuth')}
-            </Badge>
-          )}
-        </div>
-      }
-      description={
-        <p className="truncate text-xs">
-          {endpoint
-            ? maskUrlSecrets(endpoint)
-            : `${server.command} ${(server.args ?? []).join(' ')}`}
-        </p>
-      }
-      actions={
-        <>
-          <Switch checked={isActive} onCheckedChange={onToggle} />
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t('mcpServers.serverCard.editAria')}
-            onClick={onEdit}
-          >
-            <HugeiconsIcon icon={EditIcon} />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="text-muted-foreground hover:text-destructive"
-            aria-label={t('mcpServers.serverCard.deleteAria')}
-            onClick={onDelete}
-          >
-            <HugeiconsIcon icon={Delete02Icon} />
-          </Button>
-        </>
-      }
-    >
-      {reenter.length > 0 && (
-        <p
-          className={cn('text-destructive pl-[54px] text-xs', ENTER)}
-          data-testid={TEST_IDS.secrets.reenterPrompt}
-          data-field={`mcp:${server.name}`}
-        >
-          {t('mcpServers.serverCard.reenter', { fields: reenter.join(', ') })}
-        </p>
-      )}
-      {(needsAuth || isAuthorized || authorizing) && (
-        // Browser OAuth for a remote server: authorize when it has no tokens,
-        // sign out when it does. The flow runs in the system browser.
-        <div className="flex flex-col items-start gap-1.5 pl-[54px]">
-          {needsAuth || authorizing ? (
-            <>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onAuthorize}
-                disabled={authorizing}
-              >
-                <HugeiconsIcon
-                  icon={authorizing ? Loading03Icon : LockKeyIcon}
-                  className={cn('h-3.5 w-3.5', authorizing && 'animate-spin')}
-                />
-                {authorizing
-                  ? t('mcpServers.serverCard.authorizing')
-                  : t('mcpServers.serverCard.authorize')}
-              </Button>
-              {authorizing && (
-                <p className="text-muted-foreground text-xs">
-                  {t('mcpServers.serverCard.authorizingHint')}
-                </p>
-              )}
-            </>
+    <li className="@container px-3.5 py-2.5">
+      <div className="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 @xl:grid-cols-[2rem_minmax(0,1fr)_minmax(7.5rem,9rem)_auto]">
+        <IconTile className="size-8 overflow-hidden rounded-lg">
+          {site ? (
+            <McpWebsiteMark key={site} site={site} />
+          ) : brand ? (
+            <McpBrandMark brand={brand} className="size-full rounded-lg" />
           ) : (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-muted-foreground hover:text-destructive"
-              onClick={onSignOut}
-            >
-              <HugeiconsIcon icon={Logout03Icon} className="h-3.5 w-3.5" />
-              {t('mcpServers.serverCard.signOut')}
-            </Button>
+            <HugeiconsIcon icon={PlugIcon} aria-hidden="true" />
           )}
-        </div>
-      )}
-      {(server.description || tools.length > 0) && (
-        // Lined up under the name, past the icon tile.
-        <div className="flex min-w-0 flex-col items-start gap-2 pl-[54px]">
+        </IconTile>
+        <div className="min-w-0 space-y-1">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <h3 className="min-w-0 text-sm font-semibold break-words">
+              {server.name}
+            </h3>
+            <span className="text-muted-foreground text-xs">
+              {t(
+                local
+                  ? 'mcpServers.serverCard.local'
+                  : 'mcpServers.serverCard.remote'
+              )}
+            </span>
+          </div>
+          <p className="text-muted-foreground truncate text-xs" title={address}>
+            {address}
+          </p>
           {server.description && (
-            <p className="text-muted-foreground text-xs">
+            <p
+              className="text-muted-foreground line-clamp-2 text-xs leading-relaxed"
+              title={server.description}
+            >
               {server.description}
             </p>
           )}
-          {tools.length > 0 && (
-            <Button
-              variant="ghost"
-              size="xs"
-              className="text-muted-foreground -ml-2.5"
-              aria-expanded={expanded}
-              onClick={() => setExpanded(!expanded)}
+          {reenter.length > 0 && (
+            <p
+              className="text-destructive text-xs break-words"
+              data-testid={TEST_IDS.secrets.reenterPrompt}
+              data-field={`mcp:${server.name}`}
             >
-              <HugeiconsIcon
-                icon={ArrowDown01Icon}
-
-                className={cn(
-                  'transition-transform duration-200',
-                  !expanded && '-rotate-90'
-                )}
-              />
-              {expanded
-                ? t('mcpServers.serverCard.hideTools')
-                : t('mcpServers.serverCard.showTools')}
-            </Button>
+              {t('mcpServers.serverCard.reenter', {
+                fields: reenter.join(', ')
+              })}
+            </p>
           )}
-          {expanded && (
-            // Stretched, not `items-start`: a long description has to wrap
-            // inside the card rather than size the list to its own width.
-            <div className="flex w-full min-w-0 flex-col gap-1.5 self-stretch break-words">
-              {tools.map((tool, index) => (
-                <div
-                  key={tool.name}
-                  className={cn('flex min-w-0 flex-col', ENTER_UP)}
-                  style={staggerDelay(index)}
-                >
-                  <p className="text-xs font-medium">{tool.name}</p>
-                  {tool.description && (
-                    <div className="[&_.markdown]:text-muted-foreground [&_.markdown]:text-2xs [&_.markdown]:leading-snug [&_.markdown_li]:leading-normal [&_.markdown_ol]:mb-0.5 [&_.markdown_ul]:mb-0.5">
-                      <Markdown src={tool.description} />
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
+          {authorizing && (
+            <p className="text-muted-foreground text-xs">
+              {t('mcpServers.serverCard.authorizingHint')}
+            </p>
           )}
         </div>
-      )}
-    </SettingsItem>
+        <div className="col-start-2 flex min-w-0 flex-wrap items-center justify-between gap-2 @xl:contents">
+          {(tools.length > 0 || isAuthorized || needsAuth || authorizing) && (
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs @xl:col-start-3 @xl:row-start-1 @xl:flex-col @xl:items-start @xl:gap-1.5">
+              {tools.length > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  className="text-muted-foreground hover:text-foreground -ml-2 h-7 px-2 tabular-nums pointer-coarse:h-8"
+                  aria-label={t(
+                    expanded
+                      ? 'mcpServers.serverCard.hideTools'
+                      : 'mcpServers.serverCard.showTools'
+                  )}
+                  aria-expanded={expanded}
+                  aria-controls={expanded ? toolsId : undefined}
+                  onClick={() => setExpanded(!expanded)}
+                >
+                  {t('mcpServers.serverCard.toolCount', {
+                    count: tools.length
+                  })}
+                  <HugeiconsIcon
+                    icon={ArrowDown01Icon}
+                    className={cn(
+                      'transition-transform duration-150',
+                      expanded && 'rotate-180'
+                    )}
+                  />
+                </Button>
+              )}
+              {isAuthorized && !authorizing && (
+                <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                  <HugeiconsIcon
+                    icon={CheckmarkCircle02Icon}
+                    className="size-3.5"
+                    aria-hidden="true"
+                  />
+                  {t('mcpServers.serverCard.authorized')}
+                </span>
+              )}
+              {needsAuth && !authorizing && (
+                <span className="flex min-w-0 items-start gap-1 text-amber-700 dark:text-amber-400">
+                  <HugeiconsIcon
+                    icon={LockKeyIcon}
+                    className="mt-0.5 size-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  {t('mcpServers.serverCard.needsAuth')}
+                </span>
+              )}
+              {(needsAuth || authorizing) && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={authorizing}
+                  onClick={onAuthorize}
+                >
+                  <HugeiconsIcon
+                    icon={authorizing ? Loading03Icon : LockKeyIcon}
+                    className={cn('size-3.5', authorizing && 'animate-spin')}
+                  />
+                  {t(
+                    authorizing
+                      ? 'mcpServers.serverCard.authorizing'
+                      : 'mcpServers.serverCard.authorize'
+                  )}
+                </Button>
+              )}
+            </div>
+          )}
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 @xl:col-start-4 @xl:row-start-1">
+            <Switch
+              checked={isActive}
+              aria-label={server.name}
+              onCheckedChange={onToggle}
+              className="mx-1"
+            />
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="text-muted-foreground"
+              aria-label={t('mcpServers.serverCard.editAria')}
+              title={t('mcpServers.serverCard.editAria')}
+              onClick={onEdit}
+            >
+              <HugeiconsIcon icon={EditIcon} />
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-muted-foreground"
+                    aria-label={t('mcpServers.serverCard.moreActions')}
+                    title={t('mcpServers.serverCard.moreActions')}
+                  />
+                }
+              >
+                <HugeiconsIcon icon={MoreHorizontalIcon} />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-40">
+                {isAuthorized && !authorizing && (
+                  <>
+                    <DropdownMenuItem onClick={onSignOut}>
+                      <HugeiconsIcon icon={Logout03Icon} />
+                      {t('mcpServers.serverCard.signOut')}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
+                <DropdownMenuItem variant="destructive" onClick={onDelete}>
+                  <HugeiconsIcon icon={Delete02Icon} />
+                  {t('mcpServers.serverCard.deleteAria')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+        {expanded && tools.length > 0 && (
+          <ul
+            id={toolsId}
+            className="bg-background divide-border col-start-2 max-h-72 min-w-0 divide-y overflow-y-auto rounded-lg border @xl:col-start-2 @xl:col-end-5"
+          >
+            {tools.map((tool) => (
+              <li key={tool.name} className="min-w-0 px-3 py-2 break-words">
+                <p className="font-mono text-xs font-medium">{tool.name}</p>
+                {tool.description && (
+                  <div className="[&_.markdown]:text-muted-foreground mt-1 [&_.markdown]:text-xs [&_.markdown]:leading-snug [&_.markdown_li]:leading-normal [&_.markdown_ol]:mb-0.5 [&_.markdown_ul]:mb-0.5">
+                    <Markdown src={tool.description} />
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </li>
   )
 }
 
@@ -389,7 +461,7 @@ function ServerCard({
 export function McpServers() {
   const { t } = useTranslation(['common', 'settings'])
   const queryClient = useQueryClient()
-  const { data: servers } = useMcpServers()
+  const { data: servers, isLoading: loadingServers } = useMcpServers()
   const { data: toolsData } = useMcpTools()
   const { data: secretsStatus } = useSecretsStatus()
   const { mutateAsync: createServer, isPending: creating } =
@@ -410,6 +482,7 @@ export function McpServers() {
     description: string
   } | null>(null)
   const serverSearchId = useId()
+  const installedHeadingId = useId()
   const serverNameId = useId()
 
   const toolsByServer = new Map<string, McpToolInfo[]>()
@@ -761,26 +834,44 @@ export function McpServers() {
     <div className="flex flex-col gap-8">
       {!showForm && (
         <>
-          <div className="bg-card @container grid gap-4 rounded-2xl border p-4 @lg:p-5">
-            <div className="flex flex-wrap items-start gap-x-5 gap-y-3 @2xl:justify-between">
-              <div className="grid max-w-md min-w-0 flex-1 basis-64 gap-1">
-                <p className="text-foreground text-sm leading-relaxed">
-                  <McpIntroNotice />
-                </p>
-                {activeCount > 0 && (
-                  <p className="text-muted-foreground text-xs tabular-nums">
-                    <Trans
-                      ns="settings"
-                      i18nKey="mcpServers.activeSummary"
-                      values={{ totalToolCount, activeCount }}
-                    >
-                      Active servers <strong>{activeCount}</strong> · Tools{' '}
-                      <strong>{totalToolCount}</strong>
-                    </Trans>
-                  </p>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-2">
+          <div className="@container grid gap-4">
+            <p className="text-muted-foreground text-sm leading-relaxed">
+              <McpIntroNotice />
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <search className="min-w-0 flex-1 basis-56">
+                <label htmlFor={serverSearchId} className="sr-only">
+                  {searchLabel}
+                </label>
+                <InputGroup className="bg-background dark:bg-background h-9">
+                  <InputGroupAddon aria-hidden="true">
+                    <HugeiconsIcon icon={Search01Icon} />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    id={serverSearchId}
+                    type="search"
+                    name="mcp-search"
+                    placeholder={searchLabel}
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    value={serverSearch}
+                    data-testid={TEST_IDS.mcpServers.search}
+                    onChange={(event) =>
+                      setServerSearch(event.currentTarget.value)
+                    }
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === 'Enter' &&
+                        !event.nativeEvent.isComposing
+                      )
+                        event.preventDefault()
+                    }}
+                  />
+                </InputGroup>
+              </search>
+              <div className="flex flex-wrap items-center gap-2">
                 <McpConfigPreview json={jsonValue} disabled={!servers} />
                 <Button type="button" size="lg" onClick={startNew}>
                   <HugeiconsIcon icon={Add01Icon} />
@@ -788,68 +879,71 @@ export function McpServers() {
                 </Button>
               </div>
             </div>
-            <search>
-              <label htmlFor={serverSearchId} className="sr-only">
-                {searchLabel}
-              </label>
-              <InputGroup className="bg-background dark:bg-background h-10">
-                <InputGroupAddon aria-hidden="true">
-                  <HugeiconsIcon icon={Search01Icon} />
-                </InputGroupAddon>
-                <InputGroupInput
-                  id={serverSearchId}
-                  type="search"
-                  name="mcp-search"
-                  placeholder={searchLabel}
-                  autoComplete="off"
-                  autoCorrect="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  value={serverSearch}
-                  data-testid={TEST_IDS.mcpServers.search}
-                  onChange={(event) =>
-                    setServerSearch(event.currentTarget.value)
-                  }
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' && !event.nativeEvent.isComposing)
-                      event.preventDefault()
-                  }}
-                />
-              </InputGroup>
-            </search>
           </div>
 
-          {visibleServers.length > 0 && (
-            <SettingsSection
-              title={t('settings:mcpServers.directory.installed')}
+          {loadingServers && (
+            <div
+              className="grid gap-3"
+              aria-busy="true"
+              aria-label={t('state.loading')}
             >
-              {visibleServers.map((server) => (
-                <ServerCard
-                  key={server.id}
-                  server={{
-                    ...server,
-                    authStatus:
-                      toolsData?.authStatusById?.[server.id] ??
-                      server.authStatus
-                  }}
-                  tools={toolsByServer.get(server.name) ?? []}
-                  onToggle={() => void toggleAndAuthorize(server)}
-                  onEdit={() => startEdit(server)}
-                  onDelete={() => setDeleting(server)}
-                  onAuthorize={() => authorizeServer(server)}
-                  onSignOut={() => signOutServer(server)}
-                  authorizing={
-                    (toolsData?.authStatusById?.[server.id] ??
-                      server.authStatus) === 'authorizing' ||
-                    (authorizing && authorizingServer?.id === server.id)
-                  }
-                  reenter={pendingSecrets(
-                    secretsStatus?.needsReentry,
-                    server.name
-                  )}
-                />
-              ))}
-            </SettingsSection>
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-24 w-full rounded-xl" />
+              <Skeleton className="h-24 w-full rounded-xl" />
+            </div>
+          )}
+          {visibleServers.length > 0 && (
+            <section
+              aria-labelledby={installedHeadingId}
+              className="grid gap-2.5"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <h2
+                  id={installedHeadingId}
+                  className="text-base font-semibold tracking-tight"
+                >
+                  {t('settings:mcpServers.directory.installed')}
+                </h2>
+                <p className="text-muted-foreground text-xs tabular-nums">
+                  <Trans
+                    ns="settings"
+                    i18nKey="mcpServers.activeSummary"
+                    values={{ totalToolCount, activeCount }}
+                  >
+                    Active servers <strong>{activeCount}</strong> · Tools{' '}
+                    <strong>{totalToolCount}</strong>
+                  </Trans>
+                </p>
+              </div>
+              <ul className="bg-card divide-border divide-y rounded-xl border">
+                {visibleServers.map((server) => (
+                  <ServerCard
+                    key={server.id}
+                    server={{
+                      ...server,
+                      authStatus:
+                        toolsData?.authStatusById?.[server.id] ??
+                        server.authStatus
+                    }}
+                    tools={toolsByServer.get(server.name) ?? []}
+                    onToggle={() => void toggleAndAuthorize(server)}
+                    onEdit={() => startEdit(server)}
+                    onDelete={() => setDeleting(server)}
+                    onAuthorize={() => authorizeServer(server)}
+                    onSignOut={() => signOutServer(server)}
+                    authorizing={
+                      (toolsData?.authStatusById?.[server.id] ??
+                        server.authStatus) === 'authorizing' ||
+                      (authorizing && authorizingServer?.id === server.id)
+                    }
+                    reenter={pendingSecrets(
+                      secretsStatus?.needsReentry,
+                      server.name
+                    )}
+                  />
+                ))}
+              </ul>
+            </section>
           )}
 
           {servers && recommendations.length > 0 && (
@@ -930,7 +1024,17 @@ export function McpServers() {
             description={t('settings:mcpServers.appearance.description')}
             layout="vertical"
           >
-            <McpBrandPicker value={appearance} onChange={setAppearance} />
+            <McpLogoPicker
+              value={appearance}
+              automaticBrand={inferMcpBrand({
+                name,
+                transportType,
+                url,
+                command,
+                args
+              })}
+              onChange={setAppearance}
+            />
           </SettingsRow>
 
           {transportType === 'stdio' ? (
@@ -1032,15 +1136,15 @@ export function McpServers() {
                 description={t('settings:mcpServers.form.env.description')}
                 layout="vertical"
               >
-                <Input
+                <McpJsonEditor
                   value={envStr}
-                  onChange={(e) => {
-                    setEnvStr(e.target.value)
+                  onChange={(value) => {
+                    setEnvStr(value)
                     edited('env')
                   }}
+                  label={t('settings:mcpServers.form.env.label')}
                   placeholder='{"GITHUB_TOKEN": "ghp_..."}'
-                  className="font-mono text-xs"
-                  data-testid={TEST_IDS.mcpServers.envInput}
+                  testId={TEST_IDS.mcpServers.envInput}
                 />
                 {holdsMask(envStr) && maskedHint}
                 {reenterFields('env')}
@@ -1080,41 +1184,14 @@ export function McpServers() {
                 description={t('settings:mcpServers.form.headers.description')}
                 layout="vertical"
               >
-                {/* A Monaco JSON editor, like `extraConfig` above: syntax
-                          highlighting and inline validation for the headers
-                          object, themed with the app. The value is still the
-                          headers JSON string wired to the same state, so the
-                          mask ("••••" for a saved value, posted back unchanged)
-                          and the save handler are untouched. */}
-                <div className="border-border overflow-hidden rounded-md border">
-                  <Suspense
-                    fallback={
-                      <div className="flex h-32 items-center justify-center">
-                        <HugeiconsIcon
-                          icon={Loading03Icon}
-
-                          className="text-muted-foreground h-4 w-4 animate-spin"
-                        />
-                      </div>
-                    }
-                  >
-                    <CodeEditor
-                      className="h-32"
-                      value={headersStr}
-                      onChange={(value: string) => {
-                        setHeadersStr(value)
-                        edited('headers')
-                      }}
-                      monacoEditorOption={{
-                        language: 'json',
-                        lineNumbers: 'off',
-                        minimap: { enabled: false },
-                        scrollBeyondLastLine: false,
-                        folding: false
-                      }}
-                    />
-                  </Suspense>
-                </div>
+                <McpJsonEditor
+                  value={headersStr}
+                  onChange={(value) => {
+                    setHeadersStr(value)
+                    edited('headers')
+                  }}
+                  label={t('settings:mcpServers.form.headers.label')}
+                />
                 {holdsMask(headersStr) && maskedHint}
                 {reenterFields('headers')}
                 {refusal('headers')}
@@ -1141,53 +1218,26 @@ export function McpServers() {
             description={t('settings:mcpServers.form.extraConfig.description')}
             layout="vertical"
           >
-            <div className="border-border overflow-hidden rounded-md border">
-              <Suspense
-                fallback={
-                  <div className="flex h-32 items-center justify-center">
-                    <HugeiconsIcon
-                      icon={Loading03Icon}
-
-                      className="text-muted-foreground h-4 w-4 animate-spin"
-                    />
-                  </div>
-                }
-              >
-                <CodeEditor
-                  className="h-32"
-                  value={extraConfigStr}
-                  onChange={(value: string) => {
-                    setExtraConfigStr(value)
-                    edited('extraConfig')
-                  }}
-                  monacoEditorOption={{
-                    language: 'json',
-                    lineNumbers: 'off',
-                    minimap: { enabled: false },
-                    scrollBeyondLastLine: false,
-                    folding: false
-                  }}
-                />
-              </Suspense>
-            </div>
+            <McpJsonEditor
+              value={extraConfigStr}
+              onChange={(value) => {
+                setExtraConfigStr(value)
+                edited('extraConfig')
+              }}
+              label={t('settings:mcpServers.form.extraConfig.label')}
+            />
             {reenterFields('extraConfig')}
             {refusal('extraConfig')}
           </SettingsRow>
 
           {refused && !shownFields.includes(refused) && refusal(refused)}
 
-          <div className="flex gap-2 pt-1">
-            <Button
-              variant="outline"
-              size="sm"
-              className="flex-1"
-              onClick={resetForm}
-            >
+          <div className="flex flex-wrap justify-end gap-2 pt-1">
+            <Button variant="outline" size="lg" onClick={resetForm}>
               {t('action.cancel')}
             </Button>
             <Button
-              size="sm"
-              className="flex-1"
+              size="lg"
               onClick={handleSave}
               disabled={!canSave || saving}
             >

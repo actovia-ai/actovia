@@ -64,7 +64,8 @@ describe('updateMemory tool', () => {
       'I use Linux now',
       null,
       model,
-      'k'
+      'k',
+      undefined
     )
     expect(result.content[0]).toEqual({
       type: 'text',

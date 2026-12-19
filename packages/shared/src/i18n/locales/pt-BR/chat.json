@@ -177,8 +177,17 @@
     "copyMarkdownTitle": "Copiar dia como markdown",
     "openFullscreen": "Abrir em tela cheia",
     "closeFullscreen": "Fechar tela cheia",
+    "recenter": "Centralizar mapa no itinerário",
+    "zoomIn": "Ampliar",
+    "zoomOut": "Reduzir",
     "placeCount_one": "{{count}} lugar",
-    "placeCount_other": "{{count}} lugares"
+    "placeCount_other": "{{count}} lugares",
+    "view2D": "Mudar para o mapa 2D",
+    "view3D": "Mudar para o mapa 3D",
+    "playTour": "Reproduzir passeio do itinerário",
+    "stopTour": "Parar passeio do itinerário",
+    "loading3D": "Carregando mapa 3D…",
+    "unavailable3D": "Mapa 3D indisponível. Alternado para 2D."
   },
   "placeDetail": {
     "goToPhotoAriaLabel": "Ir para a foto {{index}}",
@@ -295,7 +304,12 @@
     },
     "deleteDialog": {
       "title": "Excluir chat?",
-      "description": "Isso excluirá <strong>{{title}}</strong>."
+      "description": "Isso excluirá <strong>{{title}}</strong>.",
+      "linkedMemories": "Memórias vinculadas ({{count}})",
+      "keepMemories": "Manter memórias",
+      "deleteMemories": "Excluir memórias vinculadas",
+      "sharedMemories": "{{count}} dessas memórias também estão vinculadas a outros chats. Elas também serão excluídas.",
+      "linkedMemoryLoadFailed": "Não foi possível verificar as memórias vinculadas. Excluir este chat manterá suas memórias."
     },
     "search": {
       "title": "Pesquisar chats",

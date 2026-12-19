@@ -1,5 +1,6 @@
 import {
   evaluateExpression,
+  resolveMarkupUI,
   type MarkupUI,
   type MarkupUINode
 } from '@actovia-ai/interactive-ui'
@@ -15,6 +16,7 @@ import {
   Calendar03Icon,
   ChartBarLineIcon,
   CheckmarkCircle02Icon,
+  CancelCircleIcon,
   Clock01Icon,
   CodeIcon,
   Database01Icon,
@@ -36,6 +38,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldTitle } from '@/components/ui/field'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Separator } from '@/components/ui/separator'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
@@ -175,6 +178,42 @@ function SelectInput({
   )
 }
 
+function RadioInput({
+  node,
+  state
+}: {
+  node: UIElement<'RadioGroup'>
+  state: UIState
+}) {
+  const id = useId()
+  const { label, bind, default: initial } = node.props
+  return (
+    <Field className="min-w-0 gap-2">
+      <FieldTitle id={id} className="text-sm wrap-anywhere">
+        {label}
+      </FieldTitle>
+      <RadioGroup
+        aria-labelledby={id}
+        value={String(state.values.get(bind) ?? initial)}
+        onValueChange={(value) => state.change(bind, Number(value))}
+      >
+        {node.children.map(
+          (child) =>
+            child.type === 'Choice' && (
+              <label
+                key={child.props.value}
+                className="flex min-w-0 cursor-pointer items-center gap-2 py-1 text-sm"
+              >
+                <RadioGroupItem value={String(child.props.value)} />
+                <span className="wrap-anywhere">{child.props.label}</span>
+              </label>
+            )
+        )}
+      </RadioGroup>
+    </Field>
+  )
+}
+
 function Nodes({
   nodes,
   state,
@@ -188,7 +227,7 @@ function Nodes({
   return nodes.map((node, index) =>
     !node.showIf || state.values.get(node.showIf) ? (
       <Element
-        key={`${node.type}-${index}`}
+        key={node.key ?? `${node.type}-${index}`}
         node={node}
         state={state}
         captionedMedia={captionedMedia}
@@ -282,6 +321,12 @@ function Element({
         </p>
       )
     case 'Text':
+      if (node.boundText)
+        return (
+          <p className="text-foreground/85 text-sm wrap-break-word whitespace-pre-wrap">
+            {node.props.text}
+          </p>
+        )
       return (
         <InteractiveUIText
           text={node.props.text}
@@ -318,6 +363,66 @@ function Element({
       return <InteractiveMarkupQuiz node={node} />
     case 'Select':
       return <SelectInput node={node} state={state} />
+    case 'RadioGroup':
+      return <RadioInput node={node} state={state} />
+    case 'Progress': {
+      const max = node.props.max ?? 1
+      const calculated = evaluateExpression(node.props.value, state.values)
+      const value = Number.isFinite(calculated)
+        ? Math.min(max, Math.max(0, calculated))
+        : undefined
+      return (
+        <div className="grid min-w-0 gap-1.5">
+          <div className="text-muted-foreground flex justify-between gap-2 text-xs">
+            <span>{node.props.label}</span>
+            {value !== undefined && (
+              <span className="tabular-nums">
+                {formatNumber(value / max, { style: 'percent' })}
+              </span>
+            )}
+          </div>
+          <div
+            role="progressbar"
+            aria-label={node.props.label}
+            aria-valuemin={0}
+            aria-valuemax={max}
+            aria-valuenow={value}
+            className="bg-muted h-1.5 overflow-hidden rounded-full"
+          >
+            <div
+              className={cn(
+                'h-full rounded-full transition-[width] motion-reduce:transition-none',
+                node.props.tone === 'positive'
+                  ? 'bg-emerald-600 dark:bg-emerald-500'
+                  : node.props.tone === 'caution'
+                    ? 'bg-amber-600 dark:bg-amber-500'
+                    : 'bg-primary'
+              )}
+              style={{ width: `${((value ?? 0) / max) * 100}%` }}
+            />
+          </div>
+        </div>
+      )
+    }
+    case 'Status':
+      return (
+        <div className="flex min-w-0 items-center gap-2 text-sm">
+          <HugeiconsIcon
+            icon={node.matched ? CheckmarkCircle02Icon : CancelCircleIcon}
+            className={cn(
+              'size-4 shrink-0',
+              node.matched
+                ? 'text-emerald-700 dark:text-emerald-400'
+                : 'text-destructive'
+            )}
+            aria-hidden="true"
+          />
+          <span className="wrap-anywhere">{node.props.label}</span>
+          <span className="sr-only">
+            {node.matched ? node.props.present : node.props.missing}
+          </span>
+        </div>
+      )
     case 'Toggle': {
       const { label, bind, default: initial } = node.props
       return (
@@ -407,7 +512,7 @@ export function InteractiveMarkupView({
       data-interactive="interactive-ui"
       className="@container my-[var(--md-gap)] grid min-w-0 gap-3 last:mb-0"
     >
-      <Nodes nodes={document.nodes} state={state} />
+      <Nodes nodes={resolveMarkupUI(document, state.values)} state={state} />
     </section>
   )
 }

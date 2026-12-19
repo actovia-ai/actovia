@@ -81,7 +81,9 @@ export const SECRET_DESTINATIONS: Record<
     field: 'providers.xAiBaseUrl',
     fallback: 'https://api.x.ai/v1'
   },
-  'knowledgeBase.apiKey': { field: 'knowledgeBase.url', fallback: null }
+  'knowledgeBase.apiKey': { field: 'knowledgeBase.url', fallback: null },
+  's3.accessKeyId': { field: 's3.endpoint', fallback: null },
+  's3.secretAccessKey': { field: 's3.endpoint', fallback: null }
 }
 
 /** The secret an address field carries, or `null` for any other field. */

@@ -1,5 +1,6 @@
 import type { ApprovalOutcome, Attempt } from '@actovia/shared/types/chat'
 import type { ChatPage, ChatPageRow } from '@actovia/shared/types/chat-page'
+import type { LinkedMemory } from '@actovia/shared/types/memory'
 import { fetcher } from '@actovia/shared/utils/http'
 
 import { presenceHeaders } from '@/lib/presence'
@@ -8,8 +9,14 @@ import type { Chat } from '@/types/db'
 export const updateChat = (payload: Partial<Chat>) =>
   fetcher<void>('/api/v1/chat', { method: 'PUT', body: payload })
 
-export const deleteChat = (id: string) =>
-  fetcher<void>(`/api/v1/chat/${id}`, { method: 'DELETE' })
+export const getLinkedMemories = (id: string) =>
+  fetcher<LinkedMemory[]>(`/api/v1/chat/${id}/linked-memories`)
+
+export const deleteChat = (id: string, deleteMemories = false) =>
+  fetcher<void>(
+    `/api/v1/chat/${id}${deleteMemories ? '?deleteMemories=true' : ''}`,
+    { method: 'DELETE' }
+  )
 
 export type ApprovalDecision = 'allow' | 'deny'
 

@@ -31,6 +31,7 @@ test('filters the MCP directory, authorizes a recommended server, and opens manu
   let installed: Record<string, unknown> | undefined
   let authorized = false
   let authorizationCalls = 0
+  let signOutCalls = 0
   await page.route(
     `http://localhost:${SERVER_PORT}/api/v1/**`,
     async (route) => {
@@ -39,7 +40,7 @@ test('filters the MCP directory, authorizes a recommended server, and opens manu
       const headers = {
         'access-control-allow-origin': 'http://localhost:63131',
         'access-control-allow-headers': 'content-type, x-actovia-presence',
-        'access-control-allow-methods': 'GET, POST, PUT, OPTIONS'
+        'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS'
       }
       if (method === 'OPTIONS') {
         await route.fulfill({ status: 204, headers })
@@ -50,10 +51,16 @@ test('filters the MCP directory, authorizes a recommended server, and opens manu
         /^\/api\/v1\/mcp\/([^/]+)\/authorize$/u
       )
       if (authorizeMatch) {
-        expect(method).toBe('POST')
         expect(route.request().headers()['x-actovia-presence']).toBe(
           'fixture-window'
         )
+        if (method === 'DELETE') {
+          signOutCalls++
+          authorized = false
+          await route.fulfill({ headers, json: { success: true } })
+          return
+        }
+        expect(method).toBe('POST')
         authorizationCalls++
         authorized = true
         json = { success: true, status: 'authorized' }
@@ -129,7 +136,7 @@ test('filters the MCP directory, authorizes a recommended server, and opens manu
     })
   )
   await page.route(
-    'https://github.githubassets.com/favicons/favicon.svg',
+    'https://github.githubassets.com/favicons/favicon*.svg',
     (route) =>
       route.fulfill({
         contentType: 'image/svg+xml',
@@ -176,6 +183,13 @@ test('filters the MCP directory, authorizes a recommended server, and opens manu
     'img[src="https://github.githubassets.com/favicons/favicon.svg"]'
   )
   await expect(githubIcon).toHaveJSProperty('naturalWidth', 24)
+  await page.emulateMedia({ colorScheme: 'dark' })
+  const githubDarkIcon = page.locator(
+    'img[src="https://github.githubassets.com/favicons/favicon-dark.svg"]'
+  )
+  await expect(githubDarkIcon).toHaveJSProperty('naturalWidth', 24)
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect(githubIcon).toHaveJSProperty('naturalWidth', 24)
   const linear = page.getByTestId(
     `${TEST_IDS.mcpServers.recommendation}-linear`
   )
@@ -185,9 +199,9 @@ test('filters the MCP directory, authorizes a recommended server, and opens manu
     path: testInfo.outputPath('mcp-recommendations.png'),
     animations: 'disabled'
   })
-  const installedSection = page
-    .getByRole('heading', { name: 'Installed servers' })
-    .locator('..')
+  const installedSection = page.getByRole('region', {
+    name: 'Installed servers'
+  })
   const search = page.getByTestId(TEST_IDS.mcpServers.search)
   await expect(search).toHaveAccessibleName('Search MCP servers')
   await search.fill('performance')
@@ -216,6 +230,45 @@ test('filters the MCP directory, authorizes a recommended server, and opens manu
   await expect(linear).toHaveText('Added')
   await expect(linear).toBeDisabled()
   expect(authorizationCalls).toBe(1)
+
+  // The compact row keeps the tools and account actions accessible.
+  const showTools = installedSection.getByRole('button', { name: 'Show tools' })
+  await expect(showTools).toHaveCSS('padding-left', '8px')
+  await showTools.click()
+  await expect(
+    installedSection.getByText('list_issues', { exact: true })
+  ).toBeVisible()
+  const hideTools = installedSection.getByRole('button', { name: 'Hide tools' })
+  const panelId = await hideTools.getAttribute('aria-controls')
+  const panel = await page.locator(`[id="${panelId}"]`).boundingBox()
+  const serverHeading = await installedSection
+    .getByRole('heading', { name: 'Linear' })
+    .boundingBox()
+  expect(panel?.x).toBeCloseTo(serverHeading?.x ?? 0, 0)
+  await hideTools.click()
+  await expect(
+    installedSection.getByText('list_issues', { exact: true })
+  ).toHaveCount(0)
+  const more = installedSection.getByRole('button', { name: 'More actions' })
+  await more.click()
+  await page.getByRole('menuitem', { name: 'Delete server' }).click()
+  const deleteDialog = page.getByRole('alertdialog')
+  await expect(deleteDialog).toBeVisible()
+  await deleteDialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(deleteDialog).toHaveCount(0)
+  await more.click()
+  await page.getByRole('menuitem', { name: 'Sign out' }).click()
+  await expect(
+    installedSection.getByText('Needs authorization', { exact: true })
+  ).toBeVisible()
+  expect(signOutCalls).toBe(1)
+  await installedSection
+    .getByRole('button', { name: 'Authorize', exact: true })
+    .click()
+  await expect(
+    installedSection.getByText('Authorized', { exact: true })
+  ).toBeVisible()
+  expect(authorizationCalls).toBe(2)
 
   const preview = page.getByTestId(TEST_IDS.mcpServers.preview)
   await preview.click()
@@ -305,38 +358,66 @@ test('filters the MCP directory, authorizes a recommended server, and opens manu
     url: 'https://api.githubcopilot.com/mcp/readonly',
     headers: { Authorization: 'Bearer fixture-read-only-token' }
   })
-  expect(authorizationCalls).toBe(1)
+  expect(authorizationCalls).toBe(2)
 
   await page.getByRole('button', { name: 'Add custom server' }).click()
   const name = page.getByRole('textbox', { name: 'Name', exact: true })
   await expect(name).toHaveAttribute('placeholder', 'e.g. Filesystem')
+  await name.fill('draw.io')
+  await expect(page.locator('[data-mcp-brand="drawio"]')).toBeVisible()
   await name.fill('Custom tools')
   await page
     .getByPlaceholder('e.g. npx -y @modelcontextprotocol/server-filesystem')
     .fill('custom-tools')
-  const brand = page.getByTestId(TEST_IDS.mcpServers.brand)
-  await brand.fill('draw')
-  const drawio = page.getByRole('option', { name: 'draw.io', exact: true })
-  await expect(drawio).toBeVisible()
+  await expect(page.getByText('Brand', { exact: true })).toHaveCount(0)
+  const website = page.getByTestId(TEST_IDS.mcpServers.website)
+  await website.fill('https://diagrams.net')
+  await website.press('Tab')
+  const drawioFavicon =
+    'https://www.google.com/s2/favicons?domain=https://diagrams.net&sz=256'
+  await expect(page.locator(`img[src="${drawioFavicon}"]`)).toBeVisible()
   await page.screenshot({
-    path: testInfo.outputPath('mcp-brand-picker.png'),
+    path: testInfo.outputPath('mcp-logo-picker.png'),
     animations: 'disabled'
   })
-  await drawio.click()
-  const website = page.getByTestId(TEST_IDS.mcpServers.website)
+  const env = page.getByTestId(TEST_IDS.mcpServers.envInput)
+  await env.getByRole('textbox', { name: 'Environment variables' }).focus()
+  await page.evaluate(() =>
+    navigator.clipboard.writeText('{\n  "LOG_LEVEL": "debug"\n}')
+  )
+  await page.keyboard.press('ControlOrMeta+v')
+  await expect(env.locator('.view-lines')).toContainText('LOG_LEVEL')
   await page.getByRole('button', { name: 'Register', exact: true }).click()
   await expect(
-    installedSection.locator('[data-mcp-brand="drawio"]')
+    installedSection.locator(`img[src="${drawioFavicon}"]`)
   ).toBeVisible()
   await expect(
     installedSection.getByText('Local', { exact: true })
   ).toBeVisible()
   expect(installed?.extraConfig).toEqual({
+    actoviaAppearance: { site: 'diagrams.net' }
+  })
+  expect(installed?.env).toEqual({ LOG_LEVEL: 'debug' })
+
+  installed = {
+    ...installed,
+    extraConfig: { actoviaAppearance: { brand: 'drawio' } }
+  }
+  await page.reload()
+  await expect(
+    installedSection.locator('[data-mcp-brand="drawio"]')
+  ).toBeVisible()
+  await installedSection.getByRole('button', { name: 'Edit server' }).click()
+  await expect(website).toHaveValue('diagrams.net')
+  await expect(env.locator('.view-lines')).toContainText('LOG_LEVEL')
+  await page.getByRole('button', { name: 'Update', exact: true }).click()
+  expect(installed?.extraConfig).toEqual({
     actoviaAppearance: { brand: 'drawio' }
   })
+  expect(installed?.env).toEqual({ LOG_LEVEL: 'debug' })
 
   await installedSection.getByRole('button', { name: 'Edit server' }).click()
-  await expect(brand).toHaveValue('draw.io')
+  await expect(website).toHaveValue('diagrams.net')
   await website.fill('https://example.com/logo?note=not-sent')
   await website.press('Tab')
   const favicon =
@@ -351,6 +432,11 @@ test('filters the MCP directory, authorizes a recommended server, and opens manu
   await expect(json).toContainText('custom-tools')
   await expect(json).not.toContainText('actoviaAppearance')
   await page.keyboard.press('Escape')
+
+  await installedSection.getByRole('button', { name: 'Edit server' }).click()
+  await website.fill('')
+  await page.getByRole('button', { name: 'Update', exact: true }).click()
+  expect(installed?.extraConfig ?? {}).not.toHaveProperty('actoviaAppearance')
 
   for (const [id, serverName, url] of [
     ['canva', 'Canva', 'https://mcp.canva.com/mcp'],
@@ -381,4 +467,34 @@ test('filters the MCP directory, authorizes a recommended server, and opens manu
       installedSection.locator(`[data-mcp-brand="${id}"]`)
     ).toBeVisible()
   }
+
+  installed = {
+    id: 'github',
+    name: 'GitHub',
+    url: 'https://api.githubcopilot.com/mcp/readonly',
+    transportType: 'streamable-http',
+    isActive: true
+  }
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.reload()
+  const installedGitHubIcon = installedSection.locator(
+    '[data-mcp-brand="github"] img'
+  )
+  await expect(installedGitHubIcon).toHaveAttribute(
+    'src',
+    'https://github.githubassets.com/favicons/favicon-dark.svg'
+  )
+  await page.emulateMedia({ colorScheme: 'light' })
+  // The fixture explicitly selected dark mode earlier; OS appearance must
+  // not override that selection. Then switch the application's own theme.
+  await expect(installedGitHubIcon).toHaveAttribute(
+    'src',
+    'https://github.githubassets.com/favicons/favicon-dark.svg'
+  )
+  await page.evaluate(() => localStorage.setItem('vite-ui-theme', 'light'))
+  await page.reload()
+  await expect(installedGitHubIcon).toHaveAttribute(
+    'src',
+    'https://github.githubassets.com/favicons/favicon.svg'
+  )
 })

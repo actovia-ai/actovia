@@ -297,7 +297,9 @@ leaves open, in one place:
   presence token and the Maps key: Maps JS (`script-src-elem
   https://maps.googleapis.com`, narrowed from `*.googleapis.com`, which
   included `storage.googleapis.com` where anyone can host a script) and
-  TradingView's widget loader (`https://*.tradingview.com`). Markdown renders
+  TradingView's widget loader (`https://*.tradingview.com`). The main window's
+  `script-src` permits `wasm-unsafe-eval` for the 3D map's WebAssembly module.
+  Markdown renders
   no raw HTML, so model output cannot add a `<script>`; the exposure is a
   compromise of those two origins. A reply's stock chart (`actovia-stock`) is
   the widget's own embed URL in a sandboxed iframe (`allow-scripts

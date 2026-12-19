@@ -206,12 +206,15 @@ export class LcmManager {
     lcmStatusBus.emit({ type: 'start', chatId: this.chatId, startedAt })
 
     try {
-      // Budget-targeted compaction: up to 10 rounds (unchanged behavior)
-      const targetTokens = Math.floor(this.contextWindow * 0.6)
+      // Compact below the configured trigger so the next turn has headroom.
+      const targetTokens = Math.floor(threshold * 0.8)
+      let previousTotal = Infinity
       for (let round = 0; round < 10; round++) {
         const updated = await getContextItems(this.chatId)
         const total = updated.reduce((sum, i) => sum + (i.tokenCount ?? 0), 0)
-        if (total <= targetTokens) break
+        // A protected fresh tail can exceed the lower target on its own.
+        if (total <= targetTokens || total >= previousTotal) break
+        previousTotal = total
 
         await runFullCompaction(
           this.chatId,

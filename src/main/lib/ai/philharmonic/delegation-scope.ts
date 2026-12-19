@@ -9,7 +9,8 @@ export interface DelegationScope {
 const CHAT_ONLY_TOOLS = new Set<string>([
   TOOL_NAMES.lcmGrep,
   TOOL_NAMES.lcmDescribe,
-  TOOL_NAMES.lcmExpand
+  TOOL_NAMES.lcmExpand,
+  TOOL_NAMES.searchChatHistory
 ])
 
 export function isEmployeeMcpTool(name: string) {

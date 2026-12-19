@@ -2,10 +2,26 @@ import {
   COLOR_TONES,
   ColorToneSchema,
   EffortLevelSchema,
+  MemorySchema,
   ModelSnapshotSchema,
   ProviderConfigSchema
 } from '@actovia/shared/schemas/settings-schema'
 import { describe, expect, it } from 'vitest'
+
+describe('MemorySchema', () => {
+  it('accepts the lower LCM trigger range and existing custom values', () => {
+    for (const contextWindowPercent of [30, 35, 40, 75, 95]) {
+      expect(MemorySchema.safeParse({ contextWindowPercent }).success).toBe(
+        true
+      )
+    }
+    for (const contextWindowPercent of [29, 96]) {
+      expect(MemorySchema.safeParse({ contextWindowPercent }).success).toBe(
+        false
+      )
+    }
+  })
+})
 
 describe('EffortLevelSchema', () => {
   it('accepts every defined level', () => {

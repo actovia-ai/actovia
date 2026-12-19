@@ -39,6 +39,9 @@
     }
   },
   "nav": {
+    "toolCardPreview": {
+      "title": "工具卡片預覽"
+    },
     "profile": {
       "title": "個人檔案"
     },
@@ -52,7 +55,7 @@
       "title": "AI 供應商"
     },
     "amazonS3": {
-      "title": "AWS S3"
+      "title": "物件儲存"
     },
     "mcpServers": {
       "title": "MCP 伺服器"
@@ -113,6 +116,10 @@
     "philharmonic": {
       "title": "Philharmonic"
     }
+  },
+  "toolCardPreview": {
+    "description": "使用範例資料體驗聊天中的卡片。",
+    "files": "工作區檔案"
   },
   "common": {
     "searchPlaceholder": "搜尋設定…",
@@ -185,9 +192,13 @@
     "node": "Node.js",
     "v8": "V8",
     "os": "作業系統",
+    "postgresql": "PostgreSQL",
+    "databaseVersionLoading": "正在載入資料庫版本…",
+    "databaseVersionUnavailable": "無法使用",
     "github": "GitHub",
     "twitter": "X（Twitter）",
     "website": "網站",
+    "email": "電子郵件",
     "license": "授權條款",
     "autoUpdate": {
       "label": "自動更新",
@@ -566,17 +577,18 @@
       }
     },
     "s3": {
-      "alert": {
-        "encoding": "預設情況下，Actovia 會將附件以 <strong>base64</strong> 編碼方式內嵌於提示詞中。若檔案較大或工作流程大量使用圖像，改用上傳至 S3 並傳遞 URL 的方式會更有效率、更可靠。",
-        "requirementsHeading": "<strong>設定前的必要條件：</strong>",
-        "publicReadAccess": "<strong>公開讀取權限</strong>——AWS 預設會封鎖公開存取。你必須關閉儲存桶的「封鎖所有公開存取」，並附加一則儲存桶政策，將 <2>s3:GetObject</2> 授予 <4>*</4>，讓 AI 供應商無需憑證即可擷取該 URL。",
-        "cors": "<strong>CORS</strong>——新增一則 CORS 規則，允許來自 <5>*</5>（或你的應用程式來源）的 <2>PUT</2> 請求，讓 Actovia 能直接從桌面應用程式上傳。",
-        "iamCredentials": "<strong>IAM 憑證</strong>——存取金鑰 ID／私密存取金鑰必須屬於一個對指定儲存桶至少擁有 <2>s3:PutObject</2> 與 <5>s3:PutObjectAcl</5> 權限的 IAM 使用者或角色。",
-        "objectAcl": "<strong>物件 ACL</strong>——每個上傳的物件都會被設定為 <3>public-read</3>。你的儲存桶不可停用 ACL（即物件擁有權須設定為 <6>已啟用 ACL／偏好儲存桶擁有者</6>）。"
+      "intro": "連接私有的 S3 相容儲存貯體。Actovia 使用簽署連結上傳與下載。",
+      "endpoint": {
+        "label": "S3 端點",
+        "description": "AWS S3 留空。Cloudflare R2 和阿里雲 OSS 請輸入服務提供的 S3 API 端點。"
+      },
+      "forcePathStyle": {
+        "label": "路徑式定址",
+        "description": "端點要求將儲存貯體名稱放入 URL 路徑時啟用。阿里雲 OSS 使用虛擬主機式定址。"
       },
       "region": {
         "label": "地區",
-        "description": "你的 S3 儲存桶所在的 AWS 地區。"
+        "description": "輸入儲存貯體所在區域。Cloudflare R2 使用 auto。"
       },
       "bucket": {
         "label": "儲存桶",
@@ -585,11 +597,11 @@
       },
       "accessKeyId": {
         "label": "存取金鑰 ID",
-        "description": "具有 S3 寫入權限的 IAM 存取金鑰 ID。"
+        "description": "儲存貯體的存取金鑰 ID，請僅授權所需操作。"
       },
       "secretAccessKey": {
         "label": "私密存取金鑰",
-        "description": "與上方存取金鑰 ID 配對的 IAM 私密存取金鑰。"
+        "description": "與存取金鑰 ID 配對的祕密金鑰。"
       }
     }
   },
@@ -717,11 +729,8 @@
   },
   "mcpServers": {
     "appearance": {
-      "brand": "品牌",
-      "search": "搜尋品牌",
-      "empty": "找不到符合的品牌",
       "label": "標誌",
-      "description": "選擇品牌，或使用公開官網的網站圖示。",
+      "description": "使用公開網站的圖示，留空則自動辨識。",
       "website": "官網",
       "invalid": "請輸入公開官網，例如 example.com。"
     },
@@ -772,6 +781,7 @@
       "remote": "遠端",
       "toolCount_other": "{{count}} 個工具",
       "editAria": "編輯伺服器",
+      "moreActions": "更多操作",
       "deleteAria": "刪除伺服器",
       "showTools": "顯示工具",
       "hideTools": "隱藏工具",
@@ -923,11 +933,11 @@
       },
       "autoCapture": {
         "label": "擷取記憶",
-        "description": "每次對話結束後，將關於你的持久性事實（興趣、環境設定、相關人物）整合進記憶中——更新既有項目，而非重複建立。"
+        "description": "對話結束後，儲存與你相關的長期事實、具體過往事件和有用的歷史回答。有新資訊時更新相關記憶項目。"
       },
       "useInChat": {
         "label": "在聊天中使用記憶",
-        "description": "助理開始回覆時，帶入與你的訊息相關的記憶。"
+        "description": "助理回覆時帶入相關記憶，需要具體細節時查閱過往聊天。"
       },
       "lcmEnabled": {
         "label": "摘要長對話",
@@ -935,14 +945,16 @@
       },
       "contextWindowPercent": {
         "label": "開始摘要的比例",
-        "description": "當對話佔用模型上下文視窗的這個比例時開始摘要（50–95%）。預設：75%。"
+        "description": "當對話佔用模型上下文視窗的這個比例時開始摘要（30–95%）。預設：40%。"
       },
       "freshTailSize": {
         "label": "逐字保留的最近對話",
         "description": "你最近的多少則訊息（連同各自的完整回答）一律原樣傳送、永不摘要（2–24）。預設：6。"
       },
-      "newMemoryDefaultKey": "新記憶",
+      "newMemoryHeading": "新記憶",
       "storedMemoriesHeading": "已儲存的記憶",
+      "storedMemoriesDescription": "查看及編輯助理儲存的記憶。",
+      "manageButton": "管理",
       "newButton": "新增",
       "emptyTitle": "尚無任何記憶",
       "emptyHint": "對話結束後會自動新增，也可以在下方告訴助理要記住什麼。",
@@ -1176,6 +1188,7 @@
     "fields": {
       "openaiApiKey": "OpenAI API 金鑰",
       "azureOpenaiApiKey": "Azure OpenAI API 金鑰",
+      "bedrockApiKey": "Amazon Bedrock API 金鑰",
       "anthropicApiKey": "Anthropic API 金鑰",
       "googleGeminiApiKey": "Gemini API 金鑰",
       "xAiApiKey": "xAI API 金鑰",

@@ -239,7 +239,7 @@ export function summarizeForModel(result: WeatherResult) {
 const weatherSchema = Type.Object({
   location: Type.String({
     description:
-      'City name or place, e.g. "Tokyo", "Oslo, Norway", "Austin, TX".'
+      'Use an English city or place name (or standard romanization), even in a non-English conversation, e.g. "Beijing, China", "Tokyo, Japan", "Oslo, Norway".'
   })
 })
 
@@ -247,7 +247,7 @@ export const weather: AgentTool<typeof weatherSchema> = {
   name: TOOL_NAMES.weather,
   label: 'Weather',
   description:
-    "Current weather conditions and a seven-day forecast (hourly temperatures, rain chance, sunrise and sunset) for a place. Times are the place's local time.",
+    "Current weather conditions and a seven-day forecast (hourly temperatures, rain chance, sunrise and sunset) for a place. Times are the place's local time. Supply the location in English or standard romanization.",
   parameters: weatherSchema,
   execute: async (_toolCallId, { location }, signal) => {
     if (signal?.aborted) throw new Error('Aborted')
@@ -257,7 +257,10 @@ export const weather: AgentTool<typeof weatherSchema> = {
       signal
     )
     const place = geo.results?.[0]
-    if (!place) throw new Error(`No place found for "${location}"`)
+    if (!place)
+      throw new Error(
+        `No place found for "${location}". Retry with the English city name and country.`
+      )
 
     const query = new URLSearchParams({
       latitude: String(place.latitude),

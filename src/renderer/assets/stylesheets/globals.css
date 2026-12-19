@@ -1,13 +1,11 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '@fontsource-variable/noto-sans-sc';
 
 @theme {
   --font-sans:
-    'Noto Sans SC Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI',
-    Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif,
-    'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    ui-sans-serif, -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI',
+    Helvetica, sans-serif;
 }
 
 @custom-variant dark (&:is(.dark *));
@@ -154,10 +152,11 @@
   --search-hit-background: color-mix(in oklab, var(--primary) 28%, transparent);
   /* The user's message. */
   --bubble: oklch(0.97 0 0);
+  --bubble-foreground: var(--foreground);
   --bubble-muted-foreground: color-mix(
     in oklab,
     var(--muted-foreground) 72%,
-    var(--foreground)
+    var(--bubble-foreground)
   );
   /* Neutral's dot in Settings → Color tone: a tone's block overrides
      --primary, so the picker cannot read neutral's from there. */
@@ -321,11 +320,27 @@
   --sidebar-primary-foreground: var(--primary-foreground);
   --sidebar-ring: var(--ring);
   --bubble: color-mix(in oklab, var(--primary) 23%, var(--background));
+  --bubble-foreground: color-mix(
+    in oklab,
+    var(--primary-ink) 70%,
+    var(--foreground)
+  );
+  --bubble-muted-foreground: color-mix(
+    in oklab,
+    var(--muted-foreground) 55%,
+    var(--bubble-foreground)
+  );
   --selected: color-mix(in oklab, var(--primary-ink) 11%, var(--background));
 }
 
 :root.dark[data-tone]:not([data-tone='neutral']) {
   --bubble: color-mix(in oklab, var(--primary-ink) 30%, var(--background));
+  --bubble-foreground: var(--foreground);
+  --bubble-muted-foreground: color-mix(
+    in oklab,
+    var(--muted-foreground) 72%,
+    var(--bubble-foreground)
+  );
   --selected: color-mix(in oklab, var(--primary-ink) 18%, var(--background));
 }
 
@@ -344,6 +359,8 @@
   --toned-primary-foreground: var(--primary-foreground);
   --toned-primary-hover: var(--primary-hover);
   --toned-bubble: var(--bubble);
+  --toned-bubble-foreground: var(--bubble-foreground);
+  --toned-bubble-muted-foreground: var(--bubble-muted-foreground);
   --toned-accent: var(--accent);
   --toned-accent-foreground: var(--accent-foreground);
   --toned-ring: var(--ring);
@@ -361,6 +378,12 @@
   --selected: oklch(0.97 0 0);
   --primary-foreground: oklch(0.985 0 0);
   --bubble: oklch(0.97 0 0);
+  --bubble-foreground: var(--foreground);
+  --bubble-muted-foreground: color-mix(
+    in oklab,
+    var(--muted-foreground) 72%,
+    var(--bubble-foreground)
+  );
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --ring: oklch(0.708 0 0);
@@ -392,6 +415,8 @@
   --selected: var(--toned-selected);
   --primary-foreground: var(--toned-primary-foreground);
   --bubble: var(--toned-bubble);
+  --bubble-foreground: var(--toned-bubble-foreground);
+  --bubble-muted-foreground: var(--toned-bubble-muted-foreground);
   --accent: var(--toned-accent);
   --accent-foreground: var(--toned-accent-foreground);
   --ring: var(--toned-ring);
@@ -414,8 +439,7 @@
 
 @layer base {
   /* Keep body text regular (ISSUE-294); a global light weight made Chinese
-     fallback glyphs look lighter than Semibold text. Noto Sans SC covers both
-     Latin and CJK, including systems without a CJK font installed. */
+     fallback glyphs look lighter than Semibold text. */
   * {
     @apply border-border outline-ring/50;
   }

@@ -26,6 +26,7 @@ import {
   readFile,
   recall,
   searchKnowledgeBase,
+  searchChatHistory,
   startBackground,
   terminal,
   updateMemory,
@@ -53,6 +54,7 @@ export function bindCallingTools({
   apiKey,
   mcpTools = [],
   chatId,
+  runId,
   groupId,
   sourceRankBase = 0,
   interactive = true,
@@ -66,6 +68,7 @@ export function bindCallingTools({
   // Optional: Philharmonic task execution has no owning chat, so the artifact
   // tool is skipped there (artifacts are a chat-UI affordance).
   chatId?: string
+  runId?: string
   // Philharmonic's conversation id: where a Group's generated images are
   // saved (`~/.actovia/media/_groups/<id>`), since it has no chat.
   groupId?: string
@@ -154,10 +157,18 @@ export function bindCallingTools({
   // chat's own stored calls and sources. Philharmonic keeps no such rows.
   if (chatId && enabled(TOOL_NAMES.recall)) tools.push(recall(chatId))
 
+  if (
+    chatId &&
+    setting.memory?.useInChat !== false &&
+    enabled(TOOL_NAMES.searchChatHistory)
+  ) {
+    tools.push(searchChatHistory(chatId))
+  }
+
   // Only for a chat (needs a model + key to run the instruction engine, and
   // a chatId so this isn't Philharmonic, which keeps its own agent memory).
   if (chatId && chatModel && apiKey && enabled(TOOL_NAMES.updateMemory)) {
-    tools.push(updateMemory(chatModel, apiKey))
+    tools.push(updateMemory(chatModel, apiKey, { chatId, messageId: runId }))
   }
 
   if (chatId && !groupId && interactive && enabled(TOOL_NAMES.manageSchedule))

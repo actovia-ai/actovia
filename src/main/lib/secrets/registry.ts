@@ -131,7 +131,9 @@ export const SECRET_DESTINATIONS: Partial<
       }
     ])
   ),
-  'knowledgeBase.apiKey': { field: 'knowledgeBase.url', fallback: null }
+  'knowledgeBase.apiKey': { field: 'knowledgeBase.url', fallback: null },
+  's3.accessKeyId': { field: 's3.endpoint', fallback: null },
+  's3.secretAccessKey': { field: 's3.endpoint', fallback: null }
 }
 
 /**

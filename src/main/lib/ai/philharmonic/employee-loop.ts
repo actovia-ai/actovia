@@ -241,8 +241,6 @@ export async function runEmployeeLoop(
     buildEmployeeSystemPrompt(agent, team) +
     workspace.prompt +
     (searches ? WEB_CITATIONS : '') +
-    memoryBlock +
-    reportsBlock +
     skillsContent +
     (tools.some((t) => t.name === TOOL_NAMES.callMcpTool)
       ? mcpServersBlock(mcpDirectory(mcpTools))
@@ -250,7 +248,9 @@ export async function runEmployeeLoop(
 
   const userMessage: Message = {
     role: 'user',
-    content: [{ type: 'text', text: instructions }],
+    content: [
+      { type: 'text', text: instructions + memoryBlock + reportsBlock }
+    ],
     timestamp: Date.now()
   }
 

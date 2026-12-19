@@ -39,6 +39,9 @@
     }
   },
   "nav": {
+    "toolCardPreview": {
+      "title": "도구 카드 미리보기"
+    },
     "profile": {
       "title": "프로필"
     },
@@ -52,7 +55,7 @@
       "title": "AI 제공자"
     },
     "amazonS3": {
-      "title": "AWS S3"
+      "title": "객체 스토리지"
     },
     "mcpServers": {
       "title": "MCP 서버"
@@ -113,6 +116,10 @@
     "philharmonic": {
       "title": "Philharmonic"
     }
+  },
+  "toolCardPreview": {
+    "description": "예시 데이터로 채팅에 표시되는 카드를 살펴보세요.",
+    "files": "작업 공간 파일"
   },
   "common": {
     "searchPlaceholder": "설정 검색…",
@@ -185,9 +192,13 @@
     "node": "Node.js",
     "v8": "V8",
     "os": "OS",
+    "postgresql": "PostgreSQL",
+    "databaseVersionLoading": "데이터베이스 버전 불러오는 중…",
+    "databaseVersionUnavailable": "사용할 수 없음",
     "github": "GitHub",
     "twitter": "X (Twitter)",
     "website": "웹사이트",
+    "email": "이메일",
     "license": "라이선스",
     "autoUpdate": {
       "label": "자동 업데이트",
@@ -566,17 +577,18 @@
       }
     },
     "s3": {
-      "alert": {
-        "encoding": "기본적으로 Actovia는 첨부 파일을 프롬프트에 인라인 <strong>base64</strong>로 인코딩합니다. 대용량 파일이나 비전 작업이 많은 워크플로에서는 S3에 업로드하고 URL을 전달하는 방식이 더 효율적이고 안정적입니다.",
-        "requirementsHeading": "<strong>구성 전 요구 사항:</strong>",
-        "publicReadAccess": "<strong>퍼블릭 읽기 액세스</strong> — AWS는 기본적으로 퍼블릭 액세스를 차단합니다. 버킷에서 \"모든 퍼블릭 액세스 차단\"을 비활성화하고, AI 제공자가 자격 증명 없이 URL을 가져올 수 있도록 <2>s3:GetObject</2> 권한을 <4>*</4>에 부여하는 버킷 정책을 연결해야 합니다.",
-        "cors": "<strong>CORS</strong> — Actovia가 데스크톱에서 직접 업로드할 수 있도록 <5>*</5>(또는 앱의 출처)에서 <2>PUT</2>을 허용하는 CORS 규칙을 추가하세요.",
-        "iamCredentials": "<strong>IAM 자격 증명</strong> — 액세스 키 ID / 보안 액세스 키는 구성된 버킷에 대해 최소한 <2>s3:PutObject</2> 및 <5>s3:PutObjectAcl</5> 권한을 가진 IAM 사용자 또는 역할에 속해야 합니다.",
-        "objectAcl": "<strong>객체 ACL</strong> — 업로드된 각 객체는 <3>public-read</3>로 설정됩니다. 버킷에서 ACL이 비활성화되어 있으면 안 됩니다(즉, 객체 소유권이 <6>ACL 활성화됨 / 버킷 소유자 선호</6>로 설정되어 있어야 합니다)."
+      "intro": "비공개 S3 호환 버킷에 연결합니다. 업로드와 다운로드에 서명된 URL을 사용합니다.",
+      "endpoint": {
+        "label": "S3 엔드포인트",
+        "description": "AWS S3는 비워 두세요. Cloudflare R2와 Alibaba Cloud OSS는 S3 API 엔드포인트를 입력하세요."
+      },
+      "forcePathStyle": {
+        "label": "경로 방식 주소 지정",
+        "description": "URL 경로에 버킷 이름이 필요할 때 사용합니다. Alibaba Cloud OSS는 가상 호스트 방식을 사용합니다."
       },
       "region": {
         "label": "리전",
-        "description": "S3 버킷이 호스팅되는 AWS 리전입니다."
+        "description": "버킷의 리전을 입력하세요. Cloudflare R2는 auto를 사용합니다."
       },
       "bucket": {
         "label": "버킷",
@@ -585,11 +597,11 @@
       },
       "accessKeyId": {
         "label": "액세스 키 ID",
-        "description": "S3 쓰기 권한이 있는 IAM 액세스 키 ID입니다."
+        "description": "버킷의 액세스 키 ID입니다. 필요한 작업만 허용하세요."
       },
       "secretAccessKey": {
         "label": "보안 액세스 키",
-        "description": "위 액세스 키 ID와 짝을 이루는 IAM 보안 액세스 키입니다."
+        "description": "액세스 키 ID와 짝을 이루는 비밀 키입니다."
       }
     }
   },
@@ -717,11 +729,8 @@
   },
   "mcpServers": {
     "appearance": {
-      "brand": "브랜드",
-      "search": "브랜드 검색",
-      "empty": "브랜드가 없습니다",
       "label": "로고",
-      "description": "브랜드를 선택하거나 공개 웹사이트의 파비콘을 사용하세요.",
+      "description": "공개 웹사이트의 파비콘을 사용하거나, 비워 두면 로고가 자동으로 감지됩니다.",
       "website": "웹사이트",
       "invalid": "example.com과 같은 공개 웹사이트를 입력하세요."
     },
@@ -772,6 +781,7 @@
       "remote": "원격",
       "toolCount_other": "도구 {{count}}개",
       "editAria": "서버 편집",
+      "moreActions": "추가 작업",
       "deleteAria": "서버 삭제",
       "showTools": "도구 표시",
       "hideTools": "도구 숨기기",
@@ -923,11 +933,11 @@
       },
       "autoCapture": {
         "label": "메모리 자동 기록",
-        "description": "대화가 끝날 때마다 당신에 대한 지속적인 사실(관심사, 설정, 사람)을 메모리로 통합합니다 — 중복 생성 대신 기존 항목을 업데이트합니다."
+        "description": "대화 후 사용자에 관한 장기적인 사실, 구체적인 과거 사건, 유용한 이전 답변을 저장합니다. 새 정보가 생기면 관련 메모리를 업데이트합니다."
       },
       "useInChat": {
         "label": "채팅에서 메모리 사용",
-        "description": "어시스턴트가 답변을 시작할 때 메시지와 관련된 기억을 가져옵니다."
+        "description": "관련 메모리를 답변에 활용하고 구체적인 내용이 필요하면 이전 채팅을 검색합니다."
       },
       "lcmEnabled": {
         "label": "긴 대화 요약",
@@ -935,14 +945,16 @@
       },
       "contextWindowPercent": {
         "label": "요약 시작 지점",
-        "description": "대화가 모델 컨텍스트 창의 이 비율을 채우면 요약을 시작합니다(50–95%). 기본값: 75%."
+        "description": "대화가 모델 컨텍스트 창의 이 비율을 채우면 요약을 시작합니다(30–95%). 기본값: 40%."
       },
       "freshTailSize": {
         "label": "그대로 유지할 최근 대화",
         "description": "최근 메시지 중 각각에 대한 전체 답변과 함께 항상 그대로 보내고 요약하지 않을 개수(2–24). 기본값: 6."
       },
-      "newMemoryDefaultKey": "새 메모리",
+      "newMemoryHeading": "새 메모리",
       "storedMemoriesHeading": "저장된 메모리",
+      "storedMemoriesDescription": "어시스턴트가 저장한 메모리를 확인하고 수정하세요.",
+      "manageButton": "관리",
       "newButton": "새로 만들기",
       "emptyTitle": "아직 메모리가 없습니다",
       "emptyHint": "대화 후 자동으로 추가됩니다. 아래에서 어시스턴트에게 기억할 내용을 알려줄 수도 있습니다.",
@@ -1176,6 +1188,7 @@
     "fields": {
       "openaiApiKey": "OpenAI API 키",
       "azureOpenaiApiKey": "Azure OpenAI API 키",
+      "bedrockApiKey": "Amazon Bedrock API 키",
       "anthropicApiKey": "Anthropic API 키",
       "googleGeminiApiKey": "Gemini API 키",
       "xAiApiKey": "xAI API 키",

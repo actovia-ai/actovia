@@ -1,4 +1,4 @@
-import type { AgentCard, AgentCardStep } from '@actovia/shared/types/agents'
+import type { AgentCard } from '@actovia/shared/types/agents'
 
 import { toolLabel } from '@/lib/tool-label'
 
@@ -60,15 +60,6 @@ export function relativeSummary(summary: string, cwd: string): string {
   return summary
     .replace(new RegExp(`(?<![\\w./-])${escaped}/`, 'g'), '')
     .replace(new RegExp(`(?<![\\w./-])${escaped}(?=$|["'\\s])`, 'g'), '.')
-}
-
-/** The last `max` steps, and how many earlier ones are folded away. */
-export function visibleSteps(
-  card: AgentCard,
-  max = 6
-): { shown: AgentCardStep[]; hidden: number } {
-  const hidden = Math.max(0, card.steps.length - max)
-  return { shown: card.steps.slice(hidden), hidden }
 }
 
 type StateWord =

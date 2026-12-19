@@ -23,7 +23,9 @@ vi.mock('@main/lib/ai/calling-tools', () => ({
   mapItinerary: () => stub('map_itinerary'),
   readFile: () => stub('read_file'),
   recall: () => stub('recall'),
+  searchChatHistory: () => stub('search_chat_history'),
   searchKnowledgeBase: () => stub('search_knowledge_base'),
+  startBackground: () => stub('start_background'),
   terminal: () => stub('terminal'),
   updateMemory: () => stub('update_memory'),
   weather: stub('weather'),
@@ -96,5 +98,27 @@ describe('bindCallingTools — the recall tools', () => {
     expect(names(tools)).not.toContain('lcm_grep')
     expect(names(tools)).not.toContain('lcm_describe')
     expect(names(tools)).not.toContain('lcm_expand')
+    expect(names(tools)).toContain('search_chat_history')
+  })
+
+  it('does not expose automatic cross-chat history recall when memory use is off or outside Chat', () => {
+    const args = {
+      advancedTools: [],
+      chatId: 'chat-1',
+      setting: { id: 'global', memory: { useInChat: false } }
+    }
+    expect(names(bindCallingTools(args as never))).not.toContain(
+      'search_chat_history'
+    )
+    expect(
+      names(
+        bindCallingTools({
+          ...args,
+          chatId: undefined,
+          groupId: 'group-1',
+          setting: { id: 'global' }
+        } as never)
+      )
+    ).not.toContain('search_chat_history')
   })
 })

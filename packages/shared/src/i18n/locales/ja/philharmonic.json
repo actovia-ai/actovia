@@ -466,6 +466,10 @@
         "failed": "失敗"
       },
       "moreSteps_other": "以前のステップ {{count}} 件",
+      "changedFiles": "変更したファイル",
+      "latestPatch": "最新のパッチ",
+      "toolActivity": "ツールの実行履歴",
+      "exitCode": "終了コード {{code}}",
       "wantsTo": "{{name}} が {{tool}} を使おうとしています",
       "reasonPlaceholder": "理由を伝える（任意、拒否したときに送信）",
       "allow": "許可",

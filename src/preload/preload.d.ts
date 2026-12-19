@@ -27,6 +27,10 @@ export interface ElectronBridge {
 declare global {
   interface Window {
     electron: ElectronBridge
-    api: { os: string; locale: string }
+    api: {
+      os: string
+      locale: string
+      databaseVersion: () => Promise<string>
+    }
   }
 }

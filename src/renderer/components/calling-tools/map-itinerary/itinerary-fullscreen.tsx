@@ -1,21 +1,15 @@
 import { TEST_IDS } from '@actovia/shared/constants/test-ids'
-import { Cancel01Icon, StarIcon } from '@hugeicons/core-free-icons'
+import { StarIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { LazyLoadImage } from '@/components/markdown/lazy-load-image'
-import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogTitle
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 import { FocusedPlaceContext } from './day-layer'
-import { MapSurface } from './map-surface'
+import { MapSurface, type MapViewMode } from './map-surface'
 import { PlaceDetail } from './place-detail'
 import {
   buildPlacePhotoUrl,
@@ -31,11 +25,12 @@ type Props = {
   colorScheme: 'LIGHT' | 'DARK'
   /** The day the card in the transcript is on — full screen opens on it. */
   dayIdx: number
+  initialMode: MapViewMode
 }
 
 /**
  * The itinerary over the whole window, after ChatGPT's map view (ISSUE-295):
- * the map with Google's zoom buttons, and a column on the right listing the
+ * the map with navigation controls, and a column on the right listing the
  * day's places — a photo, the name, rating and kind — that opens on a place
  * in the same column. Its own map instance (one more Maps JS load per open,
  * never one per render), mounted only while open.
@@ -45,9 +40,9 @@ export function ItineraryFullscreen({ open, onOpenChange, ...rest }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="no-drag top-0 left-0 flex h-screen w-screen max-w-none translate-x-0 translate-y-0 gap-0 rounded-none p-0 ring-0 sm:max-w-none"
+        className="no-drag top-0 left-0 flex h-screen w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none p-0 ring-0 sm:max-w-none sm:flex-row"
       >
-        <FullscreenBody {...rest} />
+        <FullscreenBody {...rest} onClose={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   )
@@ -57,46 +52,93 @@ function FullscreenBody({
   toolResult,
   apiKey,
   colorScheme,
-  dayIdx
-}: Omit<Props, 'open' | 'onOpenChange'>) {
+  dayIdx,
+  initialMode,
+  onClose
+}: Omit<Props, 'open' | 'onOpenChange'> & { onClose: () => void }) {
   const { t } = useTranslation('chat')
   const [activeDayIdx, setActiveDayIdx] = useState(dayIdx)
+  const [is3D, setIs3D] = useState(initialMode !== '2d')
+  const [playing, setPlaying] = useState(initialMode === 'tour')
+  const [failed3D, setFailed3D] = useState(false)
+  const stopTour = useCallback(() => setPlaying(false), [])
+  const toggle3D = useCallback(() => {
+    setPlaying(false)
+    setFailed3D(false)
+    setIs3D((current) => !current)
+  }, [])
+  const toggleTour = useCallback(() => {
+    setFailed3D(false)
+    setIs3D(true)
+    setPlaying((current) => !current)
+  }, [])
+  const fail3D = useCallback(() => {
+    setPlaying(false)
+    setIs3D(false)
+    setFailed3D(true)
+  }, [])
+  const activeTabRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    activeTabRef.current?.scrollIntoView({
+      block: 'nearest',
+      inline: 'nearest'
+    })
+  }, [activeDayIdx])
   // The list first; a place opens in the column.
   const [focusedIdx, setFocusedIdx] = useState<number | null>(null)
   const day = toolResult.days[activeDayIdx] ?? toolResult.days[0]
   const total = day?.places.length ?? 0
 
-  const onMarkerClick = useCallback((i: number) => setFocusedIdx(i), [])
-  const onPrev = useCallback(
-    () =>
-      setFocusedIdx((i) =>
-        total === 0 ? null : ((i ?? 0) - 1 + total) % total
-      ),
-    [total]
+  const onMarkerClick = useCallback(
+    (i: number) => {
+      stopTour()
+      setFocusedIdx(i)
+    },
+    [stopTour]
   )
-  const onNext = useCallback(
-    () => setFocusedIdx((i) => (total === 0 ? null : ((i ?? -1) + 1) % total)),
-    [total]
-  )
+  const onPrev = useCallback(() => {
+    stopTour()
+    setFocusedIdx((i) => (total === 0 ? null : ((i ?? 0) - 1 + total) % total))
+  }, [total, stopTour])
+  const onNext = useCallback(() => {
+    stopTour()
+    setFocusedIdx((i) => (total === 0 ? null : ((i ?? -1) + 1) % total))
+  }, [total, stopTour])
 
   if (!day) return null
   const focused = focusedIdx == null ? null : day.places[focusedIdx]
 
   return (
     <>
-      <div className="relative min-w-0 flex-1">
+      <div className="relative min-h-0 min-w-0 flex-1">
         <FocusedPlaceContext.Provider value={focusedIdx}>
           <MapSurface
             apiKey={apiKey}
             colorScheme={colorScheme}
-            places={day.places}
+            day={day}
             onMarkerClick={onMarkerClick}
+            onCloseFullscreen={onClose}
             fullscreen
+            is3D={is3D}
+            playing={playing}
+            onToggle3D={toggle3D}
+            onToggleTour={toggleTour}
+            onTourStep={setFocusedIdx}
+            onStopTour={stopTour}
+            on3DError={fail3D}
           />
         </FocusedPlaceContext.Provider>
+        {failed3D && (
+          <div
+            role="status"
+            className="bg-background/95 absolute top-4 left-1/2 max-w-[80%] -translate-x-1/2 rounded-xl px-3 py-2 text-sm shadow-md backdrop-blur"
+          >
+            {t('mapItineraryCard.unavailable3D')}
+          </div>
+        )}
       </div>
 
-      <aside className="bg-background border-border/60 flex w-96 shrink-0 flex-col border-l">
+      <aside className="bg-background border-border/60 flex h-[45%] w-full shrink-0 flex-col border-t sm:h-auto sm:w-96 sm:border-t-0 sm:border-l">
         <header className="flex shrink-0 items-start gap-2 px-4 pt-3 pb-2">
           <div className="min-w-0 flex-1">
             <DialogTitle className="truncate text-sm font-medium">
@@ -106,27 +148,17 @@ function FullscreenBody({
               {t('mapItineraryCard.placeCount', { count: total })}
             </p>
           </div>
-          <DialogClose
-            render={
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t('mapItineraryCard.closeFullscreen')}
-              />
-            }
-          >
-            <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
-          </DialogClose>
         </header>
 
         {toolResult.days.length > 1 && (
           <Tabs
             value={String(activeDayIdx)}
             onValueChange={(v) => {
+              stopTour()
               setActiveDayIdx(Number(v))
               setFocusedIdx(null)
             }}
-            className="shrink-0 overflow-x-auto px-2"
+            className="min-w-0 shrink-0 overflow-x-auto px-2"
           >
             <TabsList
               variant="line"
@@ -135,8 +167,9 @@ function FullscreenBody({
               {toolResult.days.map((d, i) => (
                 <TabsTrigger
                   key={d.label}
+                  ref={i === activeDayIdx ? activeTabRef : undefined}
                   value={String(i)}
-                  className="text-xs"
+                  className="shrink-0 text-xs"
                 >
                   {d.label}
                 </TabsTrigger>
@@ -155,7 +188,10 @@ function FullscreenBody({
               total={total}
               onPrev={onPrev}
               onNext={onNext}
-              onClose={() => setFocusedIdx(null)}
+              onClose={() => {
+                stopTour()
+                setFocusedIdx(null)
+              }}
             />
           ) : (
             <ol className="flex h-full flex-col gap-0.5 overflow-y-auto p-2">
@@ -164,7 +200,7 @@ function FullscreenBody({
                   <PlaceRow
                     place={place}
                     index={i}
-                    onOpen={() => setFocusedIdx(i)}
+                    onOpen={() => onMarkerClick(i)}
                   />
                 </li>
               ))}
@@ -214,7 +250,7 @@ function PlaceRow({
           {place.name}
         </div>
         <div className="text-muted-foreground mt-0.5 flex items-center gap-1 truncate text-xs">
-          {place.rating !== undefined && (
+          {place.rating !== undefined && place.rating > 0 && (
             <span className="flex shrink-0 items-center gap-0.5">
               <HugeiconsIcon
                 icon={StarIcon}

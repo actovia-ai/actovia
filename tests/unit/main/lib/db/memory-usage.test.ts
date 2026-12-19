@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// Real SQL against a real, in-memory PGlite with migrations through 0009
-// applied — proves the generated migration and the schema agree, same
+// Real SQL against a real, in-memory PGlite with current migrations
+// applied — proves the usage-log migration and the schema agree, same
 // pattern as undo.test.ts / instruction-changes.test.ts.
 vi.mock('electron', () => ({ app: { getPath: () => '/tmp' } }))
 
@@ -9,7 +9,7 @@ vi.mock('@main/lib/db/db', async () => {
   const { drizzle } = await import('drizzle-orm/pglite')
   const { createMigratedPglite } =
     await import('../../../helpers/migrated-pglite')
-  const pglite = await createMigratedPglite('0009')
+  const pglite = await createMigratedPglite('9999')
   return { pglite, db: drizzle(pglite) }
 })
 

@@ -98,7 +98,8 @@ function snapshotOf(item: MemoryItem): MemorySnapshot {
     key: item.key,
     summary: item.summary,
     details: item.details,
-    isActive: item.isActive ?? true
+    isActive: item.isActive ?? true,
+    ...(item.references?.length ? { references: item.references } : {})
   }
 }
 

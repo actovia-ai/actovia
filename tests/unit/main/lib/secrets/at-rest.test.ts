@@ -385,7 +385,9 @@ describe('a destination change clears a secret posted back as its mask (R1)', ()
         ['providers.azureOpenaiApiKey', 'providers.azureOpenAiEndpoint'],
         ['providers.googleGeminiApiKey', 'providers.googleGeminiBaseUrl'],
         ['providers.openaiApiKey', 'providers.openaiBaseUrl'],
-        ['providers.xAiApiKey', 'providers.xAiBaseUrl']
+        ['providers.xAiApiKey', 'providers.xAiBaseUrl'],
+        ['s3.accessKeyId', 's3.endpoint'],
+        ['s3.secretAccessKey', 's3.endpoint']
       ].toSorted()
     )
   })

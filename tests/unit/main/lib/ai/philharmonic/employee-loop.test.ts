@@ -229,7 +229,7 @@ describe('runEmployeeLoop', () => {
       terminate: true
     })
   })
-  const systemPromptFor = async (tools: string[]) => {
+  const promptsFor = async (tools: string[]) => {
     bindCallingTools.mockReturnValueOnce(tools.map((name) => ({ name })))
     agentLoopMock.mockReturnValue(fakeStream([]))
     await runEmployeeLoop({
@@ -245,25 +245,30 @@ describe('runEmployeeLoop', () => {
       conversationId: 'c1',
       emit: vi.fn()
     })
-    const [, context] = agentLoopMock.mock.calls.at(-1) as [
-      unknown,
+    const [request, context] = agentLoopMock.mock.calls.at(-1) as [
+      Array<{ content: Array<{ text: string }> }>,
       { messages: Array<{ content: string }> }
     ]
-    return context.messages[0].content
+    return {
+      system: context.messages[0].content,
+      task: request[0].content[0].text
+    }
   }
 
   it('sends the shared writing defaults in the employee system message', async () => {
     const { RESPONSE_FORMAT_PROMPT } =
       await import('@main/lib/ai/response-format-prompt')
-    expect(await systemPromptFor([])).toContain(RESPONSE_FORMAT_PROMPT)
+    expect((await promptsFor([])).system).toContain(RESPONSE_FORMAT_PROMPT)
   })
 
   it('an employee who searches cites by link, never by number — its readers never see the results', async () => {
     const { WEB_CITATIONS } =
       await import('@main/lib/ai/philharmonic/employee-loop')
-    expect(await systemPromptFor(['web_search'])).toContain(WEB_CITATIONS)
-    expect(await systemPromptFor(['web_fetch'])).toContain(WEB_CITATIONS)
-    expect(await systemPromptFor(['read_file'])).not.toContain(WEB_CITATIONS)
+    expect((await promptsFor(['web_search'])).system).toContain(WEB_CITATIONS)
+    expect((await promptsFor(['web_fetch'])).system).toContain(WEB_CITATIONS)
+    expect((await promptsFor(['read_file'])).system).not.toContain(
+      WEB_CITATIONS
+    )
   })
 
   it('is shown its own earlier reports in this group, oldest first — not only what the PM pastes back', async () => {
@@ -271,13 +276,15 @@ describe('runEmployeeLoop', () => {
       { content: 'second report', createdAt: new Date('2026-10-22T02:00:00Z') },
       { content: 'first report', createdAt: new Date('2026-10-22T01:00:00Z') }
     ])
-    const prompt = await systemPromptFor([])
+    const { system, task } = await promptsFor([])
     expect(getEmployeeReports).toHaveBeenLastCalledWith('c1', 'a', 3)
-    expect(prompt).toContain('Your earlier reports in this group')
-    expect(prompt.indexOf('first report')).toBeLessThan(
-      prompt.indexOf('second report')
+    expect(task).toContain('Your earlier reports in this group')
+    expect(task.indexOf('first report')).toBeLessThan(
+      task.indexOf('second report')
     )
-    expect(await systemPromptFor([])).not.toContain('earlier reports')
+    const next = await promptsFor([])
+    expect(next.task).not.toContain('earlier reports')
+    expect(next.system).toBe(system)
   })
 
   it('combines the current Group notes with only PM-reviewed employee lessons', async () => {
@@ -303,15 +310,16 @@ describe('runEmployeeLoop', () => {
       }
     ])
 
-    const prompt = await systemPromptFor([])
+    const { system, task } = await promptsFor([])
 
-    expect(prompt).toContain(
+    expect(task).toContain(
       'Reviewed employee experience (reusable across Groups)'
     )
-    expect(prompt).toContain('Validate inputs: Check the source data')
-    expect(prompt).toContain('Earlier work in this Group')
-    expect(prompt).toContain('Current Group research note')
-    expect(prompt).not.toContain('Do not leak this Group-specific note')
+    expect(task).toContain('Validate inputs: Check the source data')
+    expect(task).toContain('Earlier work in this Group')
+    expect(task).toContain('Current Group research note')
+    expect(task).not.toContain('Do not leak this Group-specific note')
+    expect(system).toBe((await promptsFor([])).system)
   })
 
   it('cuts a long earlier report and says how much', async () => {

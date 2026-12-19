@@ -18,6 +18,7 @@ vi.mock('@main/lib/ai/calling-tools', () => ({
   mapItinerary: () => stub('map_itinerary'),
   readFile: () => stub('read_file'),
   recall: () => stub('recall'),
+  searchChatHistory: () => stub('search_chat_history'),
   searchKnowledgeBase: (_client: unknown, _cfg: unknown) =>
     stub('search_knowledge_base'),
   terminal: () => stub('terminal'),

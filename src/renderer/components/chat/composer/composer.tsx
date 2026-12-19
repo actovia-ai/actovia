@@ -30,7 +30,7 @@ import {
 } from '@/lib/clipboard-paste'
 import { useReducedMotion } from '@/lib/reduced-motion'
 import { cn } from '@/lib/utils'
-import { attachmentAtom } from '@/stores/chat'
+import { attachmentAtom, attachmentUploadsAtom } from '@/stores/chat'
 import {
   chatInputAtom,
   chatInputFocusAtom,
@@ -88,6 +88,7 @@ function InputBox({
   // atom: picked images showed in the preview but weren't sent and weren't
   // cleared on submit.)
   const [attachments, setAttachments] = useAtom(attachmentAtom)
+  const preparingAttachments = useAtomValue(attachmentUploadsAtom) > 0
   // "Ask about this": text selected in a message of this chat (see
   // `SelectionAsk`), sent with the next message as a quote.
   const [anyQuote, setQuote] = useAtom(chatQuoteAtom)
@@ -225,6 +226,7 @@ function InputBox({
   const activeMenu = commandMenu.open ? commandMenu : mentionMenu
 
   const submitForm = useCallback(() => {
+    if (preparingAttachments) return
     // URL update is handled by Chat's onFinish to avoid interrupting the stream.
     // The hash, not the path: the router is a hash router, and in the packaged
     // app a path rewrite pointed `file://` at a file that does not exist, so a
@@ -259,6 +261,7 @@ function InputBox({
     if (quote !== null) setQuote(null)
   }, [
     attachments,
+    preparingAttachments,
     runCommand,
     status,
     id,
@@ -407,7 +410,10 @@ function InputBox({
               className="grid grid-cols-[auto_1fr_auto] items-end gap-x-1 [grid-template-areas:'field_field_field'_'leading_middle_trailing']"
             >
               <div ref={leadingRef} className="flex [grid-area:leading]">
-                <ComposerToolsButton allowDeepResearch={mode !== 'draft'} />
+                <ComposerToolsButton
+                  allowDeepResearch={mode !== 'draft'}
+                  imagesOnly={mode === 'draft'}
+                />
               </div>
               {/*
             Match the chat body on a 24px line, so one line is the 32px row.
@@ -473,6 +479,8 @@ function InputBox({
                   setInput={setInput}
                   stop={stop}
                   submit={submitForm}
+                  hasAttachments={Boolean(attachments?.length)}
+                  preparingAttachments={preparingAttachments}
                   onRecordingStream={setVoiceStream}
                 />
               </div>

@@ -1,4 +1,7 @@
-import { MARKUP_UI_PROMPT } from '@actovia-ai/interactive-ui/prompt'
+import {
+  DATA_UI_PROMPT,
+  MARKUP_UI_PROMPT
+} from '@actovia-ai/interactive-ui/prompt'
 import type { WebSearchResult } from '@actovia/shared/types/web-search'
 import { useState } from 'react'
 
@@ -299,4 +302,11 @@ export function InlineIllustrationExample() {
       </button>
     </>
   )
+}
+
+export function InteractiveDataExample() {
+  const example = DATA_UI_PROMPT.match(/```actovia-ui\n[\s\S]*?\n```/gu)!.find(
+    (fence) => fence.includes('Memory Retrieval Playground')
+  )!
+  return <Markdown src={example} interactiveUI="settled" />
 }

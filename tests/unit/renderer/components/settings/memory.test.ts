@@ -71,7 +71,7 @@ function Page(): ReactElement {
 
 const mounted: Array<() => void> = []
 
-async function mount() {
+async function mountManager() {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
@@ -82,7 +82,12 @@ async function mount() {
     act(() => root.unmount())
     host.remove()
   })
-  return host
+  await click(
+    host.querySelector(`[data-testid="${TEST_IDS.memorySettings.manage}"]`)
+  )
+  const dialog = document.querySelector('[role="dialog"]')
+  expect(dialog).not.toBeNull()
+  return dialog!
 }
 
 const item = (id: string, isActive = true): MemoryItem => ({
@@ -120,7 +125,7 @@ afterEach(() => {
 describe('Settings → Memory: the stored list', () => {
   it('a failed read shows an error with Retry, never the empty state', async () => {
     memories.isError = true
-    const host = await mount()
+    const host = await mountManager()
 
     expect(host.textContent).toContain('memory.settings.loadFailedTitle')
     expect(host.textContent).not.toContain('memory.settings.emptyTitle')
@@ -135,7 +140,7 @@ describe('Settings → Memory: the stored list', () => {
 
   it('a read that succeeded with nothing shows the empty state', async () => {
     memories.data = []
-    const host = await mount()
+    const host = await mountManager()
     expect(host.textContent).toContain('memory.settings.emptyTitle')
     expect(host.textContent).not.toContain('memory.settings.loadFailedTitle')
   })
@@ -143,7 +148,7 @@ describe('Settings → Memory: the stored list', () => {
   it('a failed background re-read keeps the list it already has', async () => {
     memories.data = [item('m1')]
     memories.isError = true
-    const host = await mount()
+    const host = await mountManager()
     expect(host.textContent).toContain('Key m1')
     expect(host.textContent).not.toContain('memory.settings.loadFailedTitle')
   })
@@ -152,7 +157,7 @@ describe('Settings → Memory: the stored list', () => {
 describe('Settings → Memory: optimistic writes', () => {
   it('a toggle opens its write bracket before the optimistic change', async () => {
     memories.data = [item('m1')]
-    const host = await mount()
+    const host = await mountManager()
     await click(host.querySelector('[title="settings:memory.disableLabel"]'))
     expect(calls).toEqual(['begin', 'set', 'settle'])
     expect(updateMemoryService).toHaveBeenCalledWith('m1', { isActive: false })
@@ -160,7 +165,7 @@ describe('Settings → Memory: optimistic writes', () => {
 
   it('a delete opens its write bracket before the optimistic change', async () => {
     memories.data = [item('m1')]
-    const host = await mount()
+    const host = await mountManager()
     await click(host.querySelector('[title="action.delete"]'))
     expect(calls).toEqual(['begin', 'set', 'settle'])
     expect(deleteMemoryService).toHaveBeenCalledWith('m1', true)

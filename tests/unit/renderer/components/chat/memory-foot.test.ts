@@ -498,7 +498,7 @@ describe('<UsedMemories>', () => {
     expect(classes).toContain('starting:translate-y-1.5')
   })
 
-  it('"Open in Settings" goes to the Memory page', async () => {
+  it('"Open in Settings" opens the manager on the Memory page', async () => {
     usage.set('u1', [{ id: 'm1', key: 'Work setup', section: 'profile' }])
     memories.data = []
     const { ready } = mount(
@@ -507,6 +507,8 @@ describe('<UsedMemories>', () => {
     await ready
     await click(byTestId(TEST_IDS.chat.usedMemories.trigger))
     await click(byTestId(TEST_IDS.chat.usedMemories.openSettings))
-    expect(navigate).toHaveBeenCalledWith('/settings?tab=memory')
+    expect(navigate).toHaveBeenCalledWith('/settings?tab=memory', {
+      state: { openMemoryManager: true }
+    })
   })
 })

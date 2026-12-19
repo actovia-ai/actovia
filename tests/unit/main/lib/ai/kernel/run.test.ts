@@ -8,7 +8,15 @@ import {
 import { clampMaxTokensToContext } from '@earendil-works/pi-ai/api/simple-options'
 import type { KernelEvent } from '@main/lib/ai/kernel/events'
 import { registerFauxProvider } from '@main/lib/ai/kernel/faux'
+import { getKernelModels } from '@main/lib/ai/kernel/models'
 import { runAgent, type RunInput } from '@main/lib/ai/kernel/run'
+import { isHistoryRecallQuestion } from '@main/lib/ai/memory/history-prefetch'
+import {
+  formatRunMemory,
+  runMemoryBlocks,
+  withRunMemory
+} from '@main/lib/ai/memory/run-memory'
+import type { MemoryRow } from '@main/lib/db/memory-queries'
 import { Type } from 'typebox'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -67,6 +75,176 @@ const toolCallStep = () =>
   )
 
 describe('runAgent', () => {
+  it('limits automatic history lookup to recall requests', () => {
+    expect(
+      isHistoryRecallQuestion('What was the price of my boots I bought?')
+    ).toBe(true)
+    expect(isHistoryRecallQuestion('我上次买的鞋多少钱')).toBe(true)
+    expect(isHistoryRecallQuestion('I bought a new laptop.')).toBe(false)
+    expect(isHistoryRecallQuestion('Remember that I use Linux.')).toBe(false)
+    expect(isHistoryRecallQuestion('How do I choose a laptop?')).toBe(false)
+    expect(isHistoryRecallQuestion('帮我查一下今天的天气')).toBe(false)
+  })
+  it('records a local history lookup before the model answers a precise recall question', async () => {
+    const faux = registerFauxProvider()
+    faux.setResponses([
+      fauxAssistantMessage([fauxText('The designation was LIV.')])
+    ])
+    const execute = vi.fn(async () => ({
+      content: [
+        { type: 'text' as const, text: 'Original assistant reply: LIV' }
+      ],
+      details: [{ title: 'Story' }]
+    }))
+    const historyTool: AgentTool = {
+      name: 'search_chat_history',
+      label: 'Search Chat History',
+      description: 'test',
+      parameters: Type.Object({ query: Type.String() }),
+      execute
+    }
+    const question = 'Can you remind me what the jumpsuit designation was?'
+    const events = await collect(
+      runAgent(
+        input({
+          model: faux.getModel(),
+          tools: [historyTool],
+          historyQuery: question
+        })
+      )
+    )
+    expect(execute).toHaveBeenCalledOnce()
+    expect(execute.mock.calls[0]).toEqual(
+      expect.arrayContaining([{ query: question }])
+    )
+    const end = events.at(-1)!
+    if (end.type !== 'run_end') throw new Error('no run_end')
+    expect(end.messages.map((m) => m.role)).toEqual([
+      'assistant',
+      'toolResult',
+      'assistant'
+    ])
+    expect(end.messages[1]).toMatchObject({
+      role: 'toolResult',
+      toolName: 'search_chat_history',
+      details: [{ title: 'Story' }]
+    })
+    expect(
+      events.some(
+        (e) =>
+          e.type === 'tool_end' && e.message.toolName === 'search_chat_history'
+      )
+    ).toBe(true)
+  })
+  it.each([
+    ['openai', 'gpt-5-mini'],
+    ['anthropic', 'claude-sonnet-4-6']
+  ])(
+    'keeps the history prefix stable in %s requests',
+    async (provider, modelId) => {
+      interface Payload {
+        input?: Array<{ role: string; content: unknown }>
+        messages?: Array<{ role: string; content: unknown }>
+        system?: unknown
+        tools?: unknown
+        prompt_cache_key?: string
+      }
+
+      const model = getKernelModels().getModel(provider, modelId)!
+      const payloads: Payload[] = []
+      vi.stubGlobal(
+        'fetch',
+        async (...args: ConstructorParameters<typeof Request>) => {
+          payloads.push(await new Request(...args).json())
+          return Response.json(
+            { error: { message: 'Fixture intercepted request' } },
+            { status: 400 }
+          )
+        }
+      )
+
+      const memory: MemoryRow = {
+        id: 'atlas',
+        userId: 'synthetic',
+        key: 'Atlas report',
+        section: 'topic',
+        summary: 'The Atlas report uses a green cover.',
+        details: [],
+        confidence: null,
+        source: 'explicit',
+        isActive: true,
+        createdAt: null,
+        updatedAt: null,
+        lastUsedAt: null
+      }
+      const first = input({ model }).userMessage
+      const nextId = '22222222-2222-4222-8222-222222222222'
+      const next = {
+        ...first,
+        id: nextId,
+        runId: nextId,
+        content: 'New question',
+        timestamp: 3
+      }
+      const reply = {
+        ...fauxAssistantMessage([fauxText('Green.')]),
+        provider: model.provider,
+        api: model.api,
+        model: model.id,
+        timestamp: 2
+      }
+      const replay = (row: MemoryRow) =>
+        withRunMemory(
+          first,
+          runMemoryBlocks({ [first.id]: [memory] }, [row]).get(first.id) ?? ''
+        )
+      try {
+        await collect(
+          runAgent(
+            input({
+              model,
+              userMessage: withRunMemory(first, formatRunMemory([memory]))
+            })
+          )
+        )
+        for (const row of [memory, { ...memory, isActive: false }]) {
+          await collect(
+            runAgent(
+              input({
+                model,
+                userMessage: next,
+                contextMessages: [replay(row), reply]
+              })
+            )
+          )
+        }
+      } finally {
+        vi.unstubAllGlobals()
+      }
+
+      expect(payloads).toHaveLength(3)
+      const [initial, followUp, disabled] = payloads
+      const user = (payload: Payload) =>
+        (payload.input ?? payload.messages)?.find(({ role }) => role === 'user')
+      // Anthropic moves the message breakpoint as the conversation grows.
+      const content = (payload: Payload) =>
+        JSON.stringify(user(payload), (key, value) =>
+          key === 'cache_control' ? undefined : value
+        )
+      expect(content(initial)).toContain(memory.summary)
+      expect(content(followUp)).toBe(content(initial))
+      expect(content(disabled)).not.toContain(memory.summary)
+      expect(followUp.tools).toEqual(initial.tools)
+      expect(followUp.system ?? followUp.input?.[0]).toEqual(
+        initial.system ?? initial.input?.[0]
+      )
+      if (provider === 'openai') {
+        expect(initial.prompt_cache_key).toBe('c')
+        expect(followUp.prompt_cache_key).toBe(initial.prompt_cache_key)
+      } else expect(JSON.stringify(followUp)).toContain('cache_control')
+    }
+  )
+
   it('a plain answer: message_update*, message_end, run_end — all with runId', async () => {
     const faux = registerFauxProvider()
     faux.setResponses([fauxAssistantMessage([fauxText('hello')])])

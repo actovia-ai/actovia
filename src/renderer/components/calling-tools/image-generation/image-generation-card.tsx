@@ -48,7 +48,7 @@ function imagesOf(result: ChatToolResultMessage | undefined) {
 }
 
 /** One frame; a finished image that fails to load says so in place. */
-function Frame({
+export function ImageGenerationFrame({
   status,
   prompt,
   url,
@@ -147,7 +147,7 @@ export const ImageGenerationCard = memo(function ImageGenerationCard({
   return (
     <section className="mb-4 flex flex-wrap gap-3">
       {frames.map((frame, i) => (
-        <Frame
+        <ImageGenerationFrame
           // Generated images have no id of their own, and the first frame
           // must stay the same element from placeholder to image so it
           // resolves in place rather than being swapped.

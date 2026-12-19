@@ -1,5 +1,6 @@
 import {
   COMPOSE_UI_VERSION,
+  DATA_UI_VERSION,
   ICON_UI_VERSION,
   INTERACTIVE_UI_VERSION,
   LAYERS_UI_VERSION,
@@ -9,6 +10,7 @@ import {
 } from '@actovia-ai/interactive-ui'
 import {
   COMPOSE_UI_PROMPT,
+  DATA_UI_PROMPT,
   ICON_UI_PROMPT,
   INTERACTIVE_UI_PROMPT,
   LAYERS_UI_PROMPT,
@@ -25,6 +27,10 @@ import {
   FOLLOW_UP_PROMPT,
   INTERACTIVE_BLOCKS_PROMPT
 } from './interactive-blocks-prompt'
+import {
+  HISTORY_RECALL_PROMPT,
+  MEMORY_RECALL_PROMPT
+} from './memory/run-memory'
 import { RESPONSE_FORMAT_PROMPT } from './response-format-prompt'
 
 export function buildPersonalityPrompt(settings: Settings): string {
@@ -105,7 +111,8 @@ const INTERACTIVE_UI_PROTOCOLS = new Map([
   [ICON_UI_VERSION, ICON_UI_PROMPT],
   [SERIES_UI_VERSION, SERIES_UI_PROMPT],
   [COMPOSE_UI_VERSION, COMPOSE_UI_PROMPT],
-  [LAYERS_UI_VERSION, LAYERS_UI_PROMPT]
+  [LAYERS_UI_VERSION, LAYERS_UI_PROMPT],
+  [DATA_UI_VERSION, DATA_UI_PROMPT]
 ])
 
 const INTERACTIVE_UI_PREFERENCES: Record<InteractiveUIIntensity, string> = {
@@ -184,9 +191,11 @@ Output
 - \`create_artifact\`: HTML pages, complex visualizations, interactive demos, diagrams, slides, small apps. When you have written HTML, show it as an artifact; do not leave it as a file for the user to open by hand, and do not paste it into the answer.
 - \`image_generation\`: only when the user asks for an original or edited image as the deliverable. Never call it to illustrate an Interactive UI answer. Use media search for photos of real subjects and HTML, SVG or Canvas for drawn interface content.
 - \`map_itinerary\`: any answer that benefits from a map — a single place, an A→B route, a multi-day plan. One day with one place for a lookup, one day with two places for a route, one day per day for a plan. Provide lat/lng you have already determined (from a search, an earlier call, or knowledge). Answer in the running text as well — the map is the illustration, not the answer.
-- \`weather\`: any question about weather conditions for a location.
+- \`weather\`: for weather questions. Always pass an English or romanized place name (e.g. "Beijing, China"), even in non-English chats.
 
 Memory of conversations
+${MEMORY_RECALL_PROMPT}
+${HISTORY_RECALL_PROMPT}
 - \`lcm_grep\`, \`lcm_describe\`, \`lcm_expand\`: when the user refers to something from earlier that is no longer in your context — "that file", "the numbers you gave me", "what we decided". Grep, describe the hit, expand only if the full text matters. They read this conversation without its id.
 - \`recall\`: returns whole a source or tool output that older turns show as a digest.
 - Another conversation: when the user gives you a conversation id (a UUID they copied from the sidebar) and asks about what was said there, read it before you answer — \`lcm_describe\` with that id for what it was about, then \`lcm_grep\` or \`lcm_expand\` with \`chatId\` set to it for the details. Say which conversation you drew on.
@@ -194,7 +203,7 @@ Memory of conversations
 
 The user's computer
 - \`manage_schedule\`: manage this Chat's tasks by conversation.
-- \`computer_use\`: operate allowlisted apps with agent-desktop. Read its skills, observe, act and verify.
+- \`computer_use\`: operate running desktop apps with agent-desktop. Read its skills, observe, act and verify.
 - \`browser_use\`: browse with agent-browser. Read its skills, snapshot, act and verify. Prefer direct APIs for lookups.
 
 Use tool results naturally in your answer; don't dump or narrate them. Retry poor results without asking.

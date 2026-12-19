@@ -1,10 +1,11 @@
 import { SettingsSchema } from '@actovia/shared/schemas/settings-schema'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useRef } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigationType } from 'react-router'
 
+import { Spinner } from '@/components/ui/spinner'
 import { useSettings } from '@/hooks/use-settings'
 import { useSettingsAutosave } from '@/hooks/use-settings-autosave'
 import { useSettingsTab } from '@/hooks/use-settings-tab'
@@ -34,19 +35,26 @@ import { SystemInfo } from './settings-form/system-info'
 import { Tools } from './settings-form/tools'
 import { Voice } from './settings-form/voice'
 import { PAGE_ENTER } from './settings-kit'
-import { NAV_TITLE_KEYS, SettingsLabel } from './settings-menu'
+import {
+  NAV_TITLE_KEYS,
+  SettingsLabel,
+  loadToolCardPreview
+} from './settings-menu'
 import {
   SETTINGS_SEARCH_KEYS,
   SETTINGS_SEARCH_NAMESPACES
 } from './settings-search'
+
+const ToolCardPreview = loadToolCardPreview ? lazy(loadToolCardPreview) : null
 
 export function SettingsForm() {
   const { t } = useTranslation(SETTINGS_SEARCH_NAMESPACES)
   const { data: settings } = useSettings()
   const [activeTitle, , activeSetting] = useSettingsTab()
   const { key: locationKey, state } = useLocation()
+  const navigationType = useNavigationType()
   const flashDestination =
-    useNavigationType() === 'REPLACE' && state?.fromSettingsSearch === true
+    navigationType === 'REPLACE' && state?.fromSettingsSearch === true
   const formElement = useRef<HTMLFormElement>(null)
   const destination = SETTINGS_SEARCH_KEYS[activeTitle]?.find(
     (key) => key === activeSetting
@@ -129,7 +137,14 @@ export function SettingsForm() {
           <DeepResearch form={form} />
         )}
 
-        {activeTitle === SettingsLabel.Memory && <MemorySettings form={form} />}
+        {activeTitle === SettingsLabel.Memory && (
+          <MemorySettings
+            form={form}
+            openManagerOnMount={
+              navigationType === 'PUSH' && state?.openMemoryManager === true
+            }
+          />
+        )}
 
         {activeTitle === SettingsLabel.Discover && <Discover form={form} />}
 
@@ -156,6 +171,11 @@ export function SettingsForm() {
         {activeTitle === SettingsLabel.Logger && <Logger />}
 
         {activeTitle === SettingsLabel.ChatAudit && <ChatAudit />}
+        {activeTitle === SettingsLabel.ToolCardPreview && ToolCardPreview && (
+          <Suspense fallback={<Spinner />}>
+            <ToolCardPreview />
+          </Suspense>
+        )}
         {activeTitle === SettingsLabel.Devices && <Devices />}
 
         {activeTitle === SettingsLabel.KeyboardShortcuts && (

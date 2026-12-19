@@ -43,6 +43,16 @@ export type AgentCardState =
   | 'stopped'
   | 'error'
 
+export interface AgentFileChange {
+  path: string
+  /** A bounded patch reported by the CLI, when available. */
+  patch?: string
+}
+
+export function isAgentEditTool(tool: string): boolean {
+  return ['Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(tool)
+}
+
 export interface AgentCardStep {
   /** The CLI's tool_use id. */
   id: string
@@ -51,6 +61,8 @@ export interface AgentCardStep {
   /** One line: the path, the command, the pattern. */
   summary: string
   status: 'running' | 'ok' | 'error'
+  changes?: AgentFileChange[]
+  exitCode?: number
 }
 
 export interface AgentQuestion {

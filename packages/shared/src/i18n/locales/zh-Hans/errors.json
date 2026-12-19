@@ -18,7 +18,7 @@
     "CONFIG_MISSING_CHAT_MODEL": "缺少聊天模型。请在设置中配置聊天模型。",
     "CONFIG_MISSING_PROVIDER": "尚未选择 AI 提供商。请在“设置 → AI 提供商”中选择一个。",
     "CONFIG_MISSING_BRAVE": "网页搜索需要 Brave Search API 密钥。请在“设置 → 网页搜索”中配置。",
-    "CONFIG_MISSING_S3": "S3 配置不完整。请在设置中配置 AWS 凭证。",
+    "CONFIG_MISSING_S3": "S3 配置不完整。请在设置中配置 S3 凭证。",
     "CONFIG_MISSING_S3_BUCKET": "尚未配置 S3 存储桶。请检查你的设置。",
     "CONFIG_MISSING_API_KEY": "尚未配置 {{label}}。开始聊天前，请先在“设置 → AI 提供商”中添加。",
     "CONFIG_INVALID": "配置无效。请检查你的设置。",

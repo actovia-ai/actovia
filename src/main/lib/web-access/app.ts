@@ -131,7 +131,10 @@ export function createWebApp(deps: {
   app.post(`${PREFIX}/pair/options`, async (c) => {
     if (await terminals.device(cookies(c).binding))
       return refuse(409, 'WEB_ALREADY_PAIRED')
-    const { code, name } = await c.req.json()
+    const { code, name } = await c.req.json<{
+      code?: unknown
+      name?: unknown
+    }>()
     const parsed = deviceNameSchema.safeParse(name)
     if (typeof code !== 'string' || code.length > 128 || !parsed.success)
       return refuse(400, 'VALIDATION_FAILED')
@@ -147,7 +150,10 @@ export function createWebApp(deps: {
   app.post(`${PREFIX}/pair/verify`, async (c) => {
     if (await terminals.device(cookies(c).binding))
       return refuse(409, 'WEB_ALREADY_PAIRED')
-    const { requestId, response } = await c.req.json()
+    const { requestId, response } = await c.req.json<{
+      requestId?: unknown
+      response?: unknown
+    }>()
     if (
       typeof requestId !== 'string' ||
       requestId.length > 64 ||
@@ -181,7 +187,10 @@ export function createWebApp(deps: {
     )
   )
   app.post(`${PREFIX}/unlock/verify`, async (c) => {
-    const { requestId, response } = await c.req.json()
+    const { requestId, response } = await c.req.json<{
+      requestId?: unknown
+      response?: unknown
+    }>()
     if (
       typeof requestId !== 'string' ||
       requestId.length > 64 ||

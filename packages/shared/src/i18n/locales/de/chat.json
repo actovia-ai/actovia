@@ -177,8 +177,17 @@
     "copyMarkdownTitle": "Tag als Markdown kopieren",
     "openFullscreen": "Vollbild öffnen",
     "closeFullscreen": "Vollbild schließen",
+    "recenter": "Karte auf Reiseroute zentrieren",
+    "zoomIn": "Vergrößern",
+    "zoomOut": "Verkleinern",
     "placeCount_one": "{{count}} Ort",
-    "placeCount_other": "{{count}} Orte"
+    "placeCount_other": "{{count}} Orte",
+    "view2D": "Zur 2D-Karte wechseln",
+    "view3D": "Zur 3D-Karte wechseln",
+    "playTour": "Reiseroute abspielen",
+    "stopTour": "Reiseroute stoppen",
+    "loading3D": "3D-Karte wird geladen…",
+    "unavailable3D": "3D-Karte nicht verfügbar. Zur 2D-Karte gewechselt."
   },
   "placeDetail": {
     "goToPhotoAriaLabel": "Zu Foto {{index}} wechseln",
@@ -295,7 +304,12 @@
     },
     "deleteDialog": {
       "title": "Chat löschen?",
-      "description": "Dadurch wird <strong>{{title}}</strong> gelöscht."
+      "description": "Dadurch wird <strong>{{title}}</strong> gelöscht.",
+      "linkedMemories": "Verknüpfte Erinnerungen ({{count}})",
+      "keepMemories": "Erinnerungen behalten",
+      "deleteMemories": "Verknüpfte Erinnerungen löschen",
+      "sharedMemories": "{{count}} dieser Erinnerungen sind auch mit anderen Chats verknüpft. Sie werden ebenfalls gelöscht.",
+      "linkedMemoryLoadFailed": "Verknüpfte Erinnerungen konnten nicht geprüft werden. Beim Löschen dieses Chats bleiben die Erinnerungen erhalten."
     },
     "search": {
       "title": "Chats durchsuchen",

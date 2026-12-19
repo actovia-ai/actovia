@@ -32,6 +32,7 @@ const webAuthnPackages = runtimePackagePaths(
   ['@simplewebauthn/server'],
   resolve('.')
 )
+const pdfPackages = runtimePackagePaths(['pdf-parse'], resolve('.'))
 
 // Forge's type omits specTemplate, which electron-installer-redhat supports.
 // The absolute staging path in our template works with RPM's isolated builddir.
@@ -167,7 +168,8 @@ const config: ForgeConfig = {
         '/node_modules/@resvg',
         '/node_modules/agent-desktop',
         '/node_modules/agent-browser',
-        ...webAuthnPackages
+        ...webAuthnPackages,
+        ...pdfPackages
       ]
       for (const target of kept) {
         if (

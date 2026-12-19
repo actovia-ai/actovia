@@ -1,45 +1,63 @@
-import { useSetAtom } from 'jotai'
-import { useState } from 'react'
+import { CHAT_FILE_MAX_COUNT } from '@actovia/shared/types/chat'
+import { useStore } from 'jotai'
 import { useTranslation } from 'react-i18next'
 
 import { toast } from '@/components/ui/toast'
-import { prepareImageFile } from '@/lib/prepare-image'
-import { convertFileToBase64 } from '@/lib/utils'
-import { attachmentAtom } from '@/stores/chat'
+import {
+  chatAttachmentMime,
+  prepareChatAttachment
+} from '@/lib/prepare-chat-attachment'
+import { attachmentAtom, attachmentUploadsAtom } from '@/stores/chat'
 
 export function useUpload() {
   const { t } = useTranslation('chat')
-  const [loading, setLoading] = useState(false)
-  const setAttachments = useSetAtom(attachmentAtom)
-
-  const uploadFileToBase64 = async (files: File[]) => {
-    const results = await Promise.all(
-      files.map(async (original) => {
-        const file = await prepareImageFile(original)
-        const base64 = await convertFileToBase64(file)
-        return { name: file.name, url: base64, contentType: file.type }
-      })
-    )
-    setAttachments((prev) => [...(prev ?? []), ...results])
-  }
+  const store = useStore()
 
   const uploadFile = async (files: File[], cleanup?: () => void) => {
+    const currentFiles =
+      store
+        .get(attachmentAtom)
+        ?.filter((file) => !file.contentType.startsWith('image/')).length ?? 0
+    let available = Math.max(
+      0,
+      CHAT_FILE_MAX_COUNT - currentFiles - store.get(attachmentUploadsAtom)
+    )
+    const failed: string[] = []
+    const batch = files.filter((file) => {
+      if (chatAttachmentMime(file).startsWith('image/')) return true
+      if (available === 0) {
+        failed.push(file.name)
+        return false
+      }
+      available--
+      return true
+    })
+    store.set(attachmentUploadsAtom, (current) => current + batch.length)
     try {
-      setLoading(true)
-      await uploadFileToBase64(files)
-    } catch {
-      toast.add({
-        type: 'error',
-        title: t('upload.failedTitle'),
-        description: t('upload.failedDescription')
-      })
+      const results = await Promise.allSettled(batch.map(prepareChatAttachment))
+      const ready = results.flatMap((result) =>
+        result.status === 'fulfilled' ? [result.value] : []
+      )
+      if (ready.length)
+        store.set(attachmentAtom, (prev) => [...(prev ?? []), ...ready])
+      failed.push(
+        ...results.flatMap((result, i) =>
+          result.status === 'rejected' ? [batch[i].name] : []
+        )
+      )
+      if (failed.length)
+        toast.add({
+          type: 'error',
+          title: t('upload.failedTitle'),
+          description: failed.join(', ')
+        })
     } finally {
-      setLoading(false)
+      store.set(attachmentUploadsAtom, (current) => current - batch.length)
       if (typeof cleanup === 'function') {
         cleanup()
       }
     }
   }
 
-  return { loading, uploadFile }
+  return { uploadFile }
 }

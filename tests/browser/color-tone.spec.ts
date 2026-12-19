@@ -96,6 +96,7 @@ for (const theme of ['light', 'dark']) {
         ].map((name) => style.getPropertyValue(name))
       })
     const neutralSidebar = await sidebarPalette()
+    let neutralBubbleInk = ''
     let neutralHover = ''
     let neutralSelection = ''
     const neutralGlyph =
@@ -128,7 +129,20 @@ for (const theme of ['light', 'dark']) {
         contrastOf(hoverAction.ink, hoverAction.fill)
       ).toBeGreaterThanOrEqual(4.5)
       const message = await displayedColors(bubble)
-      expect((await displayedColors(groupBubble)).fill).toBe(message.fill)
+      expect(await displayedColors(groupBubble)).toMatchObject({
+        fill: message.fill,
+        ink: message.ink
+      })
+      if (tone === 'neutral') neutralBubbleInk = message.ink
+      else if (theme === 'light') {
+        expect(message.ink).not.toBe(neutralBubbleInk)
+        expect(new Set(message.ink.slice(1).match(/../g)).size).toBeGreaterThan(
+          1
+        )
+      } else expect(message.ink).toBe(neutralBubbleInk)
+      expect(
+        (await displayedColors(bubble.locator('.markdown p').first())).ink
+      ).toBe(message.ink)
       expect(contrastOf(message.ink, message.fill)).toBeGreaterThanOrEqual(4.5)
       expect(
         contrastOf(

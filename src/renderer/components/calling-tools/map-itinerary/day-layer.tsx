@@ -28,12 +28,29 @@ type DayLayerProps = {
   overlaysPanel?: boolean
 }
 
-// PlaceDetail panel: w-80 (320 px) + right-3 gap (12 px) + visual buffer.
-// Floors at 432 so the card is always visually clear on narrow containers.
-// `containerWidth || 800` avoids the 0-before-layout case where Math.max
-// would produce 0 instead of the intended minimum.
-function computeRightPad(containerWidth: number): number {
-  return Math.max(432, Math.round((containerWidth || 800) * 0.55))
+/** Frame the active day within the unobstructed part of the map. On narrow
+ * cards the detail is below the map. */
+export function fitDayBounds(
+  map: google.maps.Map,
+  places: ItineraryPlace[],
+  overlaysPanel: boolean
+) {
+  if (places.length === 0) return
+  const panelWidth = overlaysPanel && map.getDiv().clientWidth >= 640 ? 344 : 0
+  if (places.length === 1) {
+    map.setCenter({ lat: places[0].lat, lng: places[0].lng })
+    map.setZoom(15)
+    if (panelWidth) map.panBy(panelWidth / 2, 0)
+    return
+  }
+  const bounds = new google.maps.LatLngBounds()
+  for (const place of places) bounds.extend({ lat: place.lat, lng: place.lng })
+  map.fitBounds(bounds, {
+    top: 64,
+    right: panelWidth + 56,
+    bottom: 40,
+    left: 32
+  })
 }
 
 /**
@@ -63,46 +80,61 @@ export function DayLayer({
     [places, onMarkerClick]
   )
 
-  // After fitBounds re-positions the map to the padded left area, the panTo
-  // effect would fire on the same commit (focusedIdx=0 on mount/day-switch)
-  // and re-center on place[0], undoing the leftward offset.  This flag tells
-  // panTo to skip exactly once after each fitBounds call.
-  const skipNextPanToRef = useRef(true)
+  // Refit when the day or map changes. The initial inline selection owns a
+  // floating detail card, so keep its full-day overview on first render.
+  // A full-screen map starts with no selection; its first actual selection
+  // must pan immediately, rather than consuming a stale skip flag.
+  const lastView = useRef<{
+    map: google.maps.Map
+    places: ItineraryPlace[]
+    focused: number | null
+  } | null>(null)
 
-  // Fit bounds on tab switch (places change). Single-place days center+zoom
-  // instead so the lone pin doesn't get placed on a continental view.
   useEffect(() => {
     if (!map || places.length === 0) return
-    skipNextPanToRef.current = true
-    if (places.length === 1) {
-      map.setCenter({ lat: places[0].lat, lng: places[0].lng })
-      map.setZoom(15)
-      return
-    }
-    const bounds = new google.maps.LatLngBounds()
-    for (const p of places) bounds.extend({ lat: p.lat, lng: p.lng })
-    map.fitBounds(bounds, {
-      top: 64,
-      right: overlaysPanel
-        ? computeRightPad(map.getDiv()?.clientWidth ?? 0)
-        : 48,
-      bottom: 32,
-      left: 32
-    })
-  }, [map, places, overlaysPanel])
+    const previous = lastView.current
+    const changed = previous?.map !== map || previous?.places !== places
+    const panelVisible = overlaysPanel && focusedIdx != null
+    const place = focusedIdx == null ? undefined : places[focusedIdx]
+    lastView.current = { map, places, focused: focusedIdx }
 
-  // Pan-without-zoom when the user scrubs through pins via prev/next or by
-  // clicking an entry — keeps the surrounding context intact.
-  useEffect(() => {
-    if (!map || focusedIdx == null) return
-    if (skipNextPanToRef.current) {
-      skipNextPanToRef.current = false
+    if (changed) {
+      if (!overlaysPanel && place) {
+        map.setCenter({ lat: place.lat, lng: place.lng })
+        map.setZoom(15)
+      } else {
+        fitDayBounds(map, places, panelVisible)
+      }
       return
     }
-    const p = places[focusedIdx]
-    if (!p) return
-    map.panTo({ lat: p.lat, lng: p.lng })
-  }, [map, focusedIdx, places])
+    if (focusedIdx == null) {
+      if (previous?.focused != null) fitDayBounds(map, places, false)
+      return
+    }
+    if (!place) return
+
+    const position = { lat: place.lat, lng: place.lng }
+    const panelWidth = panelVisible && map.getDiv().clientWidth >= 640 ? 344 : 0
+    const projection = map.getProjection()
+    const zoom = map.getZoom()
+    // Offset in world coordinates, so the selected point is centered in the
+    // visible map rather than beneath the right-hand floating detail card.
+    if (panelWidth && projection && zoom !== undefined) {
+      const point = projection.fromLatLngToPoint(
+        new google.maps.LatLng(position)
+      )
+      if (point) {
+        const target = projection.fromPointToLatLng(
+          new google.maps.Point(point.x + panelWidth / (2 * 2 ** zoom), point.y)
+        )
+        if (target) {
+          map.panTo(target)
+          return
+        }
+      }
+    }
+    map.panTo(position)
+  }, [map, places, focusedIdx, overlaysPanel])
 
   // Imperative polyline so we can clean it up cleanly on remount (tab swap).
   const polylineRef = useRef<google.maps.Polyline | null>(null)

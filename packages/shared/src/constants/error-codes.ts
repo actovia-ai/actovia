@@ -208,7 +208,7 @@ export const ErrorMessages: Record<ErrorCode, string> = {
   [ErrorCode.CONFIG_MISSING_BRAVE]:
     'Web search requires a Brave Search API key. Please configure it in Settings → Web Search.',
   [ErrorCode.CONFIG_MISSING_S3]:
-    'S3 configuration is incomplete. Please configure AWS credentials in settings.',
+    'S3 configuration is incomplete. Please configure object storage credentials in settings.',
   [ErrorCode.CONFIG_INVALID]:
     'Configuration is invalid. Please check your settings.',
   [ErrorCode.CONFIG_MISSING_S3_BUCKET]:

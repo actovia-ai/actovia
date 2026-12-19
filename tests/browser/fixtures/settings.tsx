@@ -1,20 +1,26 @@
 import '@/assets/stylesheets/globals.css'
 import type { Settings } from '@actovia/shared/schemas/settings-schema'
+import type { AgentCard } from '@actovia/shared/types/agents'
 import type { PlanDto } from '@actovia/shared/types/philharmonic'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { useSetAtom } from 'jotai'
+import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useForm } from 'react-hook-form'
 import { I18nextProvider } from 'react-i18next'
-import { BrowserRouter, MemoryRouter } from 'react-router'
+import { BrowserRouter, MemoryRouter, Route, Routes } from 'react-router'
 
 import { ThemeProvider } from '@/components/app/theme-provider'
 import { ArtifactCard } from '@/components/calling-tools/artifact/artifact-card'
+import { MapItineraryCard } from '@/components/calling-tools/map-itinerary/itinerary-card'
 import { WorkspaceFilePreview } from '@/components/calling-tools/workspace-file/workspace-file-preview'
 import ChatComposer from '@/components/chat/composer/composer'
+import { UsedMemories } from '@/components/chat/used-memories'
 import { UserBubble } from '@/components/chat/user-bubble'
 import { LibraryPreview } from '@/components/library/library-preview'
 import { ReportThumbnail } from '@/components/library/report-preview'
 import { Composer as GroupComposer } from '@/components/philharmonic/chat/composer'
+import { ConversationList } from '@/components/philharmonic/chat/conversation-list'
 import { GroupEmojiPicker } from '@/components/philharmonic/chat/group-emoji-picker'
 import { GroupMessageBubble } from '@/components/philharmonic/chat/group-message-bubble'
 import { MonitorCharts } from '@/components/philharmonic/dashboard/monitor-charts'
@@ -26,8 +32,12 @@ import { WebAccessSettings } from '@/components/settings/settings-form/web-acces
 import { SettingsSidebar } from '@/components/settings/settings-sidebar'
 import { Button } from '@/components/ui/button'
 import { SidebarProvider } from '@/components/ui/sidebar'
+import { useChat } from '@/hooks/use-chat'
+import { mapsKeyKeys } from '@/hooks/use-maps-key'
+import { ChatDeletionConfirmationDialog } from '@/layouts/chat-layout/chat-deletion-confirmation-dialog'
 import { SettingsLayout } from '@/layouts/settings-layout'
 import { i18n, i18nReady } from '@/lib/i18n'
+import { toBeDeletedChatAtom } from '@/stores/chat'
 import type { AgentData } from '@/stores/philharmonic'
 
 import { ApprovalsExample } from './approvals'
@@ -35,6 +45,7 @@ import { ChatTranscriptExample } from './chat-transcript'
 import {
   InlineIllustrationExample,
   InteractiveCompositionExample,
+  InteractiveDataExample,
   InteractiveUIExample,
   SetOfMarkExample
 } from './interactive-ui'
@@ -42,6 +53,188 @@ import { ReadingExample } from './reading'
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false } }
 })
+
+function MapItineraryExample() {
+  return (
+    <MapItineraryCard
+      toolResult={{
+        type: 'mapItinerary',
+        title: 'Long trip',
+        days: Array.from({ length: 15 }, (_, i) => ({
+          label: `Day ${i + 1}`,
+          places: [
+            { name: `Stop ${i + 1}`, lat: 48.2, lng: 16.37, type: 'Museum' }
+          ]
+        }))
+      }}
+    />
+  )
+}
+
+// Maps JS is blocked in the layout test. A cached fake key opens the real card without IPC.
+if (location.search.includes('map-itinerary')) {
+  client.setQueryData(mapsKeyKeys.forMask('fixture-key'), 'fixture-key')
+}
+
+function ChatDeletionExample() {
+  const setDeleting = useSetAtom(toBeDeletedChatAtom)
+  return (
+    <main className="p-8">
+      <Button
+        onClick={() =>
+          setDeleting({
+            id: '00000000-0000-4000-8000-000000000001',
+            title: 'Trip planning',
+            createdAt: new Date(),
+            favorite: false,
+            provider: null,
+            model: null,
+            contextSnapshot: null
+          })
+        }
+      >
+        Delete trip chat
+      </Button>
+      <ChatDeletionConfirmationDialog />
+    </main>
+  )
+}
+
+function SearchAndAttachmentsExample() {
+  const [active, setActive] = useState('atlas')
+  const time = '2026-12-15T09:00:00Z'
+  const { sendMessage } = useChat({
+    id: '00000000-0000-4000-8000-000000000001',
+    chatTitle: 'Attachment fixture',
+    api: '/api/v1/chat',
+    prepareBody: ({ id, messages, body }) => ({
+      ...body,
+      id,
+      message: messages.at(-1),
+      advancedTools: []
+    })
+  })
+  return (
+    <SidebarProvider>
+      <div className="h-screen w-64 shrink-0">
+        <ConversationList
+          conversations={[
+            { id: 'atlas', title: 'Atlas', note: 'Prototype' },
+            { id: 'harbor', title: 'Harbor', note: 'Checkout regression' }
+          ].map(({ id, title, note }) => ({
+            id,
+            title,
+            icon: null,
+            memberAgentIds: [],
+            archived: false,
+            createdAt: time,
+            updatedAt: time,
+            lastMessageAt: time,
+            latestMessage: {
+              role: 'user',
+              content: note,
+              createdAt: time,
+              agentId: null
+            }
+          }))}
+          agentsById={{}}
+          activeId={active}
+          activePage="chat"
+          onSelect={setActive}
+          onCreate={() => {}}
+          onDelete={() => {}}
+          onRename={() => {}}
+          onChangeIcon={async () => {}}
+          onNavigateConfig={() => {}}
+        />
+      </div>
+      <main className="flex min-w-0 flex-1 flex-col p-8">
+        <output>{active}</output>
+        <ChatComposer
+          chatId="00000000-0000-4000-8000-000000000001"
+          sendMessage={sendMessage}
+        />
+      </main>
+    </SidebarProvider>
+  )
+}
+
+function CodingRunExample() {
+  const text = 'Updated checkout and verified the change.'
+  const card: AgentCard = {
+    kind: 'agent_card',
+    sessionId: 'coding-fixture',
+    agentId: 'coding-employee',
+    runtime: 'codex',
+    model: 'gpt-5.6-terra',
+    projectName: 'Storefront',
+    branch: 'fix/checkout-total',
+    cwd: '/fixture/storefront',
+    state: 'done',
+    blocks: [text],
+    pending: '',
+    prompts: [],
+    notices: [],
+    denials: 0,
+    error: null,
+    continuedInTerminal: false,
+    queued: false,
+    steps: [
+      {
+        id: 'first',
+        tool: 'Read',
+        summary: '/fixture/storefront/README.md',
+        status: 'ok'
+      },
+      ...Array.from({ length: 6 }, (_, i) => ({
+        id: `read-${i}`,
+        tool: 'Read',
+        summary: `src/fixture-${i}.ts`,
+        status: 'ok' as const
+      })),
+      {
+        id: 'change',
+        tool: 'Edit',
+        summary: 'src/checkout.ts (+1)',
+        status: 'ok',
+        changes: [
+          {
+            path: '/fixture/storefront/src/checkout.ts',
+            patch: '@@ -1 +1 @@\n-return subtotal\n+return subtotal + tax\n'
+          },
+          { path: 'tests/checkout.test.ts' }
+        ]
+      },
+      {
+        id: 'fail',
+        tool: 'Edit',
+        summary: 'src/denied.ts',
+        status: 'error',
+        changes: [{ path: 'src/denied.ts' }]
+      },
+      {
+        id: 'verify',
+        tool: 'Bash',
+        summary: 'bun test checkout',
+        status: 'ok',
+        exitCode: 0
+      }
+    ]
+  }
+  return (
+    <GroupMessageBubble
+      bubble={{
+        messageId: 'coding-run',
+        agentId: card.agentId,
+        role: 'employee',
+        text,
+        agentCard: card
+      }}
+      agentsById={{}}
+      teamsById={{}}
+    />
+  )
+}
 
 // Real Settings controls, with example values isolated from the owner's app.
 function ComputerUseExample() {
@@ -179,7 +372,33 @@ void i18nReady.then(() =>
     <QueryClientProvider client={client}>
       <I18nextProvider i18n={i18n}>
         <ThemeProvider connected={false}>
-          {new URLSearchParams(location.search).has('settings-search') ? (
+          {new URLSearchParams(location.search).has(
+            'search-and-attachments'
+          ) ? (
+            <MemoryRouter
+              initialEntries={['/chat/00000000-0000-4000-8000-000000000001']}
+            >
+              <SearchAndAttachmentsExample />
+            </MemoryRouter>
+          ) : new URLSearchParams(location.search).has('chat-deletion') ? (
+            <MemoryRouter>
+              <ChatDeletionExample />
+            </MemoryRouter>
+          ) : new URLSearchParams(location.search).has('used-memories') ? (
+            <MemoryRouter>
+              <Routes>
+                <Route path="/settings" element={<SettingsLayout />} />
+                <Route
+                  path="/"
+                  element={
+                    <main className="p-8">
+                      <UsedMemories chatId="chat-fixture" runId="run-fixture" />
+                    </main>
+                  }
+                />
+              </Routes>
+            </MemoryRouter>
+          ) : new URLSearchParams(location.search).has('settings-search') ? (
             <BrowserRouter>
               <SettingsLayout />
             </BrowserRouter>
@@ -188,7 +407,9 @@ void i18nReady.then(() =>
           ) : (
             <main className="bg-background text-foreground min-h-screen p-8">
               <div className="mx-auto max-w-3xl">
-                {location.search.includes('approvals') ? (
+                {location.search.includes('map-itinerary') ? (
+                  <MapItineraryExample />
+                ) : location.search.includes('approvals') ? (
                   <ApprovalsExample client={client} />
                 ) : location.search.includes('chat-transcript') ? (
                   <ChatTranscriptExample
@@ -199,6 +420,8 @@ void i18nReady.then(() =>
                   <ReadingExample />
                 ) : location.search.includes('interactive-ui') ? (
                   <InteractiveUIExample />
+                ) : location.search.includes('interactive-data') ? (
+                  <InteractiveDataExample />
                 ) : location.search.includes('interactive-composition') ? (
                   <InteractiveCompositionExample />
                 ) : location.search.includes('set-of-mark') ? (
@@ -213,6 +436,8 @@ void i18nReady.then(() =>
                   <ComputerUseExample />
                 ) : location.search.includes('iteration') ? (
                   <IterationExample />
+                ) : location.search.includes('coding-run') ? (
+                  <CodingRunExample />
                 ) : location.search.includes('dashboard') ? (
                   <MonitorCharts
                     plans={location.search.includes('empty') ? [] : plans}

@@ -177,8 +177,17 @@
     "copyMarkdownTitle": "Copier le jour au format markdown",
     "openFullscreen": "Ouvrir en plein écran",
     "closeFullscreen": "Fermer le plein écran",
+    "recenter": "Centrer la carte sur l’itinéraire",
+    "zoomIn": "Zoom avant",
+    "zoomOut": "Zoom arrière",
     "placeCount_one": "{{count}} lieu",
-    "placeCount_other": "{{count}} lieux"
+    "placeCount_other": "{{count}} lieux",
+    "view2D": "Passer à la carte 2D",
+    "view3D": "Passer à la carte 3D",
+    "playTour": "Lancer la visite de l’itinéraire",
+    "stopTour": "Arrêter la visite de l’itinéraire",
+    "loading3D": "Chargement de la carte 3D…",
+    "unavailable3D": "Carte 3D indisponible. Retour à la 2D."
   },
   "placeDetail": {
     "goToPhotoAriaLabel": "Aller à la photo {{index}}",
@@ -295,7 +304,12 @@
     },
     "deleteDialog": {
       "title": "Supprimer la conversation ?",
-      "description": "Cela supprimera <strong>{{title}}</strong>."
+      "description": "Cela supprimera <strong>{{title}}</strong>.",
+      "linkedMemories": "Souvenirs associés ({{count}})",
+      "keepMemories": "Conserver les souvenirs",
+      "deleteMemories": "Supprimer les souvenirs associés",
+      "sharedMemories": "{{count}} de ces souvenirs sont aussi associés à d’autres conversations. Ils seront également supprimés.",
+      "linkedMemoryLoadFailed": "Impossible de vérifier les souvenirs associés. La suppression de cette conversation conservera ses souvenirs."
     },
     "search": {
       "title": "Rechercher des conversations",

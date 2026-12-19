@@ -6,6 +6,7 @@ export const IMPORTABLE_TABLES = [
   'message',
   'vote',
   'memory',
+  'memory_reference',
   'deep_research',
   'deep_research_message'
 ] as const

@@ -4,6 +4,7 @@ import type {
   CliQuota,
   QuotaState
 } from '@actovia/shared/types/agents'
+import { isAgentEditTool } from '@actovia/shared/types/agents'
 
 import type { AgentEvent } from '../driver'
 import { toMs } from '../epoch'
@@ -216,11 +217,14 @@ export function parseLine(line: string): ParsedLine {
           events.push({ type: 'text', text: str(b.text)! })
         if (b.type === 'tool_use' && str(b.id) && str(b.name)) {
           const input = isObj(b.input) ? b.input : {}
+          const tool = str(b.name)!
+          const path = str(input.file_path) ?? str(input.notebook_path)
           events.push({
             type: 'step_start',
             id: str(b.id)!,
-            tool: str(b.name)!,
-            summary: summarizeInput(str(b.name)!, input)
+            tool,
+            summary: summarizeInput(tool, input),
+            ...(path && isAgentEditTool(tool) ? { changes: [{ path }] } : {})
           })
         }
       }

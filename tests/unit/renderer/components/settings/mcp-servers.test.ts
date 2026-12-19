@@ -37,8 +37,17 @@ vi.mock('@/hooks/use-mcp', () => ({
   useSignOutMcpServer: () => ({ mutate: vi.fn() })
 }))
 vi.mock('@/components/markdown/code-editor.js', () => ({
-  StandaloneCodeEditor: ({ value }: { value: string }) =>
-    createElement('pre', null, value)
+  StandaloneCodeEditor: ({
+    value,
+    onChange
+  }: {
+    value: string
+    onChange: (value: string) => void
+  }) =>
+    createElement('textarea', {
+      value,
+      onChange: (event) => onChange(event.currentTarget.value)
+    })
 }))
 vi.mock('@/components/markdown/markdown', () => ({ default: () => null }))
 vi.mock('react-i18next', () => ({
@@ -106,6 +115,8 @@ const stdioServer = (over: Partial<McpServerItem> = {}): McpServerItem => ({
 
 const byTestId = (id: string) =>
   host.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+const envEditor = () =>
+  byTestId(TEST_IDS.mcpServers.envInput)!.querySelector('textarea')!
 const buttonByText = (text: string) =>
   [...host.querySelectorAll('button')].find((b) => b.textContent === text)!
 
@@ -130,10 +141,12 @@ async function save() {
   })
 }
 
-function type(el: HTMLInputElement, text: string) {
+function type(el: HTMLInputElement | HTMLTextAreaElement, text: string) {
   act(() => {
     Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
+      el instanceof HTMLTextAreaElement
+        ? HTMLTextAreaElement.prototype
+        : HTMLInputElement.prototype,
       'value'
     )!.set!.call(el, text)
     el.dispatchEvent(new Event('input', { bubbles: true }))
@@ -220,7 +233,7 @@ const inputByPlaceholder = (placeholder: string) =>
 describe('MCP form: a stdio server’s environment', () => {
   it('shows the env it was given, masks and all', async () => {
     await openEditor(stdioServer())
-    const env = byTestId(TEST_IDS.mcpServers.envInput) as HTMLInputElement
+    const env = envEditor()
     expect(JSON.parse(env.value)).toEqual({
       GITHUB_TOKEN: '•••• abcd',
       LOG_LEVEL: 'info'
@@ -245,10 +258,7 @@ describe('MCP form: a stdio server’s environment', () => {
   it('an edited env is posted as edited', async () => {
     updateServer.mockResolvedValue({})
     await openEditor(stdioServer())
-    type(
-      byTestId(TEST_IDS.mcpServers.envInput) as HTMLInputElement,
-      '{"GITHUB_TOKEN":"ghp_new","LOG_LEVEL":"debug"}'
-    )
+    type(envEditor(), '{"GITHUB_TOKEN":"ghp_new","LOG_LEVEL":"debug"}')
     await save()
     expect(updateServer.mock.calls[0][0].data.env).toEqual({
       GITHUB_TOKEN: 'ghp_new',
@@ -275,7 +285,7 @@ describe('MCP form: a stdio server’s environment', () => {
 
   it('an env that is not a JSON object is not posted', async () => {
     await openEditor(stdioServer())
-    type(byTestId(TEST_IDS.mcpServers.envInput) as HTMLInputElement, '[1]')
+    type(envEditor(), '[1]')
     await save()
     expect(updateServer).not.toHaveBeenCalled()
     expect(toastError).toHaveBeenCalledTimes(1)
@@ -365,10 +375,7 @@ describe('MCP form: a secret the server asks for again', () => {
     await openEditor(stdioServer())
     await save()
     expect(byTestId(TEST_IDS.mcpServers.fieldError)?.dataset.field).toBe('env')
-    type(
-      byTestId(TEST_IDS.mcpServers.envInput) as HTMLInputElement,
-      '{"GITHUB_TOKEN":"ghp_new"}'
-    )
+    type(envEditor(), '{"GITHUB_TOKEN":"ghp_new"}')
     expect(byTestId(TEST_IDS.mcpServers.fieldError)).toBeNull()
   })
 

@@ -189,7 +189,11 @@ function UsedMemoriesList({
           variant="link"
           size="xs"
           data-testid={TEST_IDS.chat.usedMemories.openSettings}
-          onClick={() => void navigate(MEMORY_SETTINGS_PATH)}
+          onClick={() =>
+            void navigate(MEMORY_SETTINGS_PATH, {
+              state: { openMemoryManager: true }
+            })
+          }
           className="h-auto px-0"
         >
           {t('usedMemories.openSettings')}
