@@ -1,3 +1,15 @@
+# [2.12.0](https://github.com/actovia-ai/actovia/compare/v2.11.0...v2.12.0) (2026-11-30)
+
+
+### Bug Fixes
+
+* restore Web artifacts and prevent tab-switch lockouts ([bce72c3](https://github.com/actovia-ai/actovia/commit/bce72c3eae7cc01bc8d252a4260e6b45417e0f48))
+
+
+### Features
+
+* refine chat rendering, web fetch and appearance ([a3a5884](https://github.com/actovia-ai/actovia/commit/a3a588422f25c6b2445c539cf3b24a908f021340))
+
 # [2.11.0](https://github.com/actovia-ai/actovia/compare/v2.10.1...v2.11.0) (2026-11-28)
 
 
