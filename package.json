@@ -159,7 +159,7 @@
     "@react-three/fiber": "^9.8.2",
     "@semantic-release/changelog": "^8.0.0",
     "@semantic-release/git": "^12.0.0",
-    "@tanstack/react-query-devtools": "^5.108.7",
+    "@tanstack/react-query-devtools": "^5.108.8",
     "@types/electron-squirrel-startup": "^1.0.2",
     "@types/google.maps": "^3.67.1",
     "@types/lodash-es": "^4.17.12",
