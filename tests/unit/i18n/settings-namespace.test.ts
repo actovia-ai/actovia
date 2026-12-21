@@ -82,6 +82,7 @@ describe('settings namespace (en)', () => {
       'blue',
       'violet',
       'rose',
+      'pink',
       'orange',
       'yellow'
     ])

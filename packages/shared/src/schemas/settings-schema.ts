@@ -289,6 +289,7 @@ export const ColorToneSchema = z.enum([
   'blue',
   'violet',
   'rose',
+  'pink',
   'orange',
   'yellow'
 ])

@@ -165,6 +165,7 @@
   --tone-blue: oklch(0.488 0.243 264.376);
   --tone-violet: oklch(0.491 0.27 292.581);
   --tone-rose: oklch(0.514 0.222 16.935);
+  --tone-pink: oklch(0.52 0.14 345);
   --tone-orange: oklch(0.553 0.195 38.402);
   --tone-yellow: oklch(0.554 0.135 66.442);
   --secondary: oklch(0.97 0 0);
@@ -222,6 +223,7 @@
   --tone-blue: oklch(0.424 0.199 265.638);
   --tone-violet: oklch(0.432 0.232 292.759);
   --tone-rose: oklch(0.455 0.188 13.697);
+  --tone-pink: oklch(0.52 0.14 345);
   --tone-orange: oklch(0.47 0.157 37.304);
   --tone-yellow: oklch(0.476 0.114 61.907);
   --secondary: oklch(0.269 0 0);
@@ -292,6 +294,15 @@
 
 .dark[data-tone='rose'] {
   --primary-ink: oklch(0.712 0.194 13.428);
+}
+
+[data-tone='pink'] {
+  --primary: var(--tone-pink);
+  --primary-ink: oklch(0.47 0.145 345);
+}
+
+.dark[data-tone='pink'] {
+  --primary-ink: oklch(0.77 0.15 345);
 }
 
 [data-tone='orange'] {

@@ -25,6 +25,7 @@ const FILLS = {
   blue: ['oklch(0.488 0.243 264.376)', 'oklch(0.424 0.199 265.638)'],
   violet: ['oklch(0.491 0.27 292.581)', 'oklch(0.432 0.232 292.759)'],
   rose: ['oklch(0.514 0.222 16.935)', 'oklch(0.455 0.188 13.697)'],
+  pink: ['oklch(0.52 0.14 345)', 'oklch(0.52 0.14 345)'],
   orange: ['oklch(0.553 0.195 38.402)', 'oklch(0.47 0.157 37.304)'],
   // Yellow-700/800 keep white labels readable on the yellow ramp.
   yellow: ['oklch(0.554 0.135 66.442)', 'oklch(0.476 0.114 61.907)']

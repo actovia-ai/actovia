@@ -9,6 +9,7 @@ const tones = [
   'blue',
   'violet',
   'rose',
+  'pink',
   'orange',
   'yellow'
 ]
@@ -177,7 +178,7 @@ for (const theme of ['light', 'dark']) {
       expect(
         await link.evaluate((element) => getComputedStyle(element).color)
       ).not.toBe('')
-      if (['blue', 'emerald', 'yellow'].includes(tone)) {
+      if (['blue', 'emerald', 'pink', 'yellow'].includes(tone)) {
         await page.mouse.move(0, 0)
         await page
           .locator(':focus')

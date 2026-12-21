@@ -90,6 +90,7 @@ describe('ColorToneSchema', () => {
       'blue',
       'violet',
       'rose',
+      'pink',
       'orange',
       'yellow'
     ])
