@@ -119,7 +119,7 @@
     "react-day-picker": "^10.0.3",
     "react-dom": "^19.3.1",
     "react-i18next": "^18.0.3",
-    "react-resizable-panels": "^4.27.4",
+    "react-resizable-panels": "^4.27.5",
     "recharts": "3.11.3",
     "reflect-metadata": "^0.2.2",
     "remend": "^1.5.2",
