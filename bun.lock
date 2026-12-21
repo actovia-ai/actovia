@@ -90,7 +90,7 @@
       "devDependencies": {
         "@babel/parser": "^8.1.8",
         "@babel/traverse": "^8.1.8",
-        "@electron-forge/cli": "^8.1.1",
+        "@electron-forge/cli": "^8.1.2",
         "@electron-forge/maker-base": "^8.1.1",
         "@electron-forge/maker-deb": "^8.1.1",
         "@electron-forge/maker-dmg": "^8.1.1",
@@ -447,11 +447,11 @@
 
     "@electric-sql/pglite-pgvector": ["@electric-sql/pglite-pgvector@0.0.17", "", { "peerDependencies": { "@electric-sql/pglite": "0.5.16" } }, "sha512-tOFBigmwl+6qqZ5y2wOUeDngKeO22lLslSQjmaZri5WAh7V3bDUQaxxlT9MJLSPmdwPjR0NRHqk2V5yFtgLUYQ=="],
 
-    "@electron-forge/cli": ["@electron-forge/cli@8.1.1", "", { "dependencies": { "@electron-forge/core": "8.1.1", "@electron-forge/core-utils": "8.1.1", "@electron-forge/shared-types": "8.1.1", "@electron/get": "^5.1.0", "commander": "^11.1.0", "debug": "^4.3.1", "listr2": "^11.1.0", "semver": "^7.2.1" }, "bin": { "electron-forge": "dist/electron-forge.js", "electron-forge-vscode-nix": "script/vscode.sh", "electron-forge-vscode-win": "script/vscode.cmd" } }, "sha512-IG74R9oQo7UYJUo7ie37k+ghv7dDYQGTIgsTFhyI8QaRA+afe2uatyivnET7+QDbUzvAFjVQZkH/luelxJQwcA=="],
+    "@electron-forge/cli": ["@electron-forge/cli@8.1.2", "", { "dependencies": { "@electron-forge/core": "8.1.2", "@electron-forge/core-utils": "8.1.2", "@electron-forge/shared-types": "8.1.2", "@electron/get": "^5.1.0", "commander": "^11.1.0", "debug": "^4.3.1", "listr2": "^11.1.0", "semver": "^7.2.1" }, "bin": { "electron-forge": "dist/electron-forge.js", "electron-forge-vscode-nix": "script/vscode.sh", "electron-forge-vscode-win": "script/vscode.cmd" } }, "sha512-wi/tnfFTSnwi+P433zB7woXjski5erQ2ogwC7ayAWhtSSqYoprkDz+sK6jzutgC1nV67YTM0qKqOySwdOwrNhg=="],
 
-    "@electron-forge/core": ["@electron-forge/core@8.1.1", "", { "dependencies": { "@electron-forge/core-utils": "8.1.1", "@electron-forge/maker-base": "8.1.1", "@electron-forge/multi-logger": "8.1.1", "@electron-forge/plugin-base": "8.1.1", "@electron-forge/publisher-base": "8.1.1", "@electron-forge/shared-types": "8.1.1", "@electron-forge/tracer": "8.1.1", "@electron/get": "^5.1.0", "@electron/packager": "^20.3.0", "debug": "^4.3.1", "graceful-fs": "^4.2.11", "jiti": "^2.4.2", "listr2": "^11.1.0", "semver": "^7.2.1" } }, "sha512-wq94/a34T0IKCEKa7m7OhXEppSOMjYvcVUjaMOe6a2plMCW9A3x9awJ1GZRGJ7YytQi1VEEJ1mVwfrRT1kRbJg=="],
+    "@electron-forge/core": ["@electron-forge/core@8.1.2", "", { "dependencies": { "@electron-forge/core-utils": "8.1.2", "@electron-forge/maker-base": "8.1.2", "@electron-forge/multi-logger": "8.1.2", "@electron-forge/plugin-base": "8.1.2", "@electron-forge/publisher-base": "8.1.2", "@electron-forge/shared-types": "8.1.2", "@electron-forge/tracer": "8.1.2", "@electron/get": "^5.1.0", "@electron/packager": "^20.3.0", "debug": "^4.3.1", "graceful-fs": "^4.2.11", "jiti": "^2.4.2", "listr2": "^11.1.0", "semver": "^7.2.1" } }, "sha512-40w0MHx7UH7/9WhSC45WbqYhw15kqJPRfxxJ4A5GwTCSlx4AtPRd8nVsJ1IFfUdTRl4D+mQyp96qFvr0OnyBWA=="],
 
-    "@electron-forge/core-utils": ["@electron-forge/core-utils@8.1.1", "", { "dependencies": { "@electron-forge/shared-types": "8.1.1", "@electron/rebuild": "^4.2.0", "@malept/cross-spawn-promise": "^2.0.0", "debug": "^4.3.1", "graceful-fs": "^4.2.11", "semver": "^7.2.1" } }, "sha512-JM+lIrEtiihtUfG5tLYOsxdBGmIublyhDYFibMHGzRMVtNuUZTt29hqO+rWtmpddIbRPjlhFF77zYuxvwYhQ9g=="],
+    "@electron-forge/core-utils": ["@electron-forge/core-utils@8.1.2", "", { "dependencies": { "@electron-forge/shared-types": "8.1.2", "@electron/rebuild": "^4.2.0", "@malept/cross-spawn-promise": "^2.0.0", "debug": "^4.3.1", "graceful-fs": "^4.2.11", "semver": "^7.2.1" } }, "sha512-V20G+AwnoW85EQWTBXuUoEUD3/cHuUUK6mmgv8CEcWYfhZNEhz8OuTC/KBiiRlWln7xd+oIZsMw1IvnOo7v0mQ=="],
 
     "@electron-forge/maker-base": ["@electron-forge/maker-base@8.1.1", "", { "dependencies": { "@electron-forge/shared-types": "8.1.1", "which": "^6.0.0" } }, "sha512-ZrHtg+KHq7PxZgEkB32vO4yATN2QogOYS8Ii3SrRAmW97b+WNoOWCJINF7FrmF+64F4W2HDYrjg7ezEzcGyC8g=="],
 
@@ -3211,6 +3211,28 @@
 
     "@earendil-works/pi-ai/openai": ["openai@7.59.0", "", { "peerDependencies": { "@aws-sdk/credential-provider-node": ">=3.972.0 <4", "@smithy/hash-node": ">=4.3.0 <5", "@smithy/signature-v4": ">=5.4.0 <6", "google-auth-library": ">=9.15.1 <12", "undici": ">=5 <9", "ws": "^8.21.0", "zod": "^3.25 || ^4.0" }, "optionalPeers": ["@aws-sdk/credential-provider-node", "@smithy/hash-node", "@smithy/signature-v4", "google-auth-library", "undici", "ws", "zod"] }, "sha512-wPYKJkLPFEdNJ2tThSg4jE1Ptsv4X3u8g8LIvu0Qz/UIhsKeCzl73rl48PtQsDVrJL/ku0liXOsbyd2TsRsPJw=="],
 
+    "@electron-forge/cli/@electron-forge/shared-types": ["@electron-forge/shared-types@8.1.2", "", { "dependencies": { "@electron-forge/multi-logger": "8.1.2", "@electron-forge/tracer": "8.1.2", "@electron/packager": "^20.3.0", "@electron/rebuild": "^4.2.0", "listr2": "^11.1.0" } }, "sha512-BCdhmSgV6PH9EFoTsAuC8ptUa6Ymt1Inx4aOpV5NaCL7YwUOiD3yFuFxboO/LUYyjTj7mwEbPSp9E30TwSqU5g=="],
+
+    "@electron-forge/core/@electron-forge/maker-base": ["@electron-forge/maker-base@8.1.2", "", { "dependencies": { "@electron-forge/shared-types": "8.1.2", "which": "^6.0.0" } }, "sha512-wvqm/wvDR/cWzBXNA6wyxV3XTE35fKavgV6xeGywaP0sZUvl1plEBrIQetJNQcOO5W6u2aydBWYPrms17DiGdA=="],
+
+    "@electron-forge/core/@electron-forge/multi-logger": ["@electron-forge/multi-logger@8.1.2", "", { "dependencies": { "debug": "^4.3.1", "ink": "^7.1.1", "react": "^19.2.0", "string-width": "^8.2.0", "wrap-ansi": "^10.0.0" } }, "sha512-7uHaPRyzWSI5sdfIXhOr4dvCYEXNVI1wztb4Xb3n57GU2kzv5AAQ+fil+rv379YoFaK1woMxkmN3Mkiw7139wg=="],
+
+    "@electron-forge/core/@electron-forge/plugin-base": ["@electron-forge/plugin-base@8.1.2", "", { "dependencies": { "@electron-forge/shared-types": "8.1.2" } }, "sha512-Y+hrq5n5++LKPYHHmASh2DmwVcDqv3yAsEyw44yCiKhpXVBvpGYDy/QYwU2ZiP5daER8BM5YOTQE/Itwel0t9w=="],
+
+    "@electron-forge/core/@electron-forge/publisher-base": ["@electron-forge/publisher-base@8.1.2", "", { "dependencies": { "@electron-forge/shared-types": "8.1.2" } }, "sha512-AeW+O5U7KX9g+cBZAhMOXJIWYN98u303bcSKnL1eKj6/hv+qSgDJ+Dhuu7aPQ/vEe4jrwdWETuB/cLnGu7pp2A=="],
+
+    "@electron-forge/core/@electron-forge/shared-types": ["@electron-forge/shared-types@8.1.2", "", { "dependencies": { "@electron-forge/multi-logger": "8.1.2", "@electron-forge/tracer": "8.1.2", "@electron/packager": "^20.3.0", "@electron/rebuild": "^4.2.0", "listr2": "^11.1.0" } }, "sha512-BCdhmSgV6PH9EFoTsAuC8ptUa6Ymt1Inx4aOpV5NaCL7YwUOiD3yFuFxboO/LUYyjTj7mwEbPSp9E30TwSqU5g=="],
+
+    "@electron-forge/core/@electron-forge/tracer": ["@electron-forge/tracer@8.1.2", "", { "dependencies": { "chrome-trace-event": "^1.0.3" } }, "sha512-BiBaiVL8Sy1W1XP2yupLelNYVkR866WHoQDiHpo9GLfJ8JBvwEs11SFV6DRuWxudmyg2P6QlC40x8qIGPxTI5g=="],
+
+    "@electron-forge/core-utils/@electron-forge/shared-types": ["@electron-forge/shared-types@8.1.2", "", { "dependencies": { "@electron-forge/multi-logger": "8.1.2", "@electron-forge/tracer": "8.1.2", "@electron/packager": "^20.3.0", "@electron/rebuild": "^4.2.0", "listr2": "^11.1.0" } }, "sha512-BCdhmSgV6PH9EFoTsAuC8ptUa6Ymt1Inx4aOpV5NaCL7YwUOiD3yFuFxboO/LUYyjTj7mwEbPSp9E30TwSqU5g=="],
+
+    "@electron-forge/maker-squirrel/@electron-forge/core-utils": ["@electron-forge/core-utils@8.1.1", "", { "dependencies": { "@electron-forge/shared-types": "8.1.1", "@electron/rebuild": "^4.2.0", "@malept/cross-spawn-promise": "^2.0.0", "debug": "^4.3.1", "graceful-fs": "^4.2.11", "semver": "^7.2.1" } }, "sha512-JM+lIrEtiihtUfG5tLYOsxdBGmIublyhDYFibMHGzRMVtNuUZTt29hqO+rWtmpddIbRPjlhFF77zYuxvwYhQ9g=="],
+
+    "@electron-forge/maker-zip/@electron-forge/core-utils": ["@electron-forge/core-utils@8.1.1", "", { "dependencies": { "@electron-forge/shared-types": "8.1.1", "@electron/rebuild": "^4.2.0", "@malept/cross-spawn-promise": "^2.0.0", "debug": "^4.3.1", "graceful-fs": "^4.2.11", "semver": "^7.2.1" } }, "sha512-JM+lIrEtiihtUfG5tLYOsxdBGmIublyhDYFibMHGzRMVtNuUZTt29hqO+rWtmpddIbRPjlhFF77zYuxvwYhQ9g=="],
+
+    "@electron-forge/plugin-vite/@electron-forge/core-utils": ["@electron-forge/core-utils@8.1.1", "", { "dependencies": { "@electron-forge/shared-types": "8.1.1", "@electron/rebuild": "^4.2.0", "@malept/cross-spawn-promise": "^2.0.0", "debug": "^4.3.1", "graceful-fs": "^4.2.11", "semver": "^7.2.1" } }, "sha512-JM+lIrEtiihtUfG5tLYOsxdBGmIublyhDYFibMHGzRMVtNuUZTt29hqO+rWtmpddIbRPjlhFF77zYuxvwYhQ9g=="],
+
     "@electron/asar/commander": ["commander@5.1.0", "", {}, "sha512-P0CysNDQ7rtVw4QIQtm+MRxV66vKFSvlsQvGYXZWR3qFU0jlMKHZZZgw8e+8DSah4UDKMqnknRDQz+xuQXQ/Zg=="],
 
     "@electron/asar/minimatch": ["minimatch@3.1.5", "", { "dependencies": { "brace-expansion": "^1.1.7" } }, "sha512-VgjWUsnnT6n+NUk6eZq77zeFdpW2LWDzP6zFGrCbHXiYNul5Dzqk2HHQ5uFH2DNW5Xbp8+jVzaeNt94ssEEl4w=="],
@@ -4038,6 +4060,14 @@
     "@dotenvx/dotenvx/open/define-lazy-prop": ["define-lazy-prop@2.0.0", "", {}, "sha512-Ds09qNh8yw3khSjiJjiUInaGX9xlqZDY7JVryGxdxV7NPeuqQfplOpQ66yJFZut3jLa5zOwkXw1g9EI2uKh4Og=="],
 
     "@dotenvx/dotenvx/which/isexe": ["isexe@3.1.5", "", {}, "sha512-6B3tLtFqtQS4ekarvLVMZ+X+VlvQekbe4taUkf/rhVO3d/h0M2rfARm/pXLcPEsjjMsFgrFgSrhQIxcSVrBz8w=="],
+
+    "@electron-forge/cli/@electron-forge/shared-types/@electron-forge/multi-logger": ["@electron-forge/multi-logger@8.1.2", "", { "dependencies": { "debug": "^4.3.1", "ink": "^7.1.1", "react": "^19.2.0", "string-width": "^8.2.0", "wrap-ansi": "^10.0.0" } }, "sha512-7uHaPRyzWSI5sdfIXhOr4dvCYEXNVI1wztb4Xb3n57GU2kzv5AAQ+fil+rv379YoFaK1woMxkmN3Mkiw7139wg=="],
+
+    "@electron-forge/cli/@electron-forge/shared-types/@electron-forge/tracer": ["@electron-forge/tracer@8.1.2", "", { "dependencies": { "chrome-trace-event": "^1.0.3" } }, "sha512-BiBaiVL8Sy1W1XP2yupLelNYVkR866WHoQDiHpo9GLfJ8JBvwEs11SFV6DRuWxudmyg2P6QlC40x8qIGPxTI5g=="],
+
+    "@electron-forge/core-utils/@electron-forge/shared-types/@electron-forge/multi-logger": ["@electron-forge/multi-logger@8.1.2", "", { "dependencies": { "debug": "^4.3.1", "ink": "^7.1.1", "react": "^19.2.0", "string-width": "^8.2.0", "wrap-ansi": "^10.0.0" } }, "sha512-7uHaPRyzWSI5sdfIXhOr4dvCYEXNVI1wztb4Xb3n57GU2kzv5AAQ+fil+rv379YoFaK1woMxkmN3Mkiw7139wg=="],
+
+    "@electron-forge/core-utils/@electron-forge/shared-types/@electron-forge/tracer": ["@electron-forge/tracer@8.1.2", "", { "dependencies": { "chrome-trace-event": "^1.0.3" } }, "sha512-BiBaiVL8Sy1W1XP2yupLelNYVkR866WHoQDiHpo9GLfJ8JBvwEs11SFV6DRuWxudmyg2P6QlC40x8qIGPxTI5g=="],
 
     "@electron/asar/minimatch/brace-expansion": ["brace-expansion@1.1.22", "", { "dependencies": { "balanced-match": "^1.0.0", "concat-map": "0.0.1" } }, "sha512-CKLDTuSsN0+r1ThM0WkzzBI7dnPI6xEGfa/JnVYIK9JNBA1N1NyPwXVHor//NKD/y3sDxp764sZdLhFK7pH8XQ=="],
 
