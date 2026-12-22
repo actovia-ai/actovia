@@ -1,4 +1,5 @@
 import { TOOL_NAMES } from '@actovia/shared/constants/tool-names'
+import { FOLLOW_UP_PROMPT } from '@main/lib/ai/interactive-blocks-prompt'
 import { PM_SYSTEM_PROMPT } from '@main/lib/ai/philharmonic/pm-prompt'
 import { getSystemPrompt } from '@main/lib/ai/prompts'
 import { RESPONSE_FORMAT_PROMPT } from '@main/lib/ai/response-format-prompt'
@@ -19,7 +20,8 @@ describe('getSystemPrompt', () => {
     expect(prompt).toContain('<interactive_blocks>')
     expect(prompt).toContain('create_artifact')
     expect(getSystemPrompt({ interactiveUI: 8 })).toContain('<RadioGroup')
-    expect(getSystemPrompt({ interactiveUI: 9 })).not.toContain(
+    expect(getSystemPrompt({ interactiveUI: 9 })).toContain('clamp(x,low,high)')
+    expect(getSystemPrompt({ interactiveUI: 10 })).not.toContain(
       '<interactive_ui>'
     )
   })
@@ -129,6 +131,18 @@ describe('getSystemPrompt', () => {
     expect(chat).toContain('<chat_format_details>')
     expect(PM_SYSTEM_PROMPT).not.toContain('<chat_format_details>')
     expect(PM_SYSTEM_PROMPT).not.toContain('<interactive_blocks>')
+  })
+
+  it('gives follow-ups the grounded personal facts and prose rules when supported', () => {
+    const prompt = getSystemPrompt({ followUps: true })
+    expect(prompt).toContain(FOLLOW_UP_PROMPT)
+    expect(prompt).toContain(
+      "A remembered home city does not establish a trip's departure city"
+    )
+    expect(prompt).toContain('"Day 2: 长城", "地铁, 公交"')
+    expect(getSystemPrompt({ followUps: false })).not.toContain(
+      FOLLOW_UP_PROMPT
+    )
   })
 
   it('explains every built-in tool by its wire name, so a new tool cannot go unmentioned', () => {

@@ -1,4 +1,5 @@
 import { MODEL_METADATA_FALLBACK } from '../resolve-model'
+import { ModelListError } from './error'
 import type { ListModelsFn, NormalizedModel } from './types'
 
 interface OpenAiModel {
@@ -23,10 +24,7 @@ export const listOpenAiModels: ListModelsFn = async ({ apiKey, baseUrl }) => {
     headers: { Authorization: `Bearer ${apiKey}` }
   })
 
-  if (!response.ok) {
-    const body = await response.text()
-    throw new Error(`OpenAI list-models failed (${response.status}): ${body}`)
-  }
+  if (!response.ok) throw await ModelListError.from(response)
 
   const { data } = (await response.json()) as { data: OpenAiModel[] }
 

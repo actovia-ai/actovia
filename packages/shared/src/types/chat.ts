@@ -1,3 +1,4 @@
+import type { CompiledMarkupFence } from '@actovia-ai/interactive-ui'
 import type {
   AssistantMessage,
   ImageContent,
@@ -60,6 +61,9 @@ export type ChatAssistantMessage = AssistantMessage & {
    * UI can show an accurate "Worked for X seconds" without relying on message
    * timestamps (which mark stream start, not end). */
   durationMs?: number
+  /** Server-compiled UI for this message snapshot. Older servers and stored
+   * transcripts omit this optional wire-only field. */
+  compiledInteractiveUI?: CompiledMarkupFence[]
 }
 export type ChatToolResultMessage = ToolResultMessage & {
   id: string
@@ -215,6 +219,8 @@ export interface TimelineStep {
   // monospace block below `text` instead of inline — keeps the timeline row
   // compact while still showing the full command.
   codeArgument?: string
+  /** Full image generation prompt, visible in the expanded timeline. */
+  imagePrompt?: string
   /**
    * A call's id; and, for a tool whose result folds into the timeline
    * (`FOLDED_TOOL_NAMES`), that result once it arrived — drawn under the
@@ -241,7 +247,12 @@ export interface RunError {
  * grows in place.
  */
 export type TurnBlock =
-  | { kind: 'text'; key: string; text: string }
+  | {
+      kind: 'text'
+      key: string
+      text: string
+      compiledInteractiveUI?: CompiledMarkupFence[]
+    }
   | {
       kind: 'tool'
       /** The call's id. */

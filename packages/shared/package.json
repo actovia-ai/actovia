@@ -81,6 +81,7 @@
   },
   "dependencies": {
     "@actovia-ai/brave-search": "workspace:*",
+    "@actovia-ai/interactive-ui": "workspace:*",
     "@actovia-ai/secret-detect": "workspace:*"
   }
 }

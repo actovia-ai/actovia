@@ -76,7 +76,7 @@ describe('discover namespace braveKeyHint renders correctly via Trans', () => {
       )
     )
     expect(html).toBe(
-      'Discover needs a Brave Search API key. <button type="button" class="text-foreground underline underline-offset-4">Add one under Built-in Tools</button>.'
+      'Discover needs a Brave Search API key. <button type="button" class="text-primary-ink">Add one under Built-in Tools</button>.'
     )
   })
 })

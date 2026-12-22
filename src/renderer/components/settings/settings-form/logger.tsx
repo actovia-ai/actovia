@@ -426,7 +426,7 @@ export function Logger() {
         <InputGroupInput
           ref={searchRef}
           data-testid={TEST_IDS.logger.searchInput}
-          className="text-ui font-mono"
+          className="text-ui"
           placeholder={t('logger.filters.searchPlaceholder')}
           value={query}
           spellCheck={false}

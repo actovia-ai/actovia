@@ -197,6 +197,20 @@
       "when": 1797595002463,
       "tag": "0027_memory_references",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797965697098,
+      "tag": "0028_memory_detail_evidence",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797966794245,
+      "tag": "0029_memory_source_evidence",
+      "breakpoints": true
     }
   ]
 }

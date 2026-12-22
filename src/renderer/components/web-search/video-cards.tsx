@@ -31,10 +31,14 @@ export function VideoCards({ videos }: { videos: GalleryVideo[] }) {
 export function VideoCard({
   video,
   className,
+  thumbnailClassName,
+  onThumbnailDimensions,
   thumbnailOnly = false
 }: {
   video: Omit<GalleryVideo, 'thumbnailUrl'> & { thumbnailUrl?: string }
   className?: string
+  thumbnailClassName?: string
+  onThumbnailDimensions?: (width: number, height: number) => void
   thumbnailOnly?: boolean
 }) {
   const { t } = useTranslation('webSearch')
@@ -48,11 +52,18 @@ export function VideoCard({
       data-testid={TEST_IDS.video.card}
       className={cn('group/video block min-w-0', className)}
     >
-      <div className="bg-muted relative aspect-video overflow-hidden rounded-xl">
+      <div
+        className={cn(
+          'bg-muted relative aspect-video overflow-hidden rounded-xl',
+          thumbnailClassName
+        )}
+      >
         {video.thumbnailUrl && (
           <LazyLoadImage
+            key={video.thumbnailUrl}
             src={video.thumbnailUrl}
             alt=""
+            onDimensions={onThumbnailDimensions}
             referrerPolicy="no-referrer"
             className="size-full"
           />

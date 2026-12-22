@@ -278,6 +278,18 @@ describe('POST /api/v1/chat', () => {
     )
   })
 
+  it('negotiates pure functions with the new capability', async () => {
+    const response = await postChat({
+      interactiveUI: 3,
+      interactiveUIData: true,
+      interactiveUIFunctions: true
+    })
+    await response.text()
+    expect(getSystemPrompt).toHaveBeenCalledWith(
+      expect.objectContaining({ interactiveUI: 9 })
+    )
+  })
+
   it('negotiates layers and freeform illustrations for clients that can render both', async () => {
     const response = await postChat({
       interactiveUI: 3,

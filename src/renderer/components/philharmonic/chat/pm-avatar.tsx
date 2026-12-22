@@ -1,25 +1,68 @@
-import { HUE_NAMES, pickHue } from '../lib/hue'
+import { lazy, type ReactNode, Suspense } from 'react'
 
-const colors = [
-  '#a78bfa',
-  '#54bba4',
-  '#ef925f',
-  '#609aee',
-  '#e883ad',
-  '#e5b34c',
-  '#8f9deb',
-  '#7bb673'
-]
+import honey from '@/assets/images/pm-avatars/honey.png'
+import lilac from '@/assets/images/pm-avatars/lilac.png'
+import mint from '@/assets/images/pm-avatars/mint.png'
+import peach from '@/assets/images/pm-avatars/peach.png'
+import periwinkle from '@/assets/images/pm-avatars/periwinkle.png'
+import rose from '@/assets/images/pm-avatars/rose.png'
+import sage from '@/assets/images/pm-avatars/sage.png'
+import sky from '@/assets/images/pm-avatars/sky.png'
+import { useReducedMotion } from '@/lib/reduced-motion'
 
-/** Compact Ody silhouettes. The group icon stores the choice so every client uses the same PM identity. */
+import { HUE_NAMES, type HueName, pickHue } from '../lib/hue'
+import type { PmAvatarMotion } from './animated-pm-avatar'
+
+const AnimatedPmAvatar = lazy(() => import('./animated-pm-avatar'))
+
+const avatars = {
+  lilac,
+  mint,
+  peach,
+  sky,
+  rose,
+  honey,
+  periwinkle,
+  sage
+} satisfies Record<HueName, string>
+
+function LivePmAvatar({
+  hue,
+  size,
+  motion,
+  still
+}: {
+  hue: HueName
+  size: number
+  motion: PmAvatarMotion
+  still: ReactNode
+}) {
+  const reducedMotion = useReducedMotion()
+  if (reducedMotion) return still
+  return (
+    <Suspense fallback={still}>
+      <AnimatedPmAvatar
+        key={`${hue}:${size}`}
+        hue={hue}
+        size={size}
+        motion={motion}
+        still={still}
+      />
+    </Suspense>
+  )
+}
+
+/** Ody's stored icon selects the same PM identity for both still and live avatars. */
 export function PmAvatar({
   seed,
   icon,
-  size = 32
+  size = 32,
+  motion
 }: {
   seed: string
   icon?: string | null
   size?: number
+  motion?: PmAvatarMotion
 }) {
   if (icon && !icon.startsWith('ody:'))
     return (
@@ -33,30 +76,21 @@ export function PmAvatar({
     )
   const chosen = icon?.slice(4)
   const hue = HUE_NAMES.find((name) => name === chosen) ?? pickHue(seed)
-  return (
-    <svg
+  const still = (
+    <img
+      src={avatars[hue]}
+      alt=""
       width={size}
       height={size}
       style={{ width: size, height: size }}
-      viewBox="0 0 64 64"
-      aria-hidden
-      className="shrink-0"
-    >
-      <path
-        d="M6 52C6 24 15 5 32 5S58 24 58 52Q58 58 52 58H12Q6 58 6 52Z"
-        fill={colors[HUE_NAMES.indexOf(hue)]}
-      />
-      <g fill="#1b1b1f">
-        <rect x="33" y="25" width="6" height="13" rx="3" />
-        <rect x="45" y="25" width="6" height="13" rx="3" />
-      </g>
-      <path
-        d="M38 45q4 4 8 0"
-        fill="none"
-        stroke="#1b1b1f"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-    </svg>
+      aria-hidden="true"
+      draggable={false}
+      className="shrink-0 select-none"
+    />
+  )
+  return motion ? (
+    <LivePmAvatar hue={hue} size={size} motion={motion} still={still} />
+  ) : (
+    still
   )
 }

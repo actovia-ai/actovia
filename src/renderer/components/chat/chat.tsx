@@ -115,6 +115,7 @@ export function Chat({
       interactiveUIComposition: true,
       interactiveUILayers: true,
       interactiveUIData: true,
+      interactiveUIFunctions: true,
       interactiveUIIllustrations: true,
       followUps: true,
       advancedTools: getAdvancedTools(),

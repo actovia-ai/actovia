@@ -95,6 +95,7 @@
     "agent-desktop": "1.4.1",
     "asn1js": "^4.1.0",
     "border-beam": "^1.4.1",
+    "bot-avatars": "0.2.2",
     "cheerio": "^1.2.0",
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",

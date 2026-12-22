@@ -1,4 +1,5 @@
 import { MODEL_METADATA_FALLBACK } from '../resolve-model'
+import { ModelListError } from './error'
 import type { ListModelsFn, NormalizedModel } from './types'
 
 interface XaiModel {
@@ -12,10 +13,7 @@ export const listXaiModels: ListModelsFn = async ({ apiKey, baseUrl }) => {
     headers: { Authorization: `Bearer ${apiKey}` }
   })
 
-  if (!response.ok) {
-    const body = await response.text()
-    throw new Error(`xAI list-models failed (${response.status}): ${body}`)
-  }
+  if (!response.ok) throw await ModelListError.from(response)
 
   const { data } = (await response.json()) as { data: XaiModel[] }
 

@@ -12,9 +12,15 @@ import { Hono } from 'hono'
 
 import { assertProjectsDirAllowed } from '../../agents/projects-dir'
 import { listModelsByProvider } from '../../ai/providers/list-models'
+import {
+  ModelListError,
+  modelListErrorMessage
+} from '../../ai/providers/list-models/error'
 import { getAllMcpServers } from '../../db/mcp-queries'
 import { getSettings, updateSettings } from '../../db/queries'
 import { Settings as DBSettings } from '../../db/schema'
+import { logger } from '../../logger'
+import { stackFramesOf } from '../../logger/record'
 import { isPresenceToken, PRESENCE_HEADER } from '../../presence'
 import { looksLikeMask, maskSettings, normalizeBaseUrl } from '../../secrets'
 import { pendingMovedSecrets } from '../../secrets/moved'
@@ -210,9 +216,21 @@ settingsRouter.post('/models', async (c) => {
     })
     return successResponse(c, { models })
   } catch (error) {
+    logger.error('settings', 'Model list refresh failed', {
+      provider,
+      ...(error instanceof ModelListError
+        ? {
+            status: error.status,
+            requestId: error.requestId,
+            providerCode: error.providerCode
+          }
+        : {}),
+      'exception.type': error instanceof Error ? error.name : 'UnknownError',
+      'exception.stacktrace': stackFramesOf(error)
+    })
     throw new ValidationError(
       ErrorCode.VALIDATION_FAILED,
-      error instanceof Error ? error.message : 'Failed to fetch model list'
+      modelListErrorMessage(error)
     )
   }
 })

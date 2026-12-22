@@ -1,3 +1,4 @@
+import { ModelListError } from './error'
 import type { ListModelsFn, NormalizedModel } from './types'
 
 interface GoogleModel {
@@ -12,10 +13,7 @@ export const listGoogleModels: ListModelsFn = async ({ apiKey, baseUrl }) => {
   const base = baseUrl ?? 'https://generativelanguage.googleapis.com/v1beta'
   const response = await fetch(`${base}/models?key=${apiKey}`)
 
-  if (!response.ok) {
-    const body = await response.text()
-    throw new Error(`Google list-models failed (${response.status}): ${body}`)
-  }
+  if (!response.ok) throw await ModelListError.from(response)
 
   const { models } = (await response.json()) as { models: GoogleModel[] }
 

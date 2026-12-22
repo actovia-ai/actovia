@@ -165,6 +165,50 @@ describe('runAgent — tool diagnostics', () => {
       }
     )
   })
+
+  it('logs a memory tool validation failure even though execution never began', async () => {
+    const faux = registerFauxProvider()
+    faux.setResponses([
+      fauxAssistantMessage([
+        fauxToolCall(
+          'update_memory',
+          { unrelated: 'private memory text' },
+          { id: 'memory-call' }
+        )
+      ]),
+      fauxAssistantMessage([fauxText('Could not update memory')])
+    ])
+    const run = input(faux.getModel())
+    const execute = vi.fn()
+    run.tools = [
+      {
+        name: 'update_memory',
+        label: 'Memory',
+        description: 'test',
+        parameters: Type.Object({ instruction: Type.String() }),
+        execute
+      }
+    ]
+    const events = await collect(runAgent(run))
+    expect(execute).not.toHaveBeenCalled()
+    expect(events.find((event) => event.type === 'tool_end')).toMatchObject({
+      message: { toolName: 'update_memory', isError: true }
+    })
+    expect(error).toHaveBeenCalledWith(
+      'memory',
+      'Memory tool could not start',
+      {
+        chatId: CHAT_ID,
+        runId: RUN_ID,
+        toolName: 'update_memory',
+        toolCallId: 'memory-call',
+        reason: 'invalid_arguments'
+      }
+    )
+    expect(JSON.stringify(error.mock.calls)).not.toContain(
+      'private memory text'
+    )
+  })
 })
 
 describe('runAgent — a throw inside the kernel', () => {

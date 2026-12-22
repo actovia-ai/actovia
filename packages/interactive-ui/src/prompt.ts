@@ -9,6 +9,7 @@ import {
 import {
   COMPOSE_UI_VERSION,
   DATA_UI_VERSION,
+  FUNCTIONS_UI_VERSION,
   ICON_UI_VERSION,
   LAYERS_UI_VERSION,
   MARKUP_ICON_NAMES,
@@ -135,7 +136,7 @@ ${fence}
 function mediaUIExtensions(version: number) {
   return `Media, diagrams, and local quizzes
 - Use web_search with media="images", "videos", or "all" when an actual image or video would help. Search media appear in the reply only when placed in a version ${version} ${INTERACTIVE_UI_FENCE} block as <Media ref="the mediaRef returned by the tool" />. When the user asks for pictures or videos, include suitable results for each requested type if the search returned them. Place each result once alongside the text it supports. The host resolves its thumbnail, title and source or watch link. Never emit search media as Markdown images or raw URLs, generate a media URL, or reuse an ID from an example or prior turn.
-- Media accepts alt, size="compact|full", ratio="square|landscape|portrait" and fit="cover|contain". A compact Media beside a Stack of Heading and Text makes one captioned item. Let the caption state what to look at or why the source helps. A standalone video links to the source and already shows its title, so add prose only when it gives the reader new context. In a Grid, combine full Media and captions, diagrams, or controls as needed. Use contain if cropping would hide the relevant detail.
+- Media accepts alt, size="compact|full", and ratio="square|landscape|portrait". The host automatically chooses landscape, portrait or square from media dimensions and uses matching sizes for compact images and videos. When equally relevant results are available, prefer upright portraits of individual people and wider pictures of scenery, groups or scenes. Omit ratio normally; set it only for an intentional fixed frame. Images fill their frames, cropping as needed. A compact Media beside a Stack of Heading and Text makes one captioned item. Let the caption state what to look at or why the source helps. A standalone video links to the source and already shows its title, so add prose only when it gives the reader new context. In a Grid, combine full Media and captions, diagrams, or controls as needed.
 - Inside a Diagram, <Path d="M 10 20 L 40 20" /> adds standard SVG path geometry. It accepts optional fill="none|solid" and tone. Compose it with the other drawing primitives. Use numeric geometry only.
 - Put a box's label in <Rect x="..." y="..." width="..." height="..." text="..." detail="..." /> so the renderer wraps and centers it inside the box. detail is optional. Allow at least 48 units of height for a title and detail and more if either wraps. Use standalone Label for free annotations only. Its x is the horizontal anchor (middle by default; optional anchor="start|middle|end") and y is the vertical center. Leave space for 14-unit text and check that annotations sit clear of nearby edges at narrow widths.
 - For a scored practice exercise with one correct choice per question, use Quiz as a local form. Give it localized title, submit, retry, progress, score, correct and incorrect labels. Add 1–8 Question children, each with text and an explanation that identifies why the right answer works. Omit question numbers because the renderer adds them. Each Question takes 2–6 distinct Option children with text and exactly one correct="true". The UI reveals results only on submission. Avoid giving away answers elsewhere in the response. Use actovia-ask when the assistant needs to receive a decision.
@@ -145,7 +146,7 @@ Illustrative mixed layout. Use only media references actually returned for the u
 ${fence}${INTERACTIVE_UI_FENCE}
 <UI version="${version}">
   <Row gap="medium">
-    <Media ref="m-1234567890-1" size="compact" ratio="square" />
+    <Media ref="m-1234567890-1" size="compact" />
     <Stack gap="small">
       <Heading text="Side-pull brake" />
       <Text text="The two arms move together when the cable is pulled." />
@@ -336,20 +337,66 @@ const rowsAttribute = JSON.stringify(retrievalRows)
   .replaceAll('<', '&lt;')
   .replaceAll('>', '&gt;')
 
-export const DATA_UI_PROMPT = buildMarkupPrompt(
-  DATA_UI_VERSION,
-  `${layerExtensions(DATA_UI_VERSION)}
+function dataUIPrompt(version: number) {
+  return `<interactive_ui>
+Compose useful inline visuals and local controls as part of the answer, even when the user does not explicitly request them. Choose the simplest representation that explains the subject: prose for simple answers, tables for exact lookup, zero-based bars for comparison, lines for trends, and diagrams for relationships. Use verified data or label estimates and cite sources nearby. Avoid repeating headings, values or explanations across prose and visuals. Honor the requested format.
+Use a standalone unindented ${INTERACTIVE_UI_FENCE} fence with <UI version="${version}">…</UI>. Multiple fences are allowed; controls and their results must share a fence. Use only the tags and double-quoted attributes below. Escape &, ", <, > as &amp;, &quot;, &lt;, &gt;. Use at most 96 tags and eight levels of nesting. Text belongs in attributes. Use localized labels, short text and a layout that works in a 320-unit column.
+Never call image_generation for Interactive UI. Use Diagram for static visuals and follow any separate inline illustration instructions. Use create_artifact for executable software, complex simulations or external behavior. State stays local to the fence. Use actovia-ask if the assistant needs an answer.
 
-V8 data-driven local interaction
-- <RadioGroup label="…" bind="strategy" default="1"> uses the same two to eight numeric Choice children as Select, for mutually exclusive options visible together.
-- Declare a small flat table as a self-closing root child <Data name="records" rows="JSON array" />. Encode JSON quotes as &quot; and use the usual XML entities for &amp;, &lt;, &gt;. A table has 1–24 rows, identical fields in every row, up to 12 lowercase field names per row, finite numeric or short string values. Use verified data, or clearly label illustrative data. Data is local to this fence and never fetched on control change.
-- <List name="results" data="records" where="row_date &gt;= since" sort="row_score" order="desc" limit="k" empty="No matches">…</List> repeats its display-only children for each matching row, in stable sorted order, capped at 12 visible rows. Where, sort, order, limit and empty are optional. Use row_FIELD for numeric fields in expressions and {{row_FIELD}} in text attributes inside the List. The runtime supplies row_rank (one-based) after sorting and truncation; do not include a rank column in Data. List Text nodes render plain text, including bound values; cite evidence in adjacent prose. No nested lists or inputs inside a list template. Each List has its own unique name; any Status reads its final, filtered and truncated rows.
-- <Status label="…" list="results" any="row_evidence == 1" present="Evidence found" missing="Evidence missing" /> shows whether any displayed row satisfies the predicate. Use localized present/missing labels for accessibility.
-- <Progress label="Similarity" value="row_score" max="1" /> is a bounded progress bar. Metric and Point still accept numeric arithmetic. In V8, showIf, where and any also support comparisons (==, !=, &lt;, &lt;=, &gt;, &gt;=), conjunction (&amp;&amp;), disjunction (||), negation (!) and parentheses; use XML entities in attributes. Nonzero means true. Inputs, predicates and data bindings are local; there are no functions, scripts, external queries, or arbitrary actions.
-- For dynamic ranking, compute scores with arithmetic, filter and sort with List, then inspect the same result with Status. Do not simulate actual retrieval or imply that changing the controls queries the server; an illustrative playground must identify its data as preset.
+Component catalog (attributes following ? are optional)
+- Card (?title), Stack, Row, Grid, Details (label). Stack, Row and Grid accept ?gap="small|medium|large"; Grid accepts ?columns="2|3". These contain other components. Use cards sparingly; align and group related content. Details holds secondary explanations.
+- Heading (text), Text (text), Divider, Icon (name, ?size="small|medium|large", ?tone, ?label) are self-closing. Text supports brief Markdown and 【N-source】 citations. ${
+    version >= FUNCTIONS_UI_VERSION
+      ? 'Icon names can be any Hugeicons Free export (e.g. Rocket01Icon, GitBranchIcon, CloudDownloadIcon) or its kebab-case equivalent, including common aliases such as plane, check, clock and map-pin. Prefer exact export names. The host resolves these names to library glyphs; use a short accessible label if the icon conveys information on its own.'
+      : 'Icon names: ' + MARKUP_ICON_NAMES.join(', ') + '.'
+  }
+- Media (ref, ?alt, ?size="compact|full", ?ratio="square|landscape|portrait") is self-closing. Use web_search with media="images", "videos" or "all" for real subjects. Use the exact mediaRef from this run, once per result. When users request media, include suitable results for every requested type. The host supplies thumbnails, links and automatically matches the frame to the media dimensions. Prefer upright individual portraits and wider scene or group photos when equally relevant results are available. Omit ratio unless an intentional fixed frame is needed. For illustrated text use a Row with compact Media and a Stack containing Heading and Text. No invented IDs, raw media URLs or Markdown images.
+- Slider (label, bind, min, max, step, default, ?suffix), Toggle (label, bind, default="0|1"), Select or RadioGroup (label, bind, default) containing 2–8 distinct <Choice label="…" value="number" />. Bind names are lowercase letters, digits, underscores, start with a letter, and are unique; never start with row_. Defaults must lie on the slider's step grid or match a choice. Use meaningful units and defaults.
+- Metric (label, value, ?format="number|currency|percent", ?currency="USD", ?suffix, ?tone), Progress (label, value, ?max, ?tone), Button (text, action="reset") are self-closing. Value is a number or arithmetic expression, e.g. quantity * price. Percent uses fractions. Reset restores all input defaults. Keep computed outputs live.
+- BarChart (label, ?max, ?suffix) or LineChart (label, ?suffix) contains Point (label, value, ?tone), or 2–6 Series (label, ?tone) each containing Point. Points are self-closing; use unique categories within a series, matching labels across series, a common unit and a meaningful order. Omit absent measurements.
+- Diagram (label, width, height) contains shapes below, including Layer groups. Use a compact logical canvas, typically 300–480 wide and 100–300 high. For simple workflows prefer horizontal steps when they fit. Keep a title-only box about 30–40 units tall and a title/detail box about 48 units tall. Use 14-unit title text, 12-unit details, tight gutters and short labels. Use neutral boxes by default; set semantic tones for meaningful distinct stages. Route straight or orthogonal connectors edge-to-edge, add arrowheads via Path where needed, keep text clear of lines and make the reading direction evident. Split an overly dense diagram or use a static illustration. Put long explanations outside.
+  - Rect (x, y, width, height, ?text, ?detail, ?tone, ?rx, ?stroke, ?fill="none|solid", ?dash="solid|dashed", ?opacity 0–1)
+  - Circle (cx, cy, radius, ?tone), Line (x1, y1, x2, y2, ?tone), Path (d, ?fill="none|solid", ?tone), Label (x, y, text, ?anchor="start|middle|end"), Badge (x, y, text, ?tone). Geometry is numeric; Path uses standard SVG path commands. Shapes are self-closing. Layer groups shapes, including conditional overlays.
+  - tone="neutral|accent|positive|caution"; Rect stroke and Badge tone also allow negative. The renderer supplies light/dark semantic colors.
+- Quiz (title, submit, retry, progress, score, correct, incorrect) contains 1–8 Question (text, explanation), each containing 2–6 distinct <Option text="…" [correct="true"] /> with exactly one correct choice. Localize all labels; avoid revealing answers before submission.
+- Data (name, rows) is a self-closing direct UI child. Rows is a JSON array of 1–24 flat records with identical fields (up to 12 lowercase fields, finite numbers or short strings); XML-escape JSON quotes. Use verified or explicitly illustrative preset data.
+- List (name, data, ?where, ?sort, ?order="asc|desc", ?limit, ?empty) repeats display-only children for filtered and sorted rows, capped at 12 visible rows. No nested lists, data or controls in templates. Each List has a unique name. Numeric row fields use row_FIELD in expressions; text attributes use {{row_FIELD}}. row_rank is provided after sorting and truncation. List Text renders plain text.
+- Status (label, list, any, present, missing) is self-closing and checks the final displayed rows of the named List. Localize present/missing labels. UI filtering uses preset data, never an external query.
+
+Expressions: decimal numbers, bindings, + - * / parentheses. showIf, where and any also accept == != &lt; &lt;= &gt; &gt;= &amp;&amp; || !. Nonzero means true. showIf applies to layout, content and diagram nodes including Layer; keep its control outside. ${
+    version >= FUNCTIONS_UI_VERSION
+      ? 'Functions: min(a,b), max(a,b), abs(x), round(x), floor(x), ceil(x), and clamp(x,low,high). These are pure operations; round ties toward positive infinity and clamp requires low <= high. No arbitrary scripts, properties, URLs in controls or tool calls.'
+      : 'No arbitrary scripts, functions, URLs in controls or tool calls.'
+  }
 
 ${fence}${INTERACTIVE_UI_FENCE}
-<UI version="${DATA_UI_VERSION}">
+<UI version="${version}">
+  <Card title="Monthly cost">
+    <Slider label="Seats" bind="seats" min="1" max="20" step="1" default="5" />
+    <Metric label="Total" value="seats * 19" format="currency" currency="USD" />
+    <Button text="Reset" action="reset" />
+  </Card>
+</UI>
+${fence}
+
+${fence}${INTERACTIVE_UI_FENCE}
+<UI version="${version}">
+  <Diagram label="Review and publish" width="340" height="110">
+    <Rect x="4" y="6" width="96" height="36" text="Draft" tone="neutral" />
+    <Path d="M100 24 H120 M114 20 L120 24 L114 28" />
+    <Rect x="120" y="6" width="96" height="36" text="Review" tone="accent" />
+    <Path d="M216 24 H236 M230 20 L236 24 L230 28" />
+    <Rect x="236" y="6" width="100" height="36" text="Published" tone="positive" />
+    <Path d="M168 42 V76 H52 V42 M48 48 L52 42 L56 48" />
+    <Label x="108" y="88" text="Revise" />
+  </Diagram>
+</UI>
+${fence}
+
+Example of local data ranking with illustrative data:
+
+${fence}${INTERACTIVE_UI_FENCE}
+<UI version="${version}">
   <Data name="memories" rows="${rowsAttribute}" />
   <Card title="Memory Retrieval Playground">
     <Text text="Illustrative query: What is the project's current name and architecture?" />
@@ -373,5 +420,9 @@ ${fence}${INTERACTIVE_UI_FENCE}
     <Button text="Reset" action="reset" />
   </Card>
 </UI>
-${fence}`
-)
+${fence}
+</interactive_ui>`
+}
+
+export const DATA_UI_PROMPT = dataUIPrompt(DATA_UI_VERSION)
+export const FUNCTIONS_UI_PROMPT = dataUIPrompt(FUNCTIONS_UI_VERSION)

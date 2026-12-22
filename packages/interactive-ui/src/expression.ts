@@ -12,14 +12,26 @@ type Operator =
   | '&&'
   | '||'
 
+const functionArity = {
+  min: 2,
+  max: 2,
+  abs: 1,
+  round: 1,
+  floor: 1,
+  ceil: 1,
+  clamp: 3
+} as const
+type NumericFunction = keyof typeof functionArity
+
 export type Expression =
   | { number: number }
   | { variable: string }
   | { operator: Operator; left: Expression; right: Expression }
+  | { function: NumericFunction; args: Expression[] }
 
-const arithmeticToken = /(?:\d+(?:\.\d+)?|\.\d+)|[a-z][a-z0-9_]*|[()+*/-]/guy
+const arithmeticToken = /(?:\d+(?:\.\d+)?|\.\d+)|[a-z][a-z0-9_]*|[(),+*/-]/guy
 const conditionToken =
-  /(?:\d+(?:\.\d+)?|\.\d+)|[a-z][a-z0-9_]*|==|!=|>=|<=|&&|\|\||[()+*/!<>-]/guy
+  /(?:\d+(?:\.\d+)?|\.\d+)|[a-z][a-z0-9_]*|==|!=|>=|<=|&&|\|\||[(),+*/!<>-]/guy
 const precedence: Partial<Record<Operator, number>> = {
   '||': 1,
   '&&': 2,
@@ -35,10 +47,11 @@ const precedence: Partial<Record<Operator, number>> = {
   '/': 6
 }
 
-/** Numeric formulas for card-local state. There are no calls or properties. */
+/** Numeric formulas for card-local state, with an optional closed set of pure functions. */
 export function parseExpression(
   source: string,
-  conditions = false
+  conditions = false,
+  functions = false
 ): Expression | null {
   const token = conditions ? conditionToken : arithmeticToken
   if (source.length > 240) return null
@@ -74,7 +87,20 @@ export function parseExpression(
         }
       )
     }
-    if (/^[a-z]/u.test(next)) return { variable: next }
+    if (/^[a-z]/u.test(next)) {
+      if (tokens[cursor] !== '(') return { variable: next }
+      if (!functions || !Object.hasOwn(functionArity, next)) return null
+      const name = next as NumericFunction
+      const args: Expression[] = []
+      cursor++
+      for (let index = 0; index < functionArity[name]; index++) {
+        if (index > 0 && tokens[cursor++] !== ',') return null
+        const argument = expression(0)
+        if (!argument) return null
+        args.push(argument)
+      }
+      return tokens[cursor++] === ')' ? { function: name, args } : null
+    }
     const number = Number(next)
     return Number.isFinite(number) ? { number } : null
   }
@@ -100,10 +126,21 @@ export function parseExpression(
 export function expressionVariables(value: Expression): string[] {
   if ('variable' in value) return [value.variable]
   if ('number' in value) return []
+  if ('function' in value) return value.args.flatMap(expressionVariables)
   return [
     ...expressionVariables(value.left),
     ...expressionVariables(value.right)
   ]
+}
+
+export function expressionUsesFunctions(
+  value: Expression | undefined
+): boolean {
+  if (!value || 'number' in value || 'variable' in value) return false
+  if ('function' in value) return true
+  return (
+    expressionUsesFunctions(value.left) || expressionUsesFunctions(value.right)
+  )
 }
 
 export function evaluateExpression(
@@ -112,6 +149,29 @@ export function evaluateExpression(
 ): number {
   if ('number' in value) return value.number
   if ('variable' in value) return state.get(value.variable) ?? NaN
+  if ('function' in value) {
+    const args = value.args.map((argument) =>
+      evaluateExpression(argument, state)
+    )
+    if (!args.every(Number.isFinite)) return NaN
+    const [first, second, third] = args
+    switch (value.function) {
+      case 'min':
+        return Math.min(first, second)
+      case 'max':
+        return Math.max(first, second)
+      case 'abs':
+        return Math.abs(first)
+      case 'round':
+        return Math.round(first)
+      case 'floor':
+        return Math.floor(first)
+      case 'ceil':
+        return Math.ceil(first)
+      case 'clamp':
+        return second <= third ? Math.min(third, Math.max(second, first)) : NaN
+    }
+  }
   const left = evaluateExpression(value.left, state)
   if (value.operator === '&&' && (!Number.isFinite(left) || !left)) return 0
   if (value.operator === '||' && Number.isFinite(left) && left) return 1

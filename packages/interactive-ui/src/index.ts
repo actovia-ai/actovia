@@ -1,7 +1,10 @@
 import { z } from 'zod'
 
+import type { MarkupUI } from './markup'
+
 export {
   compileMarkupUI,
+  createMarkupUICompiler,
   evaluateExpression,
   MARKUP_UI_VERSION,
   MEDIA_UI_VERSION,
@@ -9,10 +12,30 @@ export {
   SERIES_UI_VERSION,
   COMPOSE_UI_VERSION,
   LAYERS_UI_VERSION,
-  DATA_UI_VERSION
+  DATA_UI_VERSION,
+  FUNCTIONS_UI_VERSION
 } from './markup'
 export type { MarkupUI, MarkupUINode } from './markup'
 export { resolveMarkupUI } from './data'
+
+/** JSON-compatible compiler result transported alongside the original message. */
+export type WireMarkupUI = Omit<MarkupUI, 'defaults'> & {
+  defaults: Record<string, number>
+}
+
+export interface CompiledMarkupFence {
+  body: string
+  closed: boolean
+  document: WireMarkupUI | null
+}
+
+export function markupToWire(document: MarkupUI): WireMarkupUI {
+  return { ...document, defaults: Object.fromEntries(document.defaults) }
+}
+
+export function markupFromWire(document: WireMarkupUI): MarkupUI {
+  return { ...document, defaults: new Map(Object.entries(document.defaults)) }
+}
 
 export const INTERACTIVE_UI_FENCE = 'actovia-ui'
 export const SVG_ILLUSTRATION_FENCE = 'actovia-svg'

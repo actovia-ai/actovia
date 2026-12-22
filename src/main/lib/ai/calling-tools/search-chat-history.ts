@@ -52,19 +52,31 @@ const schema = Type.Object({
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'word' })
 const stopWords = new Set(
-  'a an and are as at be by did do for from had has have how i in is it my of on or our that the to was were what when where which who with you your 我 我的 你 你的 的 了 是 在 和 什么 哪个 之前'.split(
+  'a an and are as at be by did do for from had has have how i in is it my of on or our that the to was were what when where which who with you your 我 我的 你 你的 的 了 是 在 和 什么 哪个 之前 作为 老粉 哪里 哪些 用户 助手 关于 讨论 记得 记忆 告诉 之前 提到 查询 了解'.split(
     ' '
   )
 )
 
 function searchTerms(query: string): string[] {
-  return [
-    ...new Set(
-      Array.from(segmenter.segment(query.toLowerCase()))
-        .filter((part) => part.isWordLike && !stopWords.has(part.segment))
-        .map((part) => part.segment)
-    )
-  ].slice(0, 12)
+  const terms: string[] = []
+  let han = ''
+  const flush = () => {
+    if (han.length > 1) terms.push(han)
+    han = ''
+  }
+  for (const part of segmenter.segment(query.normalize('NFKC').toLowerCase())) {
+    // ICU often segments a transliterated name into individual ideographs.
+    // Search them together so "加侬多夫" cannot match a random occurrence of 多.
+    if (part.isWordLike && /^\p{Script=Han}$/u.test(part.segment)) {
+      han += part.segment
+      continue
+    }
+    flush()
+    if (part.isWordLike && !stopWords.has(part.segment))
+      terms.push(part.segment)
+  }
+  flush()
+  return [...new Set(terms.filter((term) => !stopWords.has(term)))].slice(0, 12)
 }
 
 function validIds(ids: string[]): string[] {

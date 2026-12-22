@@ -67,6 +67,7 @@ export async function generateTitleFromText({
     .replaceAll(/\s+/g, ' ')
     .trim()
     .slice(0, TITLE_FALLBACK_CHARS)
+  const titleInput = userText.slice(0, TITLE_INPUT_CHARS)
   try {
     const result = await completeSimple(
       model,
@@ -79,7 +80,7 @@ export async function generateTitleFromText({
             content: [
               {
                 type: 'text',
-                text: `<message>\n${userText.slice(0, TITLE_INPUT_CHARS)}\n</message>`
+                text: `<message>\n${titleInput}\n</message>`
               }
             ],
             timestamp: Date.now()
@@ -100,10 +101,34 @@ export async function generateTitleFromText({
       )
       return fallback
     }
+    if (usesUnexpectedScript(titleInput, title)) {
+      logger.warn(
+        'chat',
+        'Title request changed the writing system; using its opening'
+      )
+      return fallback
+    }
     return title || fallback
   } catch {
     return fallback
   }
+}
+
+/** Catch an obvious translation of a Latin-script request. Mixed-language
+ * requests and titles containing foreign proper names are left to the model. */
+function usesUnexpectedScript(message: string, title: string): boolean {
+  const letters = message.match(/\p{L}/gu) ?? []
+  if (
+    !letters.length ||
+    letters.some((letter) => !/\p{Script=Latin}/u.test(letter))
+  ) {
+    return false
+  }
+  const titleLetters = title.match(/\p{L}/gu) ?? []
+  const latinLetters = titleLetters.filter((letter) =>
+    /\p{Script=Latin}/u.test(letter)
+  )
+  return latinLetters.length < titleLetters.length / 2
 }
 
 /**

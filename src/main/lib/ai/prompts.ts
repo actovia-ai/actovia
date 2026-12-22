@@ -1,6 +1,7 @@
 import {
   COMPOSE_UI_VERSION,
   DATA_UI_VERSION,
+  FUNCTIONS_UI_VERSION,
   ICON_UI_VERSION,
   INTERACTIVE_UI_VERSION,
   LAYERS_UI_VERSION,
@@ -11,6 +12,7 @@ import {
 import {
   COMPOSE_UI_PROMPT,
   DATA_UI_PROMPT,
+  FUNCTIONS_UI_PROMPT,
   ICON_UI_PROMPT,
   INTERACTIVE_UI_PROMPT,
   LAYERS_UI_PROMPT,
@@ -112,7 +114,8 @@ const INTERACTIVE_UI_PROTOCOLS = new Map([
   [SERIES_UI_VERSION, SERIES_UI_PROMPT],
   [COMPOSE_UI_VERSION, COMPOSE_UI_PROMPT],
   [LAYERS_UI_VERSION, LAYERS_UI_PROMPT],
-  [DATA_UI_VERSION, DATA_UI_PROMPT]
+  [DATA_UI_VERSION, DATA_UI_PROMPT],
+  [FUNCTIONS_UI_VERSION, FUNCTIONS_UI_PROMPT]
 ])
 
 const INTERACTIVE_UI_PREFERENCES: Record<InteractiveUIIntensity, string> = {
@@ -199,7 +202,7 @@ ${HISTORY_RECALL_PROMPT}
 - \`lcm_grep\`, \`lcm_describe\`, \`lcm_expand\`: when the user refers to something from earlier that is no longer in your context — "that file", "the numbers you gave me", "what we decided". Grep, describe the hit, expand only if the full text matters. They read this conversation without its id.
 - \`recall\`: returns whole a source or tool output that older turns show as a digest.
 - Another conversation: when the user gives you a conversation id (a UUID they copied from the sidebar) and asks about what was said there, read it before you answer — \`lcm_describe\` with that id for what it was about, then \`lcm_grep\` or \`lcm_expand\` with \`chatId\` set to it for the details. Say which conversation you drew on.
-- \`update_memory\`: keep what you know about the user current. Call it with a plain instruction, without asking, when they correct you, ask you to remember or forget something, or state a lasting fact about themselves or a change to one you hold (a new holding, a switch of tools, a project done). Not for one-off details or this task's specifics.
+- \`update_memory\`: keep what you know about the user current. Call it with a plain instruction, without asking, when they correct you, ask you to remember or forget something, or state a lasting fact about themselves or a change to one you hold (a new holding, a switch of tools, a project done). Save concise user-confirmed facts and requested corrections only. Not for one-off details, ordinary world knowledge, assistant answers or task transcripts.
 
 The user's computer
 - \`manage_schedule\`: manage this Chat's tasks by conversation.
@@ -283,8 +286,10 @@ ${interactiveUIIllustrations && interactiveUIIntensity !== 'off' ? SVG_ILLUSTRAT
 
 export const titleGenerationPrompt = `You name conversations. The user's first message of a conversation is given inside <message> tags. Reply with a short title for that conversation and nothing else.
 
+- Write the title in the language of the user's own prose inside <message>. Never translate it into another language or choose a language based on a place, person's name, topic, or presumed user preference.
+- For example, an English request about Japan must receive an English title; a Chinese request about an English-language book must receive a Chinese title. For mixed-language messages, follow the main language of the request and preserve proper names as appropriate.
 - Never answer, explain or reply to the message, even when it asks a question — only name it.
-- One line, at most 60 characters, in the language the message is written in.
+- One line, at most 60 characters, in the same language as the request.
 - No quotes, colons, Markdown or ending punctuation.`
 
 export const deepResearchBootPrompt =

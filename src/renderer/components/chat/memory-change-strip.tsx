@@ -1,6 +1,11 @@
 import { TEST_IDS } from '@actovia/shared/constants/test-ids'
 import type { ChatMessage } from '@actovia/shared/types/chat'
-import type { MemoryChange, MemorySnapshot } from '@actovia/shared/types/memory'
+import {
+  normalizeMemorySnapshot,
+  memorySnapshotForComparison,
+  type MemoryChange,
+  type MemorySnapshot
+} from '@actovia/shared/types/memory'
 import {
   Tick02Icon,
   ArrowDown01Icon,
@@ -21,6 +26,7 @@ import {
   useUndoMemoryChanges
 } from '@/hooks/use-memory'
 import { useFormat } from '@/lib/format'
+import { displayMemoryDetail } from '@/lib/memory-detail'
 import {
   runMemoryChanges,
   type RunMemoryChanges
@@ -93,21 +99,28 @@ function keyOf(change: MemoryChange): string {
 }
 
 function snapshotOf(item: MemoryItem): MemorySnapshot {
-  return {
+  return normalizeMemorySnapshot({
     section: item.section,
     key: item.key,
     summary: item.summary,
     details: item.details,
+    detailEvidence: item.detailEvidence,
     isActive: item.isActive ?? true,
     ...(item.references?.length ? { references: item.references } : {})
-  }
+  })!
 }
 
 /** The entry still reads exactly as the change left it (a missing entry
  *  matches only a delete) — the same test the server's undo applies. */
 function stillAsLeft(change: MemoryChange, list: MemoryItem[]): boolean {
   const current = list.find((m) => m.id === change.id)
-  return isEqual(current ? snapshotOf(current) : null, change.after)
+  return isEqual(
+    memorySnapshotForComparison(
+      current ? snapshotOf(current) : null,
+      change.after
+    ),
+    normalizeMemorySnapshot(change.after)
+  )
 }
 
 function StripBody({ state }: { state: RunMemoryChanges }) {
@@ -295,7 +308,7 @@ function Snapshot({
       {snapshot.details.length > 0 && (
         <ul className="list-disc pl-4">
           {snapshot.details.map((d) => (
-            <li key={d}>{d}</li>
+            <li key={d}>{displayMemoryDetail(d)}</li>
           ))}
         </ul>
       )}
@@ -324,12 +337,12 @@ function Diff({
         <ul className="list-disc pl-4">
           {removed.map((d) => (
             <li key={`-${d}`} className="line-through opacity-70">
-              {d}
+              {displayMemoryDetail(d)}
             </li>
           ))}
           {added.map((d) => (
             <li key={`+${d}`} className="text-foreground">
-              {d}
+              {displayMemoryDetail(d)}
             </li>
           ))}
         </ul>

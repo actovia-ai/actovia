@@ -11,7 +11,8 @@
     "edit": "Editar",
     "add": "Adicionar",
     "create": "Criar",
-    "copy": "Copiar"
+    "copy": "Copiar",
+    "clearSearch": "Limpar pesquisa"
   },
   "state": {
     "loading": "Carregando…",

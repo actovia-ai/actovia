@@ -34,7 +34,7 @@ export function CliTitle() {
             href={ACTOVIA_CLI_REPO}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-foreground underline underline-offset-2"
+            className="text-primary-ink"
           />
         )
       }}

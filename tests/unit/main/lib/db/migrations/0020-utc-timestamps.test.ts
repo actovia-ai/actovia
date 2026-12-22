@@ -31,24 +31,15 @@ async function seed(pg: PGlite) {
     content: [],
     createdAt: sent
   })
-  const [fresh] = await db
-    .insert(memory)
-    .values({
-      userId: crypto.randomUUID(),
-      key: 'Fresh',
-      summary: 'Untouched since it was made',
-      source: 'implicit'
-    })
-    .returning()
-  const [edited] = await db
-    .insert(memory)
-    .values({
-      userId: crypto.randomUUID(),
-      key: 'Edited',
-      summary: 'Updated from JS',
-      source: 'implicit'
-    })
-    .returning()
+  // Use the schema that existed at this migration, which has no evidence column.
+  const fresh = { id: crypto.randomUUID() }
+  const edited = { id: crypto.randomUUID() }
+  await pg.query(
+    `INSERT INTO memory (id, "userId", key, summary, source) VALUES
+      ($1, $2, 'Fresh', 'Untouched since it was made', 'implicit'),
+      ($3, $4, 'Edited', 'Updated from JS', 'implicit')`,
+    [fresh.id, crypto.randomUUID(), edited.id, crypto.randomUUID()]
+  )
   const editedAt = new Date()
   await db
     .update(memory)
@@ -107,14 +98,14 @@ describe('migration 0020 — DEFAULT now() values onto UTC', () => {
     expect(m.createdAt.getTime()).toBe(s.sent.getTime())
 
     const [fresh] = await db
-      .select()
+      .select({ createdAt: memory.createdAt, updatedAt: memory.updatedAt })
       .from(memory)
       .where(eq(memory.id, s.fresh.id))
     expect(near(fresh.createdAt)).toBe(true)
     expect(near(fresh.updatedAt)).toBe(true)
 
     const [edited] = await db
-      .select()
+      .select({ createdAt: memory.createdAt, updatedAt: memory.updatedAt })
       .from(memory)
       .where(eq(memory.id, s.edited.id))
     expect(near(edited.createdAt)).toBe(true)

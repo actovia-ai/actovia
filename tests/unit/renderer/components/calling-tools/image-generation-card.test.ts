@@ -163,9 +163,15 @@ describe('ImageGenerationCard', () => {
       `http://localhost:60223/api/v1/media/${CHAT}/${MEDIA}`
     )
     expect(img?.getAttribute('alt')).toBe('a red fox')
+    expect(el.textContent).not.toContain('imageGeneration.status.complete')
+    expect(el.textContent).not.toContain('imageGeneration.quotedPrompt')
+    act(() => img?.dispatchEvent(new Event('error')))
+    expect(frame.dataset.state).toBe('error')
+    expect(el.textContent).toContain('imageGeneration.status.unavailable')
+    expect(el.textContent).not.toContain('imageGeneration.quotedPrompt')
   })
 
-  it('shows a pending call as generating, with its prompt and the size the settings ask for', () => {
+  it('shows a pending call as generating with its requested size, and keeps the prompt in the timeline', () => {
     settings.image = { size: '1024x1536' }
     const el = render({ prompt: 'a fox in snow' })
     const [frame] = frames(el)
@@ -173,9 +179,7 @@ describe('ImageGenerationCard', () => {
     expect(frame.dataset.state).toBe('generating')
     expect(frame.getAttribute('aria-busy')).toBe('true')
     expect(el.textContent).toContain('imageGeneration.status.generating')
-    expect(el.textContent).toContain(
-      'imageGeneration.quotedPrompt(a fox in snow)'
-    )
+    expect(el.textContent).not.toContain('imageGeneration.quotedPrompt')
     expect(el.textContent).toContain('1024 × 1536')
     expect(el.querySelector('img')).toBeNull()
   })

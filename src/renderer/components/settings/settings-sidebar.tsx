@@ -1,5 +1,5 @@
 import { TEST_IDS } from '@actovia/shared/constants/test-ids'
-import { ArrowLeft02Icon, SearchIcon } from '@hugeicons/core-free-icons'
+import { ArrowLeft02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { ComponentProps, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router'
 
 import { WindowDragStrip } from '@/components/app/window-drag-region'
 import { Button } from '@/components/ui/button'
+import { SearchInput } from '@/components/ui/search-input'
 import {
   Sidebar,
   SidebarContent,
@@ -22,7 +23,6 @@ import { useSettingsTab } from '@/hooks/use-settings-tab'
 import { HAS_MAC_TRAFFIC_LIGHTS } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 
-import { InputGroup, InputGroupInput, InputGroupAddon } from '../ui/input-group'
 import { menus, NAV_TITLE_KEYS, SettingsLabel } from './settings-menu'
 import {
   SETTINGS_SEARCH_KEYS,
@@ -100,30 +100,22 @@ export function SettingsSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
           {t('common.backToApp')}
         </Button>
 
-        <InputGroup focusRing={false}>
-          <InputGroupInput
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('common.searchPlaceholder')}
-            aria-label={t('common.searchPlaceholder')}
-            data-testid={TEST_IDS.settings.search}
-            onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing) return
-              if (event.key === 'Escape' && query) {
-                event.preventDefault()
-                setQuery('')
-              }
-              if (event.key === 'Enter' && results[0]) {
-                event.preventDefault()
-                setActive(results[0].title, results[0].setting)
-              }
-            }}
-          />
-          <InputGroupAddon align="inline-start">
-            <HugeiconsIcon icon={SearchIcon} />
-          </InputGroupAddon>
-        </InputGroup>
+        <SearchInput
+          focusRing={false}
+          className="focus-within:border-input bg-foreground/5 dark:bg-input/30 border-transparent"
+          value={query}
+          onValueChange={setQuery}
+          placeholder={t('common.searchPlaceholder')}
+          aria-label={t('common.searchPlaceholder')}
+          data-testid={TEST_IDS.settings.search}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return
+            if (event.key === 'Enter' && results[0]) {
+              event.preventDefault()
+              setActive(results[0].title, results[0].setting)
+            }
+          }}
+        />
       </SidebarHeader>
       <SidebarContent>
         {search ? (

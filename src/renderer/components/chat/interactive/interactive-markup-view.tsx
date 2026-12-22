@@ -7,32 +7,11 @@ import {
 import { TEST_IDS } from '@actovia/shared/constants/test-ids'
 import type { WebSearchMediaResult } from '@actovia/shared/types/web-search'
 import {
-  AirplaneIcon,
-  Alert02Icon,
-  ArrowLeft01Icon,
-  ArrowRight01Icon,
-  ArrowUpRight01Icon,
-  BookOpen01Icon,
-  Calendar03Icon,
-  ChartBarLineIcon,
   CheckmarkCircle02Icon,
-  CancelCircleIcon,
-  Clock01Icon,
-  CodeIcon,
-  Database01Icon,
-  Download01Icon,
-  Globe02Icon,
-  HotelIcon,
-  InformationCircleIcon,
-  Link01Icon,
-  Location01Icon,
-  Mail01Icon,
-  Train01Icon,
-  UserIcon,
-  Wallet01Icon
+  CancelCircleIcon
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { useId, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -46,6 +25,7 @@ import { cn } from '@/lib/utils'
 
 import { InteractiveMarkupChart } from './interactive-markup-chart'
 import { InteractiveMarkupDiagram } from './interactive-markup-diagram'
+import { InteractiveMarkupIcon } from './interactive-markup-icon'
 import { InteractiveMarkupMedia } from './interactive-markup-media'
 import { InteractiveMarkupQuiz } from './interactive-markup-quiz'
 import { InteractiveUIText } from './interactive-ui-view'
@@ -62,30 +42,6 @@ const tones = {
   positive: 'text-emerald-700 dark:text-emerald-400',
   caution: 'text-amber-800 dark:text-amber-300'
 }
-const icons = {
-  plane: AirplaneIcon,
-  train: Train01Icon,
-  hotel: HotelIcon,
-  'map-pin': Location01Icon,
-  calendar: Calendar03Icon,
-  clock: Clock01Icon,
-  globe: Globe02Icon,
-  check: CheckmarkCircle02Icon,
-  alert: Alert02Icon,
-  info: InformationCircleIcon,
-  'arrow-left': ArrowLeft01Icon,
-  'arrow-right': ArrowRight01Icon,
-  'external-link': ArrowUpRight01Icon,
-  download: Download01Icon,
-  link: Link01Icon,
-  mail: Mail01Icon,
-  database: Database01Icon,
-  chart: ChartBarLineIcon,
-  code: CodeIcon,
-  book: BookOpen01Icon,
-  wallet: Wallet01Icon,
-  user: UserIcon
-} satisfies Record<UIElement<'Icon'>['props']['name'], typeof AirplaneIcon>
 const iconSizes = { small: 16, medium: 20, large: 28 }
 
 function formatNumber(value: number, options?: Intl.NumberFormatOptions) {
@@ -249,13 +205,11 @@ function Element({
     case 'Icon': {
       const { name, label, size = 'medium', tone = 'neutral' } = node.props
       return (
-        <HugeiconsIcon
-          icon={icons[name]}
+        <InteractiveMarkupIcon
+          name={name}
+          label={label}
           size={iconSizes[size]}
-          className={cn('shrink-0', tones[tone])}
-          role={label ? 'img' : undefined}
-          aria-label={label}
-          aria-hidden={label ? undefined : true}
+          className={tones[tone]}
         />
       )
     }
@@ -495,15 +449,29 @@ export function InteractiveMarkupView({
   document: MarkupUI
   media: ReadonlyMap<string, WebSearchMediaResult>
 }) {
-  const [overrides, setOverrides] = useState<ReadonlyMap<string, number>>(
-    () => new Map()
+  const [overrides, setOverrides] = useState<
+    ReadonlyMap<string, { initial: number; value: number }>
+  >(() => new Map())
+  const values = useMemo(() => {
+    const next = new Map(document.defaults)
+    for (const [name, override] of overrides) {
+      if (next.get(name) === override.initial) next.set(name, override.value)
+    }
+    return next
+  }, [document.defaults, overrides])
+  const nodes = useMemo(
+    () => resolveMarkupUI(document, values),
+    [document, values]
   )
   const state: UIState = {
-    values: new Map([...document.defaults, ...overrides]),
+    values,
     media,
     change: (name, value) => {
-      if (Number.isFinite(value))
-        setOverrides((previous) => new Map(previous).set(name, value))
+      const initial = document.defaults.get(name)
+      if (Number.isFinite(value) && initial !== undefined)
+        setOverrides((previous) =>
+          new Map(previous).set(name, { initial, value })
+        )
     },
     reset: () => setOverrides(new Map())
   }
@@ -512,7 +480,7 @@ export function InteractiveMarkupView({
       data-interactive="interactive-ui"
       className="@container my-[var(--md-gap)] grid min-w-0 gap-3 last:mb-0"
     >
-      <Nodes nodes={resolveMarkupUI(document, state.values)} state={state} />
+      <Nodes nodes={nodes} state={state} />
     </section>
   )
 }

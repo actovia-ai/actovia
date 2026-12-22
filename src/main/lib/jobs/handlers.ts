@@ -1,3 +1,4 @@
+import { TOOL_NAMES } from '@actovia/shared/constants/tool-names'
 import type { Model } from '@earendil-works/pi-ai'
 
 import { LcmManager, trackContextMessages } from '../ai/context-management'
@@ -28,11 +29,11 @@ interface LcmPostTurnPayload {
 /** `chatId` now; `messages` (the whole conversation) in a job an earlier
  *  build queued. */
 type MemoryConsolidatePayload = { model: Model<string> } & (
-  | { chatId: string; messages?: undefined }
+  | { chatId: string; runId?: string; messages?: undefined }
   | { messages: Array<{ role: string; content: unknown }>; chatId?: undefined }
 )
 
-async function readMemoryConversation(chatId: string) {
+async function readMemoryConversation(chatId: string, runId?: string) {
   const rows = await getMessagesByChatId({ id: chatId })
   const excludedRuns = new Set(
     rows
@@ -45,19 +46,48 @@ async function readMemoryConversation(chatId: string) {
       )
       .map((m) => m.runId)
   )
-  return rows
+  const visible = rows
     .filter(
       (m) =>
         !excludedRuns.has(m.runId) &&
         m.stopReason !== 'error' &&
         m.stopReason !== 'aborted'
     )
-    .map((m) => ({
-      role: m.role,
-      content: m.content,
-      id: m.id,
-      timestamp: m.createdAt.getTime()
-    }))
+    .filter((m) => m.role === 'user' || m.role === 'assistant')
+  const selectedRun = runId ?? visible.at(-1)?.runId
+  const start = visible.findIndex((m) => m.runId === selectedRun)
+  if (start < 0) return []
+  // Explicit memory instructions own this turn, including unsuccessful calls.
+  // Reinterpreting the same request in the background can undo a forget or
+  // silently write facts after the visible instruction reported failure.
+  if (
+    rows.some(
+      (row) =>
+        row.runId === selectedRun &&
+        (row.toolName === TOOL_NAMES.updateMemory ||
+          (row.role === 'assistant' &&
+            Array.isArray(row.content) &&
+            row.content.some(
+              (part) =>
+                part.type === 'toolCall' &&
+                part.name === TOOL_NAMES.updateMemory
+            )))
+    )
+  )
+    return []
+  // Preceding turns help resolve "that movie" and similar references. Only
+  // the queued run can introduce new memory facts; later turns have jobs of
+  // their own, and old turns cannot recreate forgotten entries.
+  return [
+    ...visible.slice(Math.max(0, start - 4), start),
+    ...visible.filter((m) => m.runId === selectedRun)
+  ].map((m) => ({
+    role: m.role,
+    content: m.content,
+    id: m.id,
+    timestamp: m.createdAt.getTime(),
+    ...(m.runId !== selectedRun ? { contextOnly: true } : {})
+  }))
 }
 
 async function keyFor(
@@ -97,8 +127,10 @@ export const handlers: Record<QueueName, (payload: unknown) => Promise<void>> =
       const p = payload as MemoryConsolidatePayload
       const apiKey = await keyFor('memory-consolidate', p.model)
       if (!apiKey) return
-      const messages = p.messages ?? (await readMemoryConversation(p.chatId))
-      await runMemoryConsolidation(messages, p.model, apiKey, p.chatId)
+      const messages =
+        p.messages ?? (await readMemoryConversation(p.chatId, p.runId))
+      if (messages.length)
+        await runMemoryConsolidation(messages, p.model, apiKey, p.chatId)
     },
 
     'kb-sync': async (payload) => {

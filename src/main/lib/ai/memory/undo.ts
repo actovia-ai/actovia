@@ -1,9 +1,14 @@
-import type { MemoryChange } from '@actovia/shared/types/memory'
+import {
+  normalizeMemorySnapshot,
+  memorySnapshotForComparison,
+  type MemoryChange
+} from '@actovia/shared/types/memory'
 import { isEqual } from 'lodash-es'
 
 import {
   getMemoryById,
   hardDeleteMemory,
+  memoryTransaction,
   restoreMemory,
   updateMemory
 } from '../../db/memory-queries'
@@ -24,23 +29,35 @@ export async function undoMemoryChanges(
   const undone: string[] = []
   const skipped: string[] = []
 
-  for (const change of changes.toReversed()) {
-    const row = await getMemoryById(change.id)
-    const current = row ? snapshotOf(row) : null
-    if (!isEqual(current, change.after)) {
-      skipped.push(change.id)
-      continue
-    }
+  await memoryTransaction(async (tx) => {
+    for (const change of changes.toReversed()) {
+      const row = await getMemoryById(change.id, tx)
+      const current = row ? snapshotOf(row) : null
+      if (
+        !isEqual(
+          memorySnapshotForComparison(current, change.after),
+          normalizeMemorySnapshot(change.after)
+        )
+      ) {
+        skipped.push(change.id)
+        continue
+      }
 
-    if (change.op === 'create') {
-      await hardDeleteMemory(change.id)
-    } else if (change.op === 'update' && change.before) {
-      await updateMemory(change.id, change.before)
-    } else if (change.op === 'delete' && change.before) {
-      await restoreMemory(change.id, LOCAL_USER_ID, change.before, 'explicit')
+      if (change.op === 'create') {
+        await hardDeleteMemory(change.id, undefined, tx)
+      } else if (change.op === 'update' && change.before) {
+        await updateMemory(change.id, change.before, tx)
+      } else if (change.op === 'delete' && change.before) {
+        await restoreMemory(
+          change.id,
+          LOCAL_USER_ID,
+          change.before,
+          'explicit',
+          tx
+        )
+      }
+      undone.push(change.id)
     }
-    undone.push(change.id)
-  }
-
+  })
   return { undone, skipped }
 }

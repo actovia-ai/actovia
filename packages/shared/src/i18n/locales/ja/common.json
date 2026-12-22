@@ -11,7 +11,8 @@
     "edit": "編集",
     "add": "追加",
     "create": "作成",
-    "copy": "コピー"
+    "copy": "コピー",
+    "clearSearch": "検索をクリア"
   },
   "state": {
     "loading": "読み込み中…",

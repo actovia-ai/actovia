@@ -1,6 +1,11 @@
-import type { MemoryReference } from '@actovia/shared/types/memory'
+import {
+  parseMemoryDetail,
+  type MemoryReference,
+  type MemoryDetailEvidence
+} from '@actovia/shared/types/memory'
 
 import type { MemoryRow } from '../../db/memory-queries'
+import { localDateStr } from '../../local-date'
 
 /** Source ids live in the reference index, outside the text a user edits. */
 export function withoutMessageId(detail: string): string {
@@ -12,15 +17,26 @@ export function withoutMessageId(detail: string): string {
 
 /** A model may need the source id when it updates or recalls a detail. */
 export function memoryDetailForModel(row: MemoryRow, index: number): string {
-  const detail = row.details[index]
+  const parsed = parseMemoryDetail(row.details[index])
+  const evidence: Omit<MemoryDetailEvidence, 'detailIndex'> | undefined =
+    row.detailEvidence?.find((item) => item.detailIndex === index) ??
+    parsed.evidence
+  if (!evidence) return parsed.text
   const reference = row.references?.find(
     (r) => r.detailIndex === index && r.messageId
   )
-  if (!reference?.messageId) return detail
-  return withoutMessageId(detail).replace(
-    /^(\[(?:User reported|Assistant replied)(?: · \d{4}-\d{2}-\d{2})?)\]/u,
-    `$1 · message ${reference.messageId}]`
-  )
+  const messageId = reference?.messageId ?? parsed.messageId
+  const origin = [
+    evidence.role === 'user' ? 'User reported' : 'Assistant replied',
+    evidence.reportedOn ??
+      (evidence.reportedAt
+        ? localDateStr(new Date(evidence.reportedAt))
+        : undefined),
+    messageId ? `message ${messageId}` : undefined
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  return `[${origin}] ${parsed.text}`
 }
 
 export function memoryReferenceLines(

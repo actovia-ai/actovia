@@ -126,7 +126,7 @@ describe('listAnthropicModels', () => {
     expect(models[1].snapshot.budgetThinking).toBeUndefined()
   })
 
-  it('throws with the raw error body on a non-2xx response', async () => {
+  it('throws safe HTTP diagnostics without the raw error body', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
@@ -138,9 +138,11 @@ describe('listAnthropicModels', () => {
         )
       )
     )
-    await expect(listAnthropicModels({ apiKey: 'bad' })).rejects.toThrow(
-      /invalid x-api-key/
-    )
+    await expect(listAnthropicModels({ apiKey: 'bad' })).rejects.toMatchObject({
+      name: 'ModelListError',
+      status: 401,
+      message: 'Model list request failed (HTTP 401)'
+    })
   })
 
   it('respects a custom baseUrl', async () => {

@@ -4,8 +4,8 @@ import { UseFormReturnType } from '@actovia/shared/schemas/settings-schema'
 import {
   ArrowLeft02Icon,
   ArrowRight01Icon,
-  PauseCircleIcon,
-  PlayCircleIcon,
+  EyeOffIcon,
+  EyeIcon,
   Loading03Icon,
   Add01Icon,
   Cancel01Icon,
@@ -48,6 +48,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { toast } from '@/components/ui/toast'
 import { useMemories, useSetMemoryList } from '@/hooks/use-memory'
 import { i18n } from '@/lib/i18n'
+import { displayMemoryDetail } from '@/lib/memory-detail'
 import { cn } from '@/lib/utils'
 
 import {
@@ -77,6 +78,38 @@ function detailsFromText(text: string): string[] {
     .split('\n')
     .map((d) => d.replace(/^[-*]\s*/, '').trim())
     .filter(Boolean)
+}
+
+function displayMemoryDetails(details: string[]): string {
+  return details.map(displayMemoryDetail).join('\n')
+}
+
+function preserveDetailProvenance(
+  next: string[],
+  previous: string[]
+): string[] {
+  const remaining = previous
+    .map((value) => ({
+      value,
+      lines: detailsFromText(displayMemoryDetail(value))
+    }))
+    .sort((a, b) => b.lines.length - a.lines.length)
+  const restored: string[] = []
+  for (let index = 0; index < next.length;) {
+    const match = remaining.findIndex(
+      ({ lines }) =>
+        lines.length > 0 &&
+        lines.every((line, offset) => line === next[index + offset])
+    )
+    if (match < 0) {
+      restored.push(next[index++])
+      continue
+    }
+    const [entry] = remaining.splice(match, 1)
+    restored.push(entry.value)
+    index += entry.lines.length
+  }
+  return restored
 }
 
 // ─── List row ─────────────────────────────────────────────────────────────────
@@ -155,7 +188,7 @@ function MemoryRow({
             }}
           >
             <HugeiconsIcon
-              icon={disabled ? PlayCircleIcon : PauseCircleIcon}
+              icon={disabled ? EyeIcon : EyeOffIcon}
               className="size-3.5"
               data-icon
             />
@@ -283,7 +316,9 @@ function MemoryDetail({
   const { t } = useTranslation(['common', 'settings'])
   const [key, setKey] = useState(item.key)
   const [summary, setSummary] = useState(item.summary)
-  const [detailsText, setDetailsText] = useState(() => item.details.join('\n'))
+  const [detailsText, setDetailsText] = useState(() =>
+    displayMemoryDetails(item.details)
+  )
   const disabled = item.isActive === false
   // The item snapshot each field was last synced from — lets the effect
   // below tell "user hasn't touched this field since" apart from "user is
@@ -300,7 +335,7 @@ function MemoryDetail({
   useEffect(() => {
     setKey(item.key)
     setSummary(item.summary)
-    setDetailsText(item.details.join('\n'))
+    setDetailsText(displayMemoryDetails(item.details))
     lastSyncedRef.current = item
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item.id])
@@ -314,11 +349,11 @@ function MemoryDetail({
   useEffect(() => {
     const prev = lastSyncedRef.current
     if (item.id !== prev.id) return
-    const prevDetailsText = prev.details.join('\n')
+    const prevDetailsText = displayMemoryDetails(prev.details)
     setKey((cur) => (cur === prev.key ? item.key : cur))
     setSummary((cur) => (cur === prev.summary ? item.summary : cur))
     setDetailsText((cur) =>
-      cur === prevDetailsText ? item.details.join('\n') : cur
+      cur === prevDetailsText ? displayMemoryDetails(item.details) : cur
     )
     lastSyncedRef.current = item
   }, [item])
@@ -423,6 +458,7 @@ function MemoryDetail({
       <div className="flex flex-col gap-1.5">
         <FieldLabel>{t('settings:memory.detail.summaryLabel')}</FieldLabel>
         <Input
+          aria-label={t('settings:memory.detail.summaryLabel')}
           value={summary}
           onChange={(e) => setSummary(e.target.value)}
           onBlur={() => {
@@ -436,11 +472,16 @@ function MemoryDetail({
       <div className="flex flex-col gap-1.5">
         <FieldLabel>{t('settings:memory.detail.detailsLabel')}</FieldLabel>
         <Textarea
+          aria-label={t('settings:memory.detail.detailsLabel')}
           rows={6}
           value={detailsText}
           onChange={(e) => setDetailsText(e.target.value)}
           onBlur={() => {
-            const next = detailsFromText(detailsText)
+            if (detailsText === displayMemoryDetails(item.details)) return
+            const next = preserveDetailProvenance(
+              detailsFromText(detailsText),
+              item.details
+            )
             if (JSON.stringify(next) !== JSON.stringify(item.details)) {
               save({ details: next })
             }

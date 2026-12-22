@@ -230,6 +230,18 @@ describe('cross-chat recall and memory sources', () => {
     )
   })
 
+  it('does not recall unrelated Chinese chats from single-character matches', async () => {
+    const current = await addChat('Current')
+    const travel = await addChat('日本七日游')
+    const zelda = await addChat('塞尔达')
+    await addMessage(travel, '大阪有很多美食，多加一天也不错。', 1)
+    await addMessage(zelda, '我喜欢加侬多夫的设计。', 2, 'user')
+    const result = await searchChatHistory(current).execute('call', {
+      query: '作为老粉 加侬多夫'
+    })
+    expect(result.details).toEqual([expect.objectContaining({ chatId: zelda })])
+  })
+
   it('keeps summary and other sources when a chat is deleted; deletes linked memories only when requested', async () => {
     const first = await addChat('First')
     const second = await addChat('Second')

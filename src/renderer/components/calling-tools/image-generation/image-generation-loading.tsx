@@ -305,6 +305,42 @@ export function ImageGeneration({
       className={cn('w-full', className)}
     >
       <div className={cn('w-full', size === 'compact' && 'mx-auto max-w-52')}>
+        {showStatus || prompt ? (
+          <div className="mb-3 text-left">
+            {showStatus ? (
+              <div
+                aria-live="polite"
+                className={cn(
+                  'text-foreground flex min-h-5 items-center gap-2 text-sm font-medium',
+                  status === 'error' && 'text-destructive',
+                  statusClassName
+                )}
+              >
+                <DitherMark status={status} reduce={reduce} />
+                <AnimatePresence mode="popLayout" initial={false}>
+                  <motion.span
+                    key={resolvedStatusText}
+                    initial={reduce ? false : { opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reduce ? undefined : { opacity: 0, y: -4 }}
+                    transition={{
+                      duration: reduce ? 0 : 0.15,
+                      ease: EASE_OUT_CURVE
+                    }}
+                  >
+                    {resolvedStatusText}
+                  </motion.span>
+                </AnimatePresence>
+              </div>
+            ) : null}
+            {prompt ? (
+              <p className="text-muted-foreground mt-0.5 truncate text-xs">
+                {t('imageGeneration.quotedPrompt', { prompt })}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+
         <div
           role={media ? undefined : 'img'}
           aria-label={media ? undefined : resolvedLabel}
@@ -364,42 +400,6 @@ export function ImageGeneration({
             </span>
           ) : null}
         </div>
-
-        {showStatus || prompt ? (
-          <div className="mt-3 text-left">
-            {showStatus ? (
-              <div
-                aria-live="polite"
-                className={cn(
-                  'text-foreground flex min-h-5 items-center gap-2 text-sm font-medium',
-                  status === 'error' && 'text-destructive',
-                  statusClassName
-                )}
-              >
-                <DitherMark status={status} reduce={reduce} />
-                <AnimatePresence mode="popLayout" initial={false}>
-                  <motion.span
-                    key={resolvedStatusText}
-                    initial={reduce ? false : { opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={reduce ? undefined : { opacity: 0, y: -4 }}
-                    transition={{
-                      duration: reduce ? 0 : 0.15,
-                      ease: EASE_OUT_CURVE
-                    }}
-                  >
-                    {resolvedStatusText}
-                  </motion.span>
-                </AnimatePresence>
-              </div>
-            ) : null}
-            {prompt ? (
-              <p className="text-muted-foreground mt-0.5 truncate text-xs">
-                {t('imageGeneration.quotedPrompt', { prompt })}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
 
         {status === 'error' && onRetry ? (
           <button

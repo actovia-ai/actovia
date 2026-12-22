@@ -57,7 +57,7 @@ function ExternalLink({ href, children }: { href: string; children: string }) {
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs underline-offset-4 transition-colors hover:underline"
+      className="text-primary-ink inline-flex items-center gap-1 text-xs"
     >
       {children}
       <HugeiconsIcon

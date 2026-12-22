@@ -354,6 +354,33 @@ export async function* runAgent(input: RunInput): AsyncIterable<KernelEvent> {
           message.details = null
           message.isError = true
         }
+        // Preparation failures (invalid arguments, a truncated tool call, a
+        // missing tool) never reach execute() or afterToolCall. They still
+        // produce the same failed memory strip, so give them a memory log too.
+        if (
+          event.toolName === TOOL_NAMES.updateMemory &&
+          event.isError &&
+          event.durationMs === undefined &&
+          !reason &&
+          !input.signal?.aborted
+        ) {
+          const detail = extractToolErrorMessage(event.result)
+          const failureReason =
+            detail.startsWith('Validation failed for tool') ||
+            detail.startsWith('Invalid arguments for tool')
+              ? 'invalid_arguments'
+              : detail.includes('output token limit')
+                ? 'truncated_arguments'
+                : detail === `Tool ${event.toolName} not found`
+                  ? 'tool_unavailable'
+                  : 'preparation_failed'
+          logger.error('memory', 'Memory tool could not start', {
+            ...ids(),
+            toolName: event.toolName,
+            toolCallId: event.toolCallId,
+            reason: failureReason
+          })
+        }
         done.push(message)
         push({ type: 'tool_end', runId, message })
         return

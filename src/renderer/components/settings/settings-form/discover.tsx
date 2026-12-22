@@ -20,11 +20,7 @@ export function BraveKeyHint({ onNavigate }: { onNavigate: () => void }) {
   return (
     <Trans ns="discover" i18nKey="braveKeyHint">
       Discover needs a Brave Search API key.{' '}
-      <button
-        type="button"
-        className="text-foreground underline underline-offset-4"
-        onClick={onNavigate}
-      >
+      <button type="button" className="text-primary-ink" onClick={onNavigate}>
         Add one under Built-in Tools
       </button>
       .

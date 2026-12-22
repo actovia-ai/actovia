@@ -89,7 +89,7 @@ test('a new memory is saved only after explicit confirmation', async ({
   ])
 })
 
-test('the pause and play actions disable and restore a memory', async ({
+test('the visibility actions disable and restore a memory', async ({
   page
 }) => {
   const memory = {
@@ -234,4 +234,38 @@ test('Stored memories scroll inside a dialog with the composer anchored below', 
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   await expect(manage).toBeFocused()
+})
+
+test('memory details hide source labels and preserve untouched evidence on edit', async ({
+  page
+}) => {
+  const evidence = '[User reported · 2026-12-22] Longtime Zelda fan'
+  const memory = {
+    id: 'zelda',
+    section: 'topic',
+    key: 'Nintendo / Zelda',
+    summary: 'Games',
+    details: [evidence],
+    isActive: true
+  }
+  await page.route('**/api/v1/memory', (route) =>
+    route.fulfill({ json: [memory] })
+  )
+  const patches: unknown[] = []
+  await page.route('**/api/v1/memory/zelda', (route) => {
+    const patch = route.request().postDataJSON()
+    patches.push(patch)
+    return route.fulfill({ json: { ...memory, ...patch } })
+  })
+  await page.goto('/__test/settings?settings-search&tab=memory')
+  await page.getByTestId(TEST_IDS.memorySettings.manage).click()
+  const dialog = page.getByRole('dialog', { name: 'Stored memories' })
+  await dialog.getByText(memory.key, { exact: true }).click()
+  const details = dialog.getByRole('textbox', { name: 'Details' })
+  await expect(details).toHaveValue('Longtime Zelda fan')
+  await details.fill('Longtime Zelda fan\nKnows Ocarina of Time')
+  await details.blur()
+  await expect
+    .poll(() => patches)
+    .toEqual([{ details: [evidence, 'Knows Ocarina of Time'] }])
 })

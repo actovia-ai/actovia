@@ -12,6 +12,29 @@ for (const theme of ['light', 'dark']) {
       theme
     )
     await page.goto('/__test/settings?iteration')
+    const odyImages = page
+      .getByRole('button', { name: /^Ody · / })
+      .locator('img')
+    await expect(odyImages).toHaveCount(8)
+    await expect
+      .poll(() =>
+        odyImages.evaluateAll((images) =>
+          images.every(
+            (image) =>
+              image instanceof HTMLImageElement &&
+              image.complete &&
+              image.naturalWidth === 160
+          )
+        )
+      )
+      .toBe(true)
+    expect(
+      new Set(
+        await odyImages.evaluateAll((images) =>
+          images.map((image) => image.getAttribute('src'))
+        )
+      ).size
+    ).toBe(8)
     const groupInput = page.getByTestId(TEST_IDS.philharmonicControls.input)
     await groupInput.fill('/sta')
     await expect(page.getByRole('option', { name: /\/status/ })).toBeVisible()

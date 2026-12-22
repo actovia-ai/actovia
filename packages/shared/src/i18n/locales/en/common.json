@@ -11,7 +11,8 @@
     "edit": "Edit",
     "add": "Add",
     "create": "Create",
-    "copy": "Copy"
+    "copy": "Copy",
+    "clearSearch": "Clear search"
   },
   "state": {
     "loading": "Loading…",

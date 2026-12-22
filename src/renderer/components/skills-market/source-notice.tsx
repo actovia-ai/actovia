@@ -19,7 +19,7 @@ export function SkillsSourceNoticeText() {
             href={SKILLS_SH_HOMEPAGE}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-foreground underline underline-offset-2"
+            className="text-primary-ink"
           />
         )
       }}

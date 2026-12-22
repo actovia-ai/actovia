@@ -301,6 +301,32 @@ describe('POST /api/v1/settings/models', () => {
     expect(listOpenAiModels).not.toHaveBeenCalled()
   })
 
+  it('logs model-list failures and returns a concise safe error', async () => {
+    const { ModelListError } =
+      await import('@main/lib/ai/providers/list-models/error')
+    const { logger } = await import('@main/lib/logger')
+    vi.mocked(listOpenAiModels).mockRejectedValueOnce(
+      new ModelListError(
+        new Response('{"error":"raw provider body"}', {
+          status: 401,
+          headers: { 'request-id': 'req_test' }
+        })
+      )
+    )
+    const res = await request({ apiKey: 'test-key' })
+    expect(res.status).toBe(400)
+    expect(await res.text()).toContain('Invalid API key')
+    expect(logger.error).toHaveBeenCalledWith(
+      'settings',
+      'Model list refresh failed',
+      expect.objectContaining({
+        provider: AiProviders.OpenAiGpt,
+        status: 401,
+        requestId: 'req_test'
+      })
+    )
+  })
+
   it('uses a typed key as given, with any base URL', async () => {
     const res = await request({
       apiKey: 'sk-typed-just-now-0000',

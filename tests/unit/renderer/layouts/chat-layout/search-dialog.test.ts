@@ -170,6 +170,48 @@ describe('SearchDialog', () => {
     )
   })
 
+  it('clears a search and returns focus to the input without opening a result', () => {
+    history.value = [
+      {
+        id: 'recent',
+        title: 'Recent chat',
+        createdAt: new Date().toISOString()
+      }
+    ]
+    search.value = {
+      data: [result('c1', 'Duck recipes')],
+      term: 'duck',
+      isSearching: false
+    }
+    const store = mount()
+    const clear = () =>
+      host.querySelector<HTMLButtonElement>(
+        'button[aria-label="action.clearSearch"]'
+      )
+    expect(clear()).toBeNull()
+
+    type('duck')
+    const button = clear()!
+    expect(button).not.toBeNull()
+    act(() => {
+      button.focus()
+      button.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Enter',
+          bubbles: true,
+          cancelable: true
+        })
+      )
+    })
+    expect(store.get(isSearchChatsVisibleAtom)).toBe(true)
+    act(() => button.click())
+    expect(store.get(isSearchChatsVisibleAtom)).toBe(true)
+    expect(input().value).toBe('')
+    expect(document.activeElement).toBe(input())
+    expect(clear()).toBeNull()
+    expect(host.textContent).toContain('Recent chat')
+  })
+
   it('moves with ↓ and opens the selected chat with Enter, closing and clearing', () => {
     search.value = {
       data: [result('c1', 'One'), result('c2', 'Two')],

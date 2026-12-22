@@ -157,6 +157,7 @@ export function GroupChat({
               seed={conversation.id}
               icon={conversation.icon}
               size={26}
+              motion={pmRunning ? 'working' : undefined}
             />
             {/* Renamed from the sidebar's menu, as a chat is. */}
             <h1 className="text-foreground truncate text-sm font-medium">

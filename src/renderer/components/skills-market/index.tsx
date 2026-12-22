@@ -1,17 +1,11 @@
 import { TEST_IDS } from '@actovia/shared/constants/test-ids'
-import { SearchIcon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SettingsIntro } from '@/components/settings/settings-kit'
 import { SettingsSelect } from '@/components/settings/settings-select'
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput
-} from '@/components/ui/input-group'
 import { Kbd } from '@/components/ui/kbd'
+import { SearchInput } from '@/components/ui/search-input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useDebouncedValue } from '@/hooks/use-debounce'
 import { useInstalledSkills } from '@/hooks/use-installed-skills'
@@ -126,21 +120,16 @@ export function SkillsMarket() {
               The board is a choice of list, not a second tab strip under
               the first. */}
           <div className="flex items-center gap-2">
-            <InputGroup className="flex-1">
-              <InputGroupInput
-                ref={searchRef}
-                data-testid={TEST_IDS.skillsMarket.searchInput}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t('skillsMarket.searchPlaceholder')}
-              />
-              <InputGroupAddon align="inline-start">
-                <HugeiconsIcon icon={SearchIcon} />
-              </InputGroupAddon>
-              <InputGroupAddon align="inline-end">
-                <Kbd>{'/'}</Kbd>
-              </InputGroupAddon>
-            </InputGroup>
+            <SearchInput
+              className="flex-1"
+              ref={searchRef}
+              data-testid={TEST_IDS.skillsMarket.searchInput}
+              value={query}
+              onValueChange={setQuery}
+              placeholder={t('skillsMarket.searchPlaceholder')}
+              aria-label={t('skillsMarket.searchPlaceholder')}
+              emptyAddon={<Kbd>{'/'}</Kbd>}
+            />
             <SettingsSelect
               testId={TEST_IDS.skillsMarket.viewToggle}
               value={view}

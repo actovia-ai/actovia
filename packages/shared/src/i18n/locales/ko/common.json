@@ -11,7 +11,8 @@
     "edit": "편집",
     "add": "추가",
     "create": "만들기",
-    "copy": "복사"
+    "copy": "복사",
+    "clearSearch": "검색 지우기"
   },
   "state": {
     "loading": "로딩 중…",

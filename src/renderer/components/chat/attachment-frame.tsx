@@ -117,7 +117,7 @@ export function ZoomToolbar({
         attachment={attachment}
         testId={TEST_IDS.attachment.zoomDownload}
         // Beside the library's unzoom button (20px in, 40px wide).
-        className="absolute top-5 right-17 z-[1] size-10"
+        className="no-drag absolute top-5 right-17 z-[1] size-10"
       />
       <div className="contents" onContextMenu={onContextMenu}>
         {img}
@@ -145,6 +145,7 @@ export function ZoomableAttachment({
       buttonClassName={buttonClassName}
     >
       <Zoom
+        classDialog="no-drag"
         ZoomContent={({ buttonUnzoom, img }) => (
           <ZoomToolbar
             attachment={attachment}

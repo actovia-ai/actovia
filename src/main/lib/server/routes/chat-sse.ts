@@ -1,5 +1,7 @@
 import type { ChatMessage, ChatSseEvent } from '@actovia/shared/types/chat'
 
+import { createInteractiveUISnapshots } from './chat-interactive-ui'
+
 /**
  * How often a streaming message is re-sent, at most. Every `message_update`
  * carries the whole message so far (the renderer and actovia-ios replace by
@@ -23,6 +25,7 @@ export function createSseWriter(
   controller: ReadableStreamDefaultController<Uint8Array>
 ): SseWriter {
   const encoder = new TextEncoder()
+  const ui = createInteractiveUISnapshots()
   let clientGone = false
   let pending: ChatMessage | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
@@ -30,6 +33,16 @@ export function createSseWriter(
 
   function write(event: ChatSseEvent) {
     if (clientGone) return
+    try {
+      if (event.type === 'message_update') {
+        event = { ...event, message: ui.decorate(event.message) }
+      } else if (event.type === 'done') {
+        event = { ...event, messages: event.messages.map(ui.finish) }
+      }
+    } catch {
+      // Compilation is a display enhancement; a compiler failure must not
+      // prevent delivery of the underlying assistant text.
+    }
     try {
       controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`))
     } catch {

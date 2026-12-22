@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => ({ app: { getPath: () => '/tmp' } }))
 vi.mock('@main/lib/logger', () => ({
-  logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() }
+  logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }
 }))
 
 // Real SQL against a real, in-memory PGlite with the shipped migrations, so
@@ -23,6 +23,7 @@ vi.mock('@main/lib/ai/kernel/models', () => ({
   })
 }))
 
+const { logger } = await import('@main/lib/logger')
 const { pglite } = await import('@main/lib/db/db')
 const { createMemory, getMemoryById, restoreMemory } =
   await import('@main/lib/db/memory-queries')
@@ -47,6 +48,133 @@ beforeEach(() => {
 })
 
 describe('runMemoryInstruction', () => {
+  it('accepts a schema-backed operation without parsing assistant prose', async () => {
+    mockCompleteSimple.mockResolvedValueOnce({
+      content: [
+        {
+          type: 'toolCall',
+          name: 'submit_memory_operations',
+          arguments: {
+            operations: [
+              {
+                op: 'create',
+                section: 'historical',
+                key: 'Structured test',
+                summary: 'Completed a migration',
+                details: ['Migrated the application']
+              }
+            ]
+          }
+        }
+      ]
+    })
+    const result = await runMemoryInstruction(
+      'Remember the migration',
+      null,
+      model,
+      'k'
+    )
+    expect(result.applied).toBe(1)
+    expect(mockCompleteSimple.mock.calls[0][1].tools[0]).toMatchObject({
+      name: 'submit_memory_operations',
+      parameters: { properties: { operations: { type: 'array' } } }
+    })
+    expect(await getMemoryById(result.changes[0].id)).toMatchObject({
+      section: 'topic',
+      details: ['Migrated the application']
+    })
+  })
+
+  it('grounds a chat instruction in the original user message and its reporting day', async () => {
+    const chatId = crypto.randomUUID()
+    const messageId = crypto.randomUUID()
+    await pglite.query(
+      "INSERT INTO chat (id, title) VALUES ($1, 'Memory source')",
+      [chatId]
+    )
+    await pglite.query(
+      `INSERT INTO message (id, "runId", "chatId", role, content, "createdAt")
+       VALUES ($1, $1, $2, 'user', $3::jsonb, '2025-05-08 12:00:00')`,
+      [
+        messageId,
+        chatId,
+        JSON.stringify([{ type: 'text', text: 'I live in Beijing.' }])
+      ]
+    )
+    reply(
+      JSON.stringify({
+        operations: [
+          {
+            op: 'create',
+            section: 'profile',
+            key: 'Source test home',
+            summary: 'Current city',
+            details: ['Lives in Beijing']
+          }
+        ]
+      })
+    )
+    const result = await runMemoryInstruction(
+      'Remember the home city',
+      null,
+      model,
+      'k',
+      { chatId, messageId }
+    )
+    expect(
+      mockCompleteSimple.mock.calls[0][1].messages[0].content[0].text
+    ).toContain('Original user message (authoritative):\nI live in Beijing.')
+    expect(result.changes[0].after).toMatchObject({
+      details: ['Lives in Beijing'],
+      detailEvidence: [
+        { detailIndex: 0, role: 'user', reportedOn: '2025-05-08' }
+      ],
+      references: [{ chatId, messageId, detailIndex: 0 }]
+    })
+  })
+
+  it('rolls back the entire operation list if a later write fails', async () => {
+    await pglite.exec(
+      "ALTER TABLE memory ADD CONSTRAINT test_reject_memory CHECK (key <> 'Rejected test memory')"
+    )
+    try {
+      reply(
+        JSON.stringify({
+          operations: [
+            {
+              op: 'create',
+              section: 'topic',
+              key: 'Atomic test memory',
+              summary: 'First',
+              details: []
+            },
+            {
+              op: 'create',
+              section: 'topic',
+              key: 'Rejected test memory',
+              summary: 'Second',
+              details: []
+            }
+          ]
+        })
+      )
+      await expect(
+        runMemoryInstruction('Save both test facts', null, model, 'k')
+      ).rejects.toThrow()
+      const rows = await pglite.query(
+        "SELECT id FROM memory WHERE key = 'Atomic test memory'"
+      )
+      expect(rows.rows).toEqual([])
+      expect(logger.error).toHaveBeenCalledWith(
+        'memory',
+        'Memory instruction failed',
+        expect.objectContaining({ applied: 0 })
+      )
+    } finally {
+      await pglite.exec('ALTER TABLE memory DROP CONSTRAINT test_reject_memory')
+    }
+  })
+
   it('reports before/after for each op', async () => {
     const work = await createMemory({
       userId: LOCAL_USER_ID,
@@ -128,7 +256,12 @@ describe('runMemoryInstruction', () => {
   })
 
   it('an instruction that needs no change returns no changes', async () => {
-    reply(JSON.stringify({ operations: [] }))
+    reply(
+      JSON.stringify({
+        operations: [],
+        unchanged: { reason: 'no_change_requested' }
+      })
+    )
 
     const result = await runMemoryInstruction(
       'nothing worth changing here',
@@ -137,10 +270,14 @@ describe('runMemoryInstruction', () => {
       'k'
     )
 
-    expect(result).toEqual({ applied: 0, changes: [] })
+    expect(result).toEqual({
+      applied: 0,
+      changes: [],
+      unchangedReason: 'no_change_requested'
+    })
   })
 
-  it('an unknown id is ignored, not reported', async () => {
+  it('retries an unknown id and reports failure if still invalid', async () => {
     reply(
       JSON.stringify({
         operations: [
@@ -156,14 +293,11 @@ describe('runMemoryInstruction', () => {
       })
     )
 
-    const result = await runMemoryInstruction(
-      'update the entry with id nope',
-      null,
-      model,
-      'k'
-    )
-
-    expect(result).toEqual({ applied: 0, changes: [] })
+    reply(JSON.stringify({ operations: [{ op: 'delete', id: 'nope' }] }))
+    await expect(
+      runMemoryInstruction('update the entry with id nope', null, model, 'k')
+    ).rejects.toThrow("Couldn't interpret")
+    expect(mockCompleteSimple).toHaveBeenCalledTimes(2)
   })
 
   it("a second update on the same id reads before from the first update's after", async () => {
@@ -256,12 +390,106 @@ describe('runMemoryInstruction', () => {
     expect(changes[1].after).toBeNull()
   })
 
+  it('repairs a malformed response and saves a Chinese user fact', async () => {
+    reply('not json')
+    reply(
+      JSON.stringify({
+        operations: [
+          {
+            op: 'create',
+            section: 'profile',
+            key: '游戏偏好',
+            summary: '塞尔达传说系列老粉',
+            details: [{ text: '长期喜欢塞尔达传说系列' }]
+          }
+        ]
+      })
+    )
+    const result = await runMemoryInstruction(
+      '记住我是塞尔达系列老粉',
+      null,
+      model,
+      'k'
+    )
+    expect(result.applied).toBe(1)
+    expect(result.changes[0].after?.details).toEqual(['长期喜欢塞尔达传说系列'])
+    expect(mockCompleteSimple).toHaveBeenCalledTimes(2)
+  })
+
+  it('reports an existing fact without duplicating it', async () => {
+    const fields = {
+      section: 'topic' as const,
+      key: 'Zelda collection',
+      summary: 'Collects Zelda figures',
+      details: ['Collects Zelda figures']
+    }
+    await createMemory({ ...fields, userId: LOCAL_USER_ID, source: 'explicit' })
+    reply(JSON.stringify({ operations: [{ op: 'create', ...fields }] }))
+    const result = await runMemoryInstruction(
+      'Remember I collect Zelda figures',
+      null,
+      model,
+      'k'
+    )
+    expect(result).toEqual({
+      applied: 0,
+      changes: [],
+      unchangedReason: 'already_saved'
+    })
+  })
+
+  it('logs the provider error with the originating memory instruction context', async () => {
+    const chatId = crypto.randomUUID()
+    const messageId = crypto.randomUUID()
+    mockCompleteSimple.mockResolvedValueOnce({
+      content: [],
+      stopReason: 'error',
+      errorMessage: 'Rate limit exceeded'
+    })
+    await expect(
+      runMemoryInstruction('remember a private fact', null, model, 'k', {
+        chatId,
+        messageId
+      })
+    ).rejects.toThrow('Rate limit exceeded')
+    expect(logger.error).toHaveBeenCalledWith(
+      'memory',
+      'Memory instruction failed',
+      {
+        model: 'm',
+        provider: undefined,
+        chatId,
+        messageId,
+        scopeMemoryId: null,
+        phase: 'interpret',
+        applied: 0,
+        error: expect.objectContaining({
+          name: 'LlmRequestError',
+          message: 'Rate limit exceeded'
+        })
+      }
+    )
+  })
+
   it('still throws on an unparseable reply', async () => {
     reply('not json')
+    reply('still not json')
 
     await expect(
       runMemoryInstruction('do something', null, model, 'k')
     ).rejects.toThrow("Couldn't interpret")
+    expect(logger.error).toHaveBeenCalledWith(
+      'memory',
+      'Memory instruction failed',
+      expect.objectContaining({
+        model: 'm',
+        phase: 'interpret',
+        applied: 0,
+        error: expect.objectContaining({
+          message: expect.stringContaining("Couldn't interpret")
+        })
+      })
+    )
   })
 })
 

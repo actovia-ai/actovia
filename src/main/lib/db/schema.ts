@@ -21,6 +21,7 @@ import {
 import type { Attempt } from '@actovia/shared/types/chat'
 import type { ChatContextSnapshot } from '@actovia/shared/types/chat-context'
 import type { DiscoverGroup } from '@actovia/shared/types/discover'
+import type { MemoryDetailEvidence } from '@actovia/shared/types/memory'
 import type { PmRoundEventKind } from '@actovia/shared/types/pm-round'
 import { WebSearchResult } from '@actovia/shared/types/web-search'
 import type { WebTerminalCredential } from '@actovia/shared/types/web-terminal'
@@ -772,6 +773,10 @@ export const memory = pgTable('memory', {
   summary: text('summary').notNull(),
   details: jsonb('details')
     .$type<string[]>()
+    .notNull()
+    .default(sql`'[]'::jsonb`),
+  detailEvidence: jsonb('detailEvidence')
+    .$type<MemoryDetailEvidence[]>()
     .notNull()
     .default(sql`'[]'::jsonb`),
   confidence: real('confidence').default(0.8),

@@ -284,7 +284,7 @@ function TraceLink({
   return (
     <button
       type="button"
-      className="hover:text-foreground decoration-muted-foreground/50 underline underline-offset-2"
+      className="text-primary-ink"
       onClick={() => onTrace(id)}
     >
       {id}

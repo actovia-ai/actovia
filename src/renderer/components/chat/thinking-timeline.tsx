@@ -16,6 +16,7 @@ import {
   FileEditIcon,
   FileSearchIcon,
   FolderOpenIcon,
+  Image01Icon,
   Link01Icon,
   Wrench01Icon,
   CancelCircleIcon,
@@ -106,6 +107,7 @@ const TOOL_ICON: Record<string, IconSvgElement> = {
   [TOOL_NAMES.findFiles]: FolderOpenIcon,
   [TOOL_NAMES.listDirectory]: FolderOpenIcon,
   [TOOL_NAMES.webFetch]: Link01Icon,
+  [TOOL_NAMES.imageGeneration]: Image01Icon,
   [TOOL_NAMES.searchChatHistory]: FileSearchIcon
 }
 
@@ -395,6 +397,11 @@ export function ThinkingTimeline({
                   ) : (
                     <>
                       <p className="wrap-break-word">{step.text}</p>
+                      {step.imagePrompt && (
+                        <p className="text-muted-foreground mt-1 text-xs wrap-break-word whitespace-pre-wrap select-text">
+                          {step.imagePrompt}
+                        </p>
+                      )}
                       {step.codeArgument && (
                         <CodeBlock size="sm" className="mt-1">
                           <CodeBlockContent wrap className="max-h-48">

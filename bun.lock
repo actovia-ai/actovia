@@ -47,6 +47,7 @@
         "agent-desktop": "1.4.1",
         "asn1js": "^4.1.0",
         "border-beam": "^1.4.1",
+        "bot-avatars": "0.2.2",
         "cheerio": "^1.2.0",
         "class-variance-authority": "^0.7.1",
         "cmdk": "^1.1.1",
@@ -194,6 +195,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@actovia-ai/brave-search": "workspace:*",
+        "@actovia-ai/interactive-ui": "workspace:*",
         "@actovia-ai/secret-detect": "workspace:*",
       },
     },
@@ -1336,6 +1338,8 @@
     "boolean": ["boolean@3.2.0", "", {}, "sha512-d0II/GO9uf9lfUHH2BQsjxzRJZBdsjgsBiW4BvhWk/3qoKwQFjIDVN19PfX8F2D/r9PCMTtLWjYVCFrpeYUzsw=="],
 
     "border-beam": ["border-beam@1.4.1", "", { "peerDependencies": { "react": ">=18.0.0", "react-dom": ">=18.0.0" } }, "sha512-YyugmKjrhkg1PBC1ZKX7JvFo/zYzha6NXOq24VWrnvBYmDRvGCgFS9oxZoKJ+oS9Kn436l1etYGlAdGiWK+3ag=="],
+
+    "bot-avatars": ["bot-avatars@0.2.2", "", { "peerDependencies": { "react": ">=18.0.0" } }, "sha512-EszpDsXfbO7SD3Jv/g8/7mt3I4EpN4WuDy6Uk3reuzIgU+dl4iKtk+fuIzGgfXjOraF1jQqUjaDOdcql1khXHQ=="],
 
     "bottleneck": ["bottleneck@2.19.5", "", {}, "sha512-VHiNCbI1lKdl44tGrhNfU3lup0Tj/ZBMJB5/2ZbNXRCPuRCO7ed2mgcK4r17y+KB2EfuYuRaVlwNbAeaWGSpbw=="],
 

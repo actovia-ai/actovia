@@ -11,7 +11,8 @@
     "edit": "編輯",
     "add": "新增",
     "create": "建立",
-    "copy": "複製"
+    "copy": "複製",
+    "clearSearch": "清除搜尋"
   },
   "state": {
     "loading": "載入中…",

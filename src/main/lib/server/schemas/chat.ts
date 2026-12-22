@@ -142,6 +142,7 @@ export const postRequestBodySchema = z
     interactiveUIComposition: z.boolean().optional(),
     interactiveUILayers: z.boolean().optional(),
     interactiveUIData: z.boolean().optional(),
+    interactiveUIFunctions: z.boolean().optional(),
     interactiveUIIllustrations: z.boolean().optional(),
     followUps: z.boolean().optional(),
     // 2: `done` carries the run and the attempt states, for the client to

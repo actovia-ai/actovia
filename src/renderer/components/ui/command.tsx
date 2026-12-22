@@ -12,6 +12,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { InputGroup, InputGroupAddon } from '@/components/ui/input-group'
+import { SearchClearButton } from '@/components/ui/search-input'
 
 function Command({
   className,
@@ -64,17 +65,21 @@ function CommandDialog({
 
 function CommandInput({
   className,
+  value,
+  onValueChange,
   ...props
 }: React.ComponentProps<typeof CommandPrimitive.Input>) {
   return (
     <div data-slot="command-input-wrapper" className="p-1 pb-0">
-      <InputGroup className="border-input/30 bg-input/30 h-8! rounded-lg! shadow-none! *:data-[slot=input-group-addon]:pl-2!">
+      <InputGroup className="border-input/30 bg-input/30 h-8! rounded-lg! shadow-none!">
         <CommandPrimitive.Input
           data-slot="command-input"
           className={cn(
-            'w-full text-sm outline-hidden disabled:cursor-not-allowed disabled:opacity-50',
+            'min-w-0 flex-1 text-sm outline-hidden disabled:cursor-not-allowed disabled:opacity-50',
             className
           )}
+          value={value}
+          onValueChange={onValueChange}
           {...props}
         />
         <InputGroupAddon>
@@ -84,6 +89,9 @@ function CommandInput({
             className="size-4 shrink-0 opacity-50"
           />
         </InputGroupAddon>
+        {value && onValueChange && !props.disabled && !props.readOnly && (
+          <SearchClearButton onClear={() => onValueChange('')} />
+        )}
       </InputGroup>
     </div>
   )

@@ -57,7 +57,7 @@ export function ImageGenerationFrame({
   resolution
 }: {
   status: ImageGenerationStatus
-  prompt: string
+  prompt?: string
   url?: string
   alt: string
   aspectRatio: string
@@ -68,6 +68,7 @@ export function ImageGenerationFrame({
   // A result with no usable image (an expired DALL·E link, a row saved before
   // base64 results were kept) is not an image: say so instead of a blank box.
   const unavailable = status === 'complete' && (!url || failed)
+  const ready = status === 'complete' && !unavailable
 
   return (
     <ImageGeneration
@@ -76,7 +77,8 @@ export function ImageGenerationFrame({
       statusText={
         unavailable ? t('imageGeneration.status.unavailable') : undefined
       }
-      prompt={prompt || undefined}
+      prompt={ready ? undefined : prompt || undefined}
+      showStatus={!ready}
       aspectRatio={aspectRatio}
       resolution={resolution}
       className="w-52"
@@ -154,7 +156,6 @@ export const ImageGenerationCard = memo(function ImageGenerationCard({
           // react-doctor/no-array-index-as-key: see above.
           key={i}
           status={status}
-          prompt={prompt}
           url={frame.url}
           alt={frame.alt || prompt || t('imageGeneration.generatedImageAlt')}
           aspectRatio={aspectRatio}

@@ -1,4 +1,5 @@
 import '@/assets/stylesheets/globals.css'
+import 'react-medium-image-zoom/dist/styles.css'
 import type { Settings } from '@actovia/shared/schemas/settings-schema'
 import type { AgentCard } from '@actovia/shared/types/agents'
 import type { PlanDto } from '@actovia/shared/types/philharmonic'
@@ -41,12 +42,16 @@ import { toBeDeletedChatAtom } from '@/stores/chat'
 import type { AgentData } from '@/stores/philharmonic'
 
 import { ApprovalsExample } from './approvals'
-import { ChatTranscriptExample } from './chat-transcript'
+import {
+  ChatTranscriptExample,
+  ImageTranscriptExample
+} from './chat-transcript'
 import {
   InlineIllustrationExample,
   InteractiveCompositionExample,
   InteractiveDataExample,
   InteractiveUIExample,
+  InteractiveIconsExample,
   SetOfMarkExample
 } from './interactive-ui'
 import { ReadingExample } from './reading'
@@ -140,6 +145,9 @@ function SearchAndAttachmentsExample() {
           agentsById={{}}
           activeId={active}
           activePage="chat"
+          activeRunning={new URLSearchParams(location.search).has(
+            'working-ody'
+          )}
           onSelect={setActive}
           onCreate={() => {}}
           onDelete={() => {}}
@@ -416,10 +424,14 @@ void i18nReady.then(() =>
                     long={location.search.includes('long')}
                     confirmation={location.search.includes('confirm')}
                   />
+                ) : location.search.includes('image-transcript') ? (
+                  <ImageTranscriptExample />
                 ) : location.search.includes('reading') ? (
                   <ReadingExample />
                 ) : location.search.includes('interactive-ui') ? (
                   <InteractiveUIExample />
+                ) : location.search.includes('interactive-icons') ? (
+                  <InteractiveIconsExample />
                 ) : location.search.includes('interactive-data') ? (
                   <InteractiveDataExample />
                 ) : location.search.includes('interactive-composition') ? (

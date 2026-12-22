@@ -36,6 +36,19 @@ const memorySnapshotSchema = z.object({
   key: z.string(),
   summary: z.string(),
   details: z.array(z.string()),
+  detailEvidence: z
+    .array(
+      z.object({
+        detailIndex: z.number().int().nonnegative(),
+        role: z.enum(['user', 'assistant']),
+        reportedAt: z.iso.datetime().optional(),
+        reportedOn: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/u)
+          .optional()
+      })
+    )
+    .optional(),
   references: z
     .array(
       z.object({

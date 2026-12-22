@@ -1,14 +1,42 @@
 import type { MarkupUINode } from '@actovia-ai/interactive-ui'
 import type { WebSearchMediaResult } from '@actovia/shared/types/web-search'
+import { useState } from 'react'
 
 import { LazyLoadImage } from '@/components/markdown/lazy-load-image'
 import { VideoCard } from '@/components/web-search/video-cards'
 import { cn } from '@/lib/utils'
 
+type Orientation = NonNullable<
+  Extract<MarkupUINode, { type: 'Media' }>['props']['ratio']
+>
+
 const ratios = {
   square: 'aspect-square',
   landscape: 'aspect-[4/3]',
   portrait: 'aspect-[3/4]'
+} satisfies Record<Orientation, string>
+
+// Horizontal and vertical tiles have approximately the same visual area.
+const compactWidths = {
+  landscape: 'w-24 @sm:w-32',
+  portrait: 'w-[4.5rem] @sm:w-24',
+  square: 'w-[5.25rem] @sm:w-28'
+}
+
+function orientation(width?: number, height?: number): Orientation | undefined {
+  if (
+    !width ||
+    !height ||
+    width <= 0 ||
+    height <= 0 ||
+    !Number.isFinite(width) ||
+    !Number.isFinite(height)
+  )
+    return
+  const ratio = width / height
+  if (ratio >= 1.15) return 'landscape'
+  if (ratio <= 1 / 1.15) return 'portrait'
+  return 'square'
 }
 
 function httpsUrl(value: string | undefined): string | undefined {
@@ -32,12 +60,36 @@ export function InteractiveMarkupMedia({
   thumbnailOnly: boolean
 }) {
   const thumbnail = httpsUrl(media.thumbnailUrl)
-  const width = props.size === 'compact' ? 'w-24 shrink-0 @sm:w-32' : 'w-full'
+  const [loaded, setLoaded] = useState<{
+    src: string | undefined
+    orientation: Orientation
+  }>()
+  const metadata = orientation(media.width, media.height)
+  const ratio =
+    props.ratio ??
+    metadata ??
+    (loaded?.src === thumbnail ? loaded?.orientation : undefined) ??
+    'landscape'
+  const compact = props.size === 'compact' || thumbnailOnly
+  const width = compact ? cn('shrink-0', compactWidths[ratio]) : 'w-full'
+  const onDimensions =
+    props.ratio || metadata
+      ? undefined
+      : (w: number, h: number) => {
+          const measured = orientation(w, h)
+          if (measured) setLoaded({ src: thumbnail, orientation: measured })
+        }
   if (media.kind === 'video') {
     const url = httpsUrl(media.url)
     return url ? (
       <VideoCard
         className={width}
+        thumbnailClassName={
+          compact || props.ratio || ratio !== 'landscape'
+            ? ratios[ratio]
+            : undefined
+        }
+        onThumbnailDimensions={onDimensions}
         thumbnailOnly={thumbnailOnly}
         video={{ ...media, url, thumbnailUrl: thumbnail }}
       />
@@ -48,7 +100,7 @@ export function InteractiveMarkupMedia({
   const frame = cn(
     'bg-muted block min-w-0 overflow-hidden rounded-xl',
     width,
-    ratios[props.ratio ?? 'landscape']
+    ratios[ratio]
   )
   const image = thumbnail && (
     <LazyLoadImage
@@ -56,7 +108,7 @@ export function InteractiveMarkupMedia({
       src={thumbnail}
       alt={props.alt ?? media.title}
       referrerPolicy="no-referrer"
-      imgClassName={props.fit === 'contain' ? 'object-contain' : undefined}
+      onDimensions={onDimensions}
     />
   )
   if (!image) return null

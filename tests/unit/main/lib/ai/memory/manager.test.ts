@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('electron', () => ({ app: { getPath: () => '/tmp' } }))
 vi.mock('@main/lib/db/db', () => ({ pglite: {}, db: {} }))
 vi.mock('@main/lib/logger', () => ({
-  logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() }
+  logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }
 }))
 
 const mockCreateMemory = vi.fn()
@@ -14,12 +14,16 @@ const mockTouchMemories = vi.fn()
 const mockLogMemoryUsage = vi.fn()
 const mockSoftDeleteMemory = vi.fn()
 vi.mock('@main/lib/db/memory-queries', () => ({
-  createMemory: mockCreateMemory,
-  updateMemory: mockUpdateMemory,
+  createMemory: (fields: unknown) => mockCreateMemory(fields),
+  updateMemory: (id: string, fields: unknown) => mockUpdateMemory(id, fields),
   getActiveMemories: mockGetActiveMemories,
+  getAllMemories: mockGetActiveMemories,
+  memoryTransaction: (operation: (tx: undefined) => Promise<unknown>) =>
+    operation(undefined),
   touchMemories: mockTouchMemories,
   logMemoryUsage: mockLogMemoryUsage,
-  softDeleteMemory: mockSoftDeleteMemory
+  softDeleteMemory: (id: string, chatId?: string) =>
+    chatId ? mockSoftDeleteMemory(id, chatId) : mockSoftDeleteMemory(id)
 }))
 
 const mockCompleteSimple = vi.fn()
@@ -50,6 +54,62 @@ beforeEach(() => {
 })
 
 describe('runMemoryConsolidation', () => {
+  it('does not apply proposals based on a catalog changed during interpretation', async () => {
+    const row = {
+      id: 'm1',
+      section: 'profile',
+      key: 'City',
+      summary: 'Old city',
+      details: ['Old city']
+    }
+    mockGetActiveMemories
+      .mockResolvedValueOnce([row])
+      .mockResolvedValueOnce([{ ...row, summary: 'New city' }])
+    llmReturns({
+      operations: [{ op: 'update', ...row, summary: 'Outdated city' }]
+    })
+    await runMemoryConsolidation(
+      [{ role: 'user', content: 'I moved' }],
+      model,
+      'k',
+      'chat'
+    )
+    expect(mockUpdateMemory).not.toHaveBeenCalled()
+    expect(mockCreateMemory).not.toHaveBeenCalled()
+    expect(mockSoftDeleteMemory).not.toHaveBeenCalled()
+  })
+
+  it('does not recreate an inactive entry through automatic capture', async () => {
+    mockGetActiveMemories.mockResolvedValue([
+      {
+        id: 'm1',
+        section: 'topic',
+        key: 'Bicycle',
+        summary: 'Old interest',
+        details: ['Rides a bike'],
+        isActive: false
+      }
+    ])
+    llmReturns({
+      operations: [
+        {
+          op: 'create',
+          section: 'topic',
+          key: 'Bicycle',
+          summary: 'Rides bicycles',
+          details: [{ text: 'Rides bicycles', source: 1 }]
+        }
+      ]
+    })
+    await runMemoryConsolidation(
+      [{ role: 'user', content: 'I ride bicycles' }],
+      model,
+      'k',
+      'chat'
+    )
+    expect(mockCreateMemory).not.toHaveBeenCalled()
+  })
+
   it('creates a new entry for a create op', async () => {
     llmReturns({
       operations: [
@@ -194,7 +254,7 @@ describe('runMemoryConsolidation', () => {
     expect(mockUpdateMemory).not.toHaveBeenCalled()
   })
 
-  it('preserves separate dated user events and attributed assistant answers', async () => {
+  it('preserves dated user events without storing an unsolicited assistant answer', async () => {
     llmReturns({
       operations: [
         {
@@ -241,19 +301,13 @@ describe('runMemoryConsolidation', () => {
       1,
       expect.objectContaining({
         section: 'topic',
-        details: [
-          '[User reported · 2025-05-08 · message u1] Replaced rear brake for €24'
+        details: ['Replaced rear brake for €24'],
+        detailEvidence: [
+          { detailIndex: 0, role: 'user', reportedOn: '2025-05-08' }
         ]
       })
     )
-    expect(mockCreateMemory).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({
-        details: [
-          '[Assistant replied · 2025-05-08 · message a1] 1. Bridge, 2. Canal'
-        ]
-      })
-    )
+    expect(mockCreateMemory).toHaveBeenCalledTimes(1)
     const text = mockCompleteSimple.mock.calls[0][1].messages[0].content[0].text
     expect(text).toContain('[1] USER (2025-05-08)')
     expect(text).toContain('[2] ASSISTANT (2025-05-08)')
@@ -309,7 +363,8 @@ describe('runMemoryConsolidation', () => {
     )
     expect(mockCreateMemory).toHaveBeenCalledWith(
       expect.objectContaining({
-        details: ['[User reported] Replaced rear brake for €24'],
+        details: ['Replaced rear brake for €24'],
+        detailEvidence: [{ detailIndex: 0, role: 'user' }],
         originChatId: chatId,
         references: [{ chatId, messageId, detailIndex: 0 }]
       })
@@ -361,8 +416,12 @@ describe('runMemoryConsolidation', () => {
         section: 'topic',
         summary: 'Seven total hours of repairs',
         details: [
-          previous,
-          '[User reported · 2025-05-10 · message new-user] Spent 7 total hours repairing the bike'
+          'Spent 4 hours repairing the bike',
+          'Spent 7 total hours repairing the bike'
+        ],
+        detailEvidence: [
+          { detailIndex: 0, role: 'user', reportedOn: '2025-05-08' },
+          { detailIndex: 1, role: 'user', reportedOn: '2025-05-10' }
         ]
       })
     )
@@ -416,9 +475,60 @@ describe('runMemoryConsolidation', () => {
     )
     expect(mockCreateMemory).toHaveBeenCalledWith(
       expect.objectContaining({
-        details: [
-          '[User reported · 2025-05-08 · message real-message-id] Replaced the brake'
+        details: ['Replaced the brake'],
+        detailEvidence: [
+          { detailIndex: 0, role: 'user', reportedOn: '2025-05-08' }
         ]
+      })
+    )
+  })
+
+  it('captures the current user fact while rejecting assistant analysis and prior context', async () => {
+    llmReturns({
+      operations: [
+        {
+          op: 'create',
+          section: 'topic',
+          key: 'Poster analysis',
+          summary: 'Assistant interpretation',
+          details: [{ text: 'Artwork speculation', source: 2 }]
+        },
+        {
+          op: 'create',
+          section: 'topic',
+          key: 'Old topic',
+          summary: 'Old report',
+          details: [{ text: 'Asked about news', source: 1 }]
+        },
+        {
+          op: 'create',
+          section: 'topic',
+          key: 'Zelda',
+          summary: 'Longtime Zelda fan',
+          details: [{ text: 'Longtime Zelda fan', source: 3 }]
+        }
+      ]
+    })
+    await runMemoryConsolidation(
+      [
+        {
+          role: 'user',
+          content: 'Tell me about this poster.',
+          contextOnly: true
+        },
+        { role: 'assistant', content: 'Artwork speculation.' },
+        { role: 'user', content: 'Actually I am a longtime Zelda fan.' }
+      ],
+      model,
+      'k',
+      'chat-id'
+    )
+    expect(mockCreateMemory).toHaveBeenCalledTimes(1)
+    expect(mockCreateMemory).toHaveBeenCalledWith(
+      expect.objectContaining({
+        key: 'Zelda',
+        details: ['Longtime Zelda fan'],
+        detailEvidence: [{ detailIndex: 0, role: 'user' }]
       })
     )
   })
@@ -444,35 +554,35 @@ describe('runMemoryConsolidation', () => {
     expect(mockCreateMemory).toHaveBeenCalledTimes(1)
     expect(mockCreateMemory).toHaveBeenCalledWith(
       expect.objectContaining({
-        details: ['[User reported] Replaced rear brake']
+        details: ['Replaced rear brake'],
+        detailEvidence: [{ detailIndex: 0, role: 'user' }]
       })
     )
   })
 
-  it('does not silently truncate a sourced ordered list', async () => {
-    const details = Array.from({ length: 10 }, (_, index) => ({
-      text: `${index + 1}. Route stop ${index + 1}`,
-      source: 1
-    }))
+  it('preserves the full text of an explicitly requested ordered deliverable', async () => {
+    const reply = Array.from(
+      { length: 10 },
+      (_, index) => `${index + 1}. Route stop ${index + 1}`
+    ).join('\n')
+    mockCompleteSimple.mockResolvedValueOnce({
+      content: [{ type: 'text', text: '{"operations":[]}' }]
+    })
     llmReturns({
-      operations: [
-        {
-          op: 'create',
-          section: 'topic',
-          key: 'Cycling route',
-          summary: 'Ten stops',
-          details
-        }
-      ]
+      answers: [{ source: 2, key: 'Cycling route', summary: 'Ten stops' }]
     })
     await runMemoryConsolidation(
-      [{ role: 'assistant', content: details.map((d) => d.text).join('\n') }],
+      [
+        { role: 'user', content: 'Give me ten ordered cycling route stops.' },
+        { role: 'assistant', content: reply }
+      ],
       model,
       'k'
     )
     expect(mockCreateMemory).toHaveBeenCalledWith(
       expect.objectContaining({
-        details: details.map((d) => `[Assistant replied] ${d.text}`)
+        details: [reply],
+        detailEvidence: [{ detailIndex: 0, role: 'assistant' }]
       })
     )
   })
@@ -501,7 +611,8 @@ describe('runMemoryConsolidation', () => {
     expect(mockCreateMemory).toHaveBeenCalledWith(
       expect.objectContaining({
         key: 'Cycling route suggestions',
-        details: [`[Assistant replied · message a1] ${reply}`]
+        details: [reply],
+        detailEvidence: [{ detailIndex: 0, role: 'assistant' }]
       })
     )
   })
@@ -667,6 +778,134 @@ describe('loadRelevantMemories', () => {
     ).toEqual([])
     expect(mockCompleteSimple).not.toHaveBeenCalled()
     expect(mockTouchMemories).not.toHaveBeenCalled()
+  })
+
+  it('considers durable profile context for implicit travel planning', async () => {
+    const profile = {
+      id: 'home',
+      section: 'profile',
+      key: '居住地',
+      summary: '目前居住城市',
+      details: ['居住在北京']
+    }
+    mockGetActiveMemories.mockResolvedValue([
+      {
+        id: 'other',
+        section: 'topic',
+        key: 'Jazz',
+        summary: 'Music',
+        details: []
+      },
+      profile
+    ])
+    llmReturns({ selectedMemoryIds: ['home'] })
+
+    const result = await loadRelevantMemories(
+      '规划明年1月中旬泰国5日游行程',
+      model,
+      'k',
+      'chat-1',
+      'run-1'
+    )
+
+    expect(result).toEqual([profile])
+    expect(mockCompleteSimple).toHaveBeenCalledTimes(1)
+    const text = mockCompleteSimple.mock.calls[0][1].messages[0].content[0].text
+    expect(text).toContain('居住在北京')
+    expect(text).not.toContain('Jazz')
+  })
+
+  it('lets the read filter consider profile context alongside a direct planning topic', async () => {
+    const topic = {
+      id: 'travel',
+      section: 'topic',
+      key: 'Thailand travel',
+      summary: 'Ideas for Thailand trips',
+      details: ['Interested in Chiang Mai']
+    }
+    const profile = {
+      id: 'home',
+      section: 'profile',
+      key: 'Home city',
+      summary: 'Current residence',
+      details: ['Lives in Beijing']
+    }
+    mockGetActiveMemories.mockResolvedValue([topic, profile])
+    llmReturns({ selectedMemoryIds: ['travel', 'home'] })
+
+    const result = await loadRelevantMemories(
+      'Plan a Thailand travel itinerary',
+      model,
+      'k',
+      'chat-1',
+      'run-1'
+    )
+
+    expect(result).toEqual([topic, profile])
+    expect(mockCompleteSimple).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps an older profile available even when several newer profiles and a topic match exist', async () => {
+    const home = {
+      id: 'home',
+      section: 'profile',
+      key: '居住地',
+      summary: '目前居住城市',
+      details: ['居住在北京']
+    }
+    mockGetActiveMemories.mockResolvedValue([
+      {
+        id: 'travel',
+        section: 'topic',
+        key: 'Thailand travel',
+        summary: 'Thailand trip',
+        details: ['Thailand itinerary']
+      },
+      ...Array.from({ length: 6 }, (_, i) => ({
+        id: `profile-${i}`,
+        section: 'profile',
+        key: `Profile ${i}`,
+        summary: 'Profile detail',
+        details: ['Other profile fact']
+      })),
+      home
+    ])
+    llmReturns({ selectedMemoryIds: ['home'] })
+    expect(
+      await loadRelevantMemories(
+        'Plan a Thailand trip',
+        model,
+        'k',
+        'chat',
+        'run'
+      )
+    ).toEqual([home])
+    expect(
+      mockCompleteSimple.mock.calls[0][1].messages[0].content[0].text
+    ).toContain('居住在北京')
+  })
+
+  it('does not treat a prior assistant answer as a user preference during planning', async () => {
+    mockGetActiveMemories.mockResolvedValue([
+      {
+        id: 'answer',
+        section: 'topic',
+        key: 'Thailand travel',
+        summary: 'Assistant proposed a Thailand trip',
+        details: ['Suggested a departure from Shanghai'],
+        detailEvidence: [{ detailIndex: 0, role: 'assistant' }]
+      }
+    ])
+    expect(
+      await loadRelevantMemories(
+        'Plan a Thailand trip',
+        model,
+        'k',
+        'chat',
+        'run'
+      )
+    ).toEqual([])
+    expect(mockCompleteSimple).not.toHaveBeenCalled()
   })
 
   it('renders the same candidate prefix when only the question and ranking change', async () => {

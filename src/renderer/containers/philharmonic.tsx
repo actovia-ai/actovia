@@ -210,6 +210,7 @@ export function PhilharmonicContainer({
             agentsById={agentsById}
             activeId={activeId}
             activePage={activePage}
+            activeRunning={stream.pmRunning}
             onSelect={handleSelect}
             onCreate={handleCreate}
             onDelete={handleDelete}

@@ -135,11 +135,13 @@ export class RunRecorder {
     }
 
     if (memoryCapture) {
-      // The handler reads the conversation when it runs; a job no longer
-      // carries a whole conversation through the queue every turn.
-      enqueueAndProcess('memory-consolidate', { chatId, model }).catch(
-        (error) => logEnqueueFailure('memory-consolidate', error)
-      )
+      // The queued run ID makes extraction incremental even when another turn
+      // is sent before the job runs. The handler reads its messages from SQL.
+      enqueueAndProcess('memory-consolidate', {
+        chatId,
+        model,
+        runId: rows[0]?.runId ?? this.deps.context?.runId
+      }).catch((error) => logEnqueueFailure('memory-consolidate', error))
     }
   }
 

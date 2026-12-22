@@ -255,7 +255,9 @@ export function resolveMarkupUI(
           props: { text: node.props.empty },
           children: []
         })
-      return [{ type: 'Stack', props: { gap: 'medium' }, children }]
+      return [
+        { type: 'Stack', key: node.key, props: { gap: 'medium' }, children }
+      ]
     }
     if (node.type === 'Status') {
       return [

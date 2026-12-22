@@ -62,7 +62,7 @@ export function InstalledSkillsList({
             <button
               type="button"
               onClick={() => onOpen(ref)}
-              className="truncate hover:underline"
+              className="text-primary-ink truncate"
             >
               {skill.displayName}
             </button>

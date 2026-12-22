@@ -1,5 +1,6 @@
 import type { EffortLevel } from '@actovia/shared/schemas/settings-schema'
 
+import { ModelListError } from './error'
 import type { ListModelsFn, NormalizedModel } from './types'
 
 const EFFORT_LEVELS_IN_ORDER: Exclude<EffortLevel, 'off'>[] = [
@@ -46,12 +47,7 @@ export const listAnthropicModels: ListModelsFn = async ({
     }
   })
 
-  if (!response.ok) {
-    const body = await response.text()
-    throw new Error(
-      `Anthropic list-models failed (${response.status}): ${body}`
-    )
-  }
+  if (!response.ok) throw await ModelListError.from(response)
 
   const { data } = (await response.json()) as { data: AnthropicModel[] }
 

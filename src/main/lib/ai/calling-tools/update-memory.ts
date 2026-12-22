@@ -1,6 +1,7 @@
 import { TOOL_NAMES } from '@actovia/shared/constants/tool-names'
 import type {
   MemoryChange,
+  MemoryInstructionResult,
   MemoryReference
 } from '@actovia/shared/types/memory'
 import type { AgentTool } from '@earendil-works/pi-agent-core'
@@ -33,8 +34,14 @@ function opLabel(op: MemoryChange['op']): string {
  *  the sentence's first character is capitalised, whichever op comes first.
  *  The key comes from `after` (its value post-change) falling back to
  *  `before` for a delete. */
-function summarize(changes: MemoryChange[]): string {
-  if (changes.length === 0) return 'No memory change was needed.'
+function summarize({
+  changes,
+  unchangedReason
+}: MemoryInstructionResult): string {
+  if (changes.length === 0)
+    return unchangedReason === 'already_saved'
+      ? 'That information is already saved in memory.'
+      : 'No memory change was needed.'
   const text = changes
     .map((change) => {
       const key = (change.after ?? change.before)?.key ?? ''
@@ -63,11 +70,11 @@ export function updateMemory(
       "Change the user's long-term memory: correct, add or remove what you know about them. " +
       'Call it when the user corrects something you know about them, asks you to remember or forget something, ' +
       'or states a lasting fact about themselves — or a change to one you already hold (a new holding, a switch of tools, a project done). ' +
-      'Not for one-off details, passing mentions or the specifics of the task at hand.',
+      'Include only brief user-confirmed facts and requested corrections. Do not store news, prior assistant analysis, task transcripts, or one-off details.',
     parameters: updateMemorySchema,
     execute: async (_toolCallId, { instruction }, signal) => {
       if (signal?.aborted) throw new Error('Aborted')
-      const { changes } = await runMemoryInstruction(
+      const result = await runMemoryInstruction(
         instruction,
         null,
         model,
@@ -75,8 +82,8 @@ export function updateMemory(
         origin
       )
       return {
-        content: [{ type: 'text' as const, text: summarize(changes) }],
-        details: { changes }
+        content: [{ type: 'text' as const, text: summarize(result) }],
+        details: { changes: result.changes }
       }
     }
   }

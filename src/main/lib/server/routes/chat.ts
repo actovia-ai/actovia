@@ -1,6 +1,7 @@
 import {
   COMPOSE_UI_VERSION,
   DATA_UI_VERSION,
+  FUNCTIONS_UI_VERSION,
   ICON_UI_VERSION,
   LAYERS_UI_VERSION,
   MARKUP_UI_VERSION,
@@ -273,6 +274,7 @@ chat.post('/', async (c) => {
     interactiveUIComposition,
     interactiveUILayers,
     interactiveUIData,
+    interactiveUIFunctions,
     interactiveUIIllustrations,
     followUps
   } = validateSchema(
@@ -523,7 +525,8 @@ chat.post('/', async (c) => {
   const skillsIndex = await getActiveSkillsIndex()
   let requestedUI = interactiveUI
   if (interactiveUI === MEDIA_UI_VERSION) {
-    if (interactiveUIData) requestedUI = DATA_UI_VERSION
+    if (interactiveUIFunctions) requestedUI = FUNCTIONS_UI_VERSION
+    else if (interactiveUIData) requestedUI = DATA_UI_VERSION
     else if (interactiveUILayers) requestedUI = LAYERS_UI_VERSION
     else if (interactiveUIComposition) requestedUI = COMPOSE_UI_VERSION
     else if (interactiveUIChartSeries) requestedUI = SERIES_UI_VERSION
@@ -711,7 +714,8 @@ chat.post('/', async (c) => {
                 interactiveUICapability === SERIES_UI_VERSION ||
                 interactiveUICapability === COMPOSE_UI_VERSION ||
                 interactiveUICapability === LAYERS_UI_VERSION ||
-                interactiveUICapability === DATA_UI_VERSION
+                interactiveUICapability === DATA_UI_VERSION ||
+                interactiveUICapability === FUNCTIONS_UI_VERSION
               ) {
                 const { valid, invalid } = countInteractiveUIOutput(
                   event.messages

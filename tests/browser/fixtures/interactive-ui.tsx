@@ -36,6 +36,25 @@ const sources: WebSearchResult[] = [
         sourceUrl: 'https://video.example.test/watch',
         creator: 'Transit Guide Video',
         duration: '3:15'
+      },
+      {
+        mediaRef: 'm-1111111111-3',
+        kind: 'image',
+        title: 'Tall station sign',
+        url: 'https://originals.example.test/sign.jpg',
+        thumbnailUrl: 'https://illustrations.example.test/portrait.png',
+        sourceUrl: 'https://example.test/sign',
+        width: 600,
+        height: 900
+      },
+      {
+        mediaRef: 'm-1111111111-4',
+        kind: 'image',
+        title: 'Portrait without metadata',
+        url: 'https://originals.example.test/poster.jpg',
+        thumbnailUrl:
+          'https://illustrations.example.test/portrait-fallback.png',
+        sourceUrl: 'https://example.test/poster'
       }
     ]
   },
@@ -142,8 +161,10 @@ const markupEnd = [
 const mixed = [
   '```actovia-ui',
   '<UI version="4">',
-  '<Row><Media ref="m-1111111111-1" size="compact" ratio="square" alt="Station entrance" /><Stack><Row gap="small"><Icon name="train" /><Heading text="Arriving in Ueno" /></Row><Text text="The pictured entrance is closest to the station." /></Stack></Row>',
+  '<Row><Media ref="m-1111111111-1" size="compact" fit="contain" alt="Station entrance" /><Stack><Row gap="small"><Icon name="train" /><Heading text="Arriving in Ueno" /></Row><Text text="The pictured entrance is closest to the station." /></Stack></Row>',
   '<Row><Media ref="m-1111111111-2" size="compact" /><Stack gap="small"><Heading text="See the transfer on foot" /><Text text="Watch how to get from the entrance to the platform." /></Stack></Row>',
+  '<Row><Media ref="m-1111111111-3" size="compact" /><Stack><Heading text="Tall station sign" /><Text text="Read the sign before entering." /></Stack></Row>',
+  '<Row><Media ref="m-1111111111-4" size="compact" /><Stack><Heading text="Portrait poster" /><Text text="Check the poster for details." /></Stack></Row>',
   '<Grid><Diagram label="Platform directions" width="180" height="100"><Circle cx="10" cy="10" radius="3" /><Path d="M 10 10 L 60 10 L 60 40" /><Rect x="34" y="42" width="112" height="52" text="Platform 4" detail="Southbound" /></Diagram><Media ref="m-1111111111-2" /></Grid>',
   '<Media ref="m-2222222222-1" />',
   '<Icon name="info" label="Transfer information" size="small" tone="accent" />',
@@ -309,4 +330,18 @@ export function InteractiveDataExample() {
     (fence) => fence.includes('Memory Retrieval Playground')
   )!
   return <Markdown src={example} interactiveUI="settled" />
+}
+
+export function InteractiveIconsExample() {
+  const source = [
+    '```actovia-ui',
+    '<UI version="9"><Row>',
+    '<Icon name="Rocket01Icon" label="Rocket" size="large" tone="accent" />',
+    '<Icon name="rocket-01" label="Rocket alias" />',
+    '<Icon name="GitBranchIcon" label="Branch" />',
+    '<Icon name="DoesNotExistIcon" label="Unknown" />',
+    '</Row></UI>',
+    '```'
+  ].join('\n')
+  return <Markdown src={source} interactiveUI="settled" />
 }

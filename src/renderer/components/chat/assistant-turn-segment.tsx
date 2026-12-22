@@ -127,6 +127,7 @@ function turnBlockContent({
           webSearchResults={citationResults}
           interactiveUI={isStreaming ? 'streaming' : 'settled'}
           interactiveUISources={ownSources}
+          compiledInteractiveUI={block.compiledInteractiveUI}
           className="text-chat"
         />
       </ErrorBoundary>

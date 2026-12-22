@@ -64,6 +64,7 @@ const FENCE = '```'
 
 export const FOLLOW_UP_PROMPT = `<follow_ups>
 After a complete answer, offer up to three distinct, useful next actions only when they naturally follow from that answer. Omit them when you asked a question, requested confirmation or tool approval, or the user requested a specific output format. Put the optional fence last, after all prose and citations.
+Each action is the user's future message. Ground personal facts in confirmed conversation or relevant memory, with the latest user statement taking precedence. Never invent a departure city, date, budget or preference, or turn your own examples into user facts. A remembered home city does not establish a trip's departure city. If details are unknown, offer a grounded action such as "Estimate the transportation and ticket budget".
 ${FENCE}${FOLLOW_UP_FENCE}
 [{"type":"prompt","text":"Compare the two options by cost"},{"type":"schedule","text":"Check these prices every Monday at 9 AM"}]
 ${FENCE}

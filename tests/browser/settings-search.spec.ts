@@ -2,6 +2,50 @@ import { expect, test } from '@playwright/test'
 
 import { TEST_IDS } from '../../packages/shared/src/constants/test-ids'
 
+for (const theme of ['light', 'dark'] as const) {
+  test(`settings search fields use the same clear button in ${theme} mode`, async ({
+    page
+  }) => {
+    await page.emulateMedia({ colorScheme: theme })
+    for (const [tab, testId] of [
+      ['general', TEST_IDS.settings.search],
+      ['mcp-servers', TEST_IDS.mcpServers.search],
+      ['skills-market', TEST_IDS.skillsMarket.searchInput]
+    ]) {
+      await page.goto(`/__test/settings?settings-search&tab=${tab}&locale=en`)
+      const search = page.getByTestId(testId)
+      const group = search.locator('..')
+      const clear = group.getByRole('button', { name: 'Clear search' })
+      await expect(clear).toHaveCount(0)
+
+      await search.fill('pro')
+      await search.blur()
+      await expect(clear).toBeVisible()
+      expect(
+        await clear.evaluate((button) => {
+          const icon = button.querySelector('svg')!
+          const probe = document.createElement('span')
+          probe.style.color = 'var(--muted-foreground)'
+          button.parentElement!.append(probe)
+          const matches =
+            getComputedStyle(icon).color === getComputedStyle(probe).color
+          probe.remove()
+          return matches
+        })
+      ).toBe(true)
+      await clear.click()
+      await expect(search).toHaveValue('')
+      await expect(search).toBeFocused()
+      await expect(clear).toHaveCount(0)
+
+      await search.fill('other')
+      await search.press('Escape')
+      await expect(search).toHaveValue('')
+      await expect(clear).toHaveCount(0)
+    }
+  })
+}
+
 test('settings search opens a matching row and restores it from the URL', async ({
   page
 }, testInfo) => {

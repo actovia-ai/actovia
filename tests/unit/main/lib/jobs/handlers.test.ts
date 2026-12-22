@@ -212,6 +212,63 @@ describe('handlers.memory-consolidate', () => {
     )
   })
 
+  it('scopes a queued extraction to its own run and marks preceding messages context only', async () => {
+    mockGetSettings.mockResolvedValue(withOpenAiKey())
+    const createdAt = new Date('2025-03-01T12:00:00Z')
+    mockGetMessagesByChatId.mockResolvedValue(
+      ['u1', 'u2', 'u3'].flatMap((id) => [
+        { id, runId: id, role: 'user', content: id, createdAt },
+        { id: 'a' + id, runId: id, role: 'assistant', content: id, createdAt }
+      ])
+    )
+    await handlers['memory-consolidate']({
+      chatId: 'chat-1',
+      runId: 'u2',
+      model: fakeModel
+    })
+    expect(mockRunMemoryConsolidation).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({ id: 'u1', contextOnly: true }),
+        expect.objectContaining({ id: 'au1', contextOnly: true }),
+        expect.objectContaining({ id: 'u2' }),
+        expect.objectContaining({ id: 'au2' })
+      ],
+      fakeModel,
+      'sk-from-settings',
+      'chat-1'
+    )
+    expect(mockRunMemoryConsolidation.mock.calls[0][0][2]).not.toHaveProperty(
+      'contextOnly'
+    )
+  })
+
+  it('leaves attempted explicit memory writes to their own tool result', async () => {
+    mockGetSettings.mockResolvedValue(withOpenAiKey())
+    for (const isError of [true, false]) {
+      mockGetMessagesByChatId.mockResolvedValue([
+        {
+          id: 'u',
+          runId: 'u',
+          role: 'user',
+          content: 'Forget the old address'
+        },
+        {
+          id: 't',
+          runId: 'u',
+          role: 'toolResult',
+          toolName: 'update_memory',
+          isError
+        }
+      ])
+      await handlers['memory-consolidate']({
+        chatId: 'chat-1',
+        runId: 'u',
+        model: fakeModel
+      })
+    }
+    expect(mockRunMemoryConsolidation).not.toHaveBeenCalled()
+  })
+
   it('still takes the conversation a job queued by an earlier build carries', async () => {
     mockGetSettings.mockResolvedValue(withOpenAiKey())
 

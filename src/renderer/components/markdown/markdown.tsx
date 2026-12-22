@@ -1,6 +1,8 @@
 import {
   compileInteractiveUI,
   compileMarkupUI,
+  markupFromWire,
+  type CompiledMarkupFence,
   INTERACTIVE_UI_FENCE,
   readInteractiveUIFence,
   SVG_ILLUSTRATION_FENCE
@@ -76,6 +78,7 @@ const themes = {
 const InteractiveUIContext = createContext<{
   legacyFences: boolean
   mode?: 'streaming' | 'settled'
+  compiled?: CompiledMarkupFence[]
   dark?: boolean
   thumbnails: ReadonlySet<string> | null
   media: ReadonlyMap<string, WebSearchMediaResult>
@@ -226,7 +229,14 @@ function Pre({ className, children, node, ...rest }: any) {
       const streaming = ui.mode === 'streaming' && !fence.closed
       if (fence.closed || streaming) {
         if (fence.body.trimStart().startsWith('<')) {
-          const document = compileMarkupUI(fence.body, fence.closed)
+          const compiled = ui.compiled?.find(
+            (block) =>
+              block.body === fence.body.trimEnd() &&
+              block.closed === fence.closed
+          )
+          const document = compiled
+            ? compiled.document && markupFromWire(compiled.document)
+            : compileMarkupUI(fence.body, fence.closed)
           if (document) {
             return (
               <ErrorBoundary scope="interactive-ui" fallback={pre}>
@@ -274,6 +284,7 @@ export function Markdown({
   interactive = true,
   interactiveUI,
   interactiveUISources,
+  compiledInteractiveUI,
   className
 }: {
   src: string
@@ -281,6 +292,7 @@ export function Markdown({
   interactive?: boolean
   interactiveUI?: 'streaming' | 'settled'
   interactiveUISources?: WebSearchResult[]
+  compiledInteractiveUI?: CompiledMarkupFence[]
   className?: string
 }) {
   const { t } = useTranslation('common')
@@ -329,11 +341,18 @@ export function Markdown({
     return {
       legacyFences: interactive,
       mode: interactiveUI,
+      compiled: compiledInteractiveUI,
       dark: themeKey === 'dark',
       thumbnails: searchThumbnailUrls(interactiveUISources),
       media
     }
-  }, [interactive, interactiveUI, interactiveUISources, themeKey])
+  }, [
+    interactive,
+    interactiveUI,
+    interactiveUISources,
+    compiledInteractiveUI,
+    themeKey
+  ])
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- ReactMarkdown component overrides use broad prop types
   const components: Record<string, any> = useMemo(
@@ -581,5 +600,6 @@ export default memo(
     prevProps.interactive === nextProps.interactive &&
     prevProps.interactiveUI === nextProps.interactiveUI &&
     prevProps.interactiveUISources === nextProps.interactiveUISources &&
+    prevProps.compiledInteractiveUI === nextProps.compiledInteractiveUI &&
     prevProps.className === nextProps.className
 )

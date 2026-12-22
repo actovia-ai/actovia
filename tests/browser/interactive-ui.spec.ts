@@ -1,5 +1,10 @@
 import { TEST_IDS } from '@actovia/shared/constants/test-ids'
 import type { Settings } from '@actovia/shared/schemas/settings-schema'
+import {
+  CircleIcon,
+  GitBranchIcon,
+  Rocket01Icon
+} from '@hugeicons/core-free-icons'
 import { expect, test } from '@playwright/test'
 
 test('a freely drawn SVG appears inline as a bounded image after its fence closes', async ({
@@ -72,6 +77,43 @@ test('Set-of-Mark switches diagram annotations and the legend together', async (
   await page.getByRole('button', { name: 'Reset mockup' }).click()
   await expect(toggle).not.toBeChecked()
   await expect(legend).toHaveCount(0)
+})
+
+test('diagrams keep their logical size and semantic palette across app tones', async ({
+  page
+}, testInfo) => {
+  await page.setViewportSize({ width: 1000, height: 900 })
+  await page.goto('/__test/settings?set-of-mark')
+  const ui = page.locator('[data-interactive="interactive-ui"]')
+  const diagram = page.getByRole('img', { name: 'Account form mockup' })
+  await expect(diagram).toBeVisible()
+  const bounds = await diagram.boundingBox()
+  expect(bounds?.width).toBeLessThanOrEqual(260)
+  for (const theme of ['light', 'dark']) {
+    const palette = async (tone: string) => {
+      await page.evaluate(
+        ({ theme, tone }) => {
+          document.documentElement.classList.toggle('dark', theme === 'dark')
+          document.documentElement.dataset.tone = tone
+        },
+        { theme, tone }
+      )
+      return ui.evaluate((element) => {
+        const style = getComputedStyle(element)
+        return [
+          style.getPropertyValue('--primary'),
+          style.getPropertyValue('--primary-ink'),
+          style.getPropertyValue('--chart-1')
+        ]
+      })
+    }
+    const emerald = await palette('emerald')
+    expect(await palette('pink')).toEqual(emerald)
+    await ui.screenshot({
+      path: testInfo.outputPath(`compact-diagram-${theme}.png`),
+      animations: 'disabled'
+    })
+  }
 })
 
 test('a discrete input drives metrics across a composed card and its disclosure', async ({
@@ -239,9 +281,12 @@ test('combines search media, icons and inline SVG in flexible layouts', async ({
   const requests: string[] = []
   await page.route('https://illustrations.example.test/**', async (route) => {
     requests.push(new URL(route.request().url()).pathname)
+    const portrait = route.request().url().endsWith('/portrait-fallback.png')
+    const width = portrait ? 110 : 160
+    const height = portrait ? 160 : 110
     await route.fulfill({
       contentType: 'image/svg+xml',
-      body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="110"><rect width="160" height="110" fill="#708a94"/><circle cx="80" cy="55" r="24" fill="#ffffff"/></svg>'
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#708a94"/><circle cx="80" cy="55" r="24" fill="#ffffff"/></svg>`
     })
   })
   await page.setViewportSize({ width: 970, height: 900 })
@@ -269,6 +314,7 @@ test('combines search media, icons and inline SVG in flexible layouts', async ({
     'src',
     'https://illustrations.example.test/station.png'
   )
+  await expect(picture).toHaveCSS('object-fit', 'cover')
   const videoRow = page
     .locator('[data-ui-layout="row"]')
     .filter({ hasText: 'See the transfer on foot' })
@@ -277,6 +323,25 @@ test('combines search media, icons and inline SVG in flexible layouts', async ({
     'href',
     'https://video.example.test/watch'
   )
+  // Images and videos with the same horizontal orientation have the same
+  // compact dimensions. Metadata and decoded thumbnails both drive portrait tiles.
+  const imageFrame = picture.locator('xpath=ancestor::a[1]')
+  const videoFrame = preview.locator(':scope > div').first()
+  await expect(imageFrame).toHaveCSS('aspect-ratio', '4 / 3')
+  await expect(videoFrame).toHaveCSS('aspect-ratio', '4 / 3')
+  const imageBox = await imageFrame.boundingBox()
+  const videoBox = await videoFrame.boundingBox()
+  expect(imageBox?.width).toBeCloseTo(videoBox!.width, 1)
+  expect(imageBox?.height).toBeCloseTo(videoBox!.height, 1)
+  for (const alt of ['Tall station sign', 'Portrait without metadata']) {
+    const frame = page
+      .getByRole('img', { name: alt })
+      .locator('xpath=ancestor::a[1]')
+    await expect(frame).toHaveCSS('aspect-ratio', '3 / 4')
+    const box = await frame.boundingBox()
+    expect(box!.height).toBeGreaterThan(box!.width)
+    expect(box!.width).toBeLessThan(imageBox!.width)
+  }
   await expect(preview).toHaveText('3:15')
   await preview.focus()
   await expect(preview).toBeFocused()
@@ -347,7 +412,7 @@ test('a grammar quiz grades only after submit and can be retried', async ({
   await expect(submit).toBeDisabled()
 })
 
-test('the enabled quiz submit uses white on the light Emerald action fill', async ({
+test('the enabled quiz submit uses the fixed blue palette in light mode', async ({
   page
 }, testInfo) => {
   await page.addInitScript(() => {
@@ -365,11 +430,8 @@ test('the enabled quiz submit uses white on the light Emerald action fill', asyn
   const submit = quiz.getByRole('button', { name: '提交答案' })
   await expect(submit).toBeEnabled()
   await expect(submit).toHaveCSS('color', 'rgb(255, 255, 255)')
-  await expect(submit).toHaveCSS(
-    'background-color',
-    'oklch(0.508 0.118 165.612)'
-  )
-  await quiz.screenshot({ path: testInfo.outputPath('quiz-emerald-light.png') })
+  await expect(submit).toHaveCSS('background-color', 'oklch(0.49 0.17 258)')
+  await quiz.screenshot({ path: testInfo.outputPath('quiz-light.png') })
 })
 
 test('the Interactive UI preference autosaves and survives reopening Settings', async ({
@@ -502,4 +564,34 @@ test('V8 controls rank, filter and limit rows and update evidence together', asy
     fullPage: true,
     animations: 'disabled'
   })
+})
+
+test('the full icon catalog resolves canonical and kebab-case names with a safe fallback', async ({
+  page
+}) => {
+  await page.goto('/__test/settings?interactive-icons')
+  const rocket = page.getByRole('img', { name: 'Rocket', exact: true })
+  const alias = page.getByRole('img', { name: 'Rocket alias', exact: true })
+  const branch = page.getByRole('img', { name: 'Branch', exact: true })
+  await expect(rocket.locator('path').first()).toHaveAttribute(
+    'd',
+    Rocket01Icon[0][1].d as string
+  )
+  await expect(alias.locator('path').first()).toHaveAttribute(
+    'd',
+    Rocket01Icon[0][1].d as string
+  )
+  await expect(branch.locator('path').first()).toHaveAttribute(
+    'd',
+    GitBranchIcon[0][1].d as string
+  )
+  const unknown = page.getByRole('img', { name: 'Unknown', exact: true })
+  const [tag, attrs] = CircleIcon[0]
+  for (const key of ['d', 'cx', 'cy', 'r'] as const) {
+    if (key in attrs)
+      await expect(unknown.locator(tag).first()).toHaveAttribute(
+        key,
+        String(attrs[key as keyof typeof attrs])
+      )
+  }
 })

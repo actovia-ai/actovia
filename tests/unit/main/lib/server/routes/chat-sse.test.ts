@@ -71,6 +71,44 @@ describe('createSseWriter', () => {
     expect(events.map(textOf)).toEqual(['H', 'Hell'])
   })
 
+  it('sends compiled UI snapshots and finalizes a validated document without mutating messages', async () => {
+    const { controller, readEvents } = openStream()
+    const sse = createSseWriter(controller)
+    const head =
+      '```actovia-ui\n<UI version="9"><Toggle label="Show" bind="show" default="0" />'
+    const first = snapshot(head)
+    const final = snapshot(
+      head + '<Text text="Hello" showIf="show" /></UI>\n```'
+    )
+    sse.queueUpdate(first)
+    sse.queueUpdate(final)
+    sse.send({ type: 'done', messages: [final] })
+    sse.close()
+    const events = await readEvents()
+    const [open, closed, done] = events
+    if (
+      open.type !== 'message_update' ||
+      closed.type !== 'message_update' ||
+      done.type !== 'done' ||
+      open.message.role !== 'assistant' ||
+      closed.message.role !== 'assistant' ||
+      done.messages[0].role !== 'assistant'
+    ) {
+      throw new Error('Expected assistant snapshots and done')
+    }
+    const live = open.message.compiledInteractiveUI?.[0]
+    const settled = closed.message.compiledInteractiveUI?.[0]
+    expect(live?.closed).toBe(false)
+    expect(live?.document?.defaults).toEqual({ show: 0 })
+    expect(settled?.closed).toBe(true)
+    expect(settled?.document?.nodes).toHaveLength(2)
+    expect(live?.document?.nodes[0].key).toBe(settled?.document?.nodes[0].key)
+    expect(done.messages[0].compiledInteractiveUI).toEqual(
+      closed.message.compiledInteractiveUI
+    )
+    expect(final).not.toHaveProperty('compiledInteractiveUI')
+  })
+
   it('sends the trailing snapshot on its own once the interval elapses', async () => {
     const { controller, readEvents } = openStream()
     const sse = createSseWriter(controller)

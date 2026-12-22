@@ -437,6 +437,22 @@
   --sidebar-ring: var(--toned-sidebar-ring);
 }
 
+/* Generated UI has its own semantic palette, independent of the app tone. */
+[data-interactive='interactive-ui'] {
+  --primary: oklch(0.49 0.17 258);
+  --primary-ink: oklch(0.47 0.16 258);
+  --primary-foreground: #fff;
+  --primary-hover: color-mix(in oklab, var(--primary) 85%, var(--background));
+  --ring: var(--primary-ink);
+  --selected: color-mix(in oklab, var(--primary-ink) 11%, var(--background));
+  --chart-1: var(--primary-ink);
+}
+
+.dark [data-interactive='interactive-ui'] {
+  --primary: oklch(0.6 0.17 258);
+  --primary-ink: oklch(0.74 0.13 258);
+}
+
 /* A search hit a chat was opened at (`lib/reveal-search-hit.ts`): marked
    like the Search chats dialog marks its words, a shade stronger to be found
    in a whole answer. A highlight, not an element — the Markdown tree stays
@@ -563,6 +579,15 @@
     app-region: no-drag;
   }
 
+  /* Native macOS drag regions can intercept mouse events even underneath a
+     top-layer image dialog. Suspend those regions until the preview closes. */
+  body:has([data-rmiz-modal][open]) [data-window-drag],
+  [data-rmiz-modal][open],
+  [data-rmiz-btn-unzoom] {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+  }
+
   [data-window-drag] :where(input, textarea, [contenteditable='true']) {
     user-select: text;
   }
@@ -585,6 +610,21 @@
   }
   .markdown > :last-child {
     @apply mb-0;
+  }
+
+  /* Interactive cards are excluded from the Markdown typography scope below.
+   * New visual parts fade in on insertion; stable nodes keep their opacity. */
+  .markdown[data-streaming]
+    :where(
+      [data-interactive='interactive-ui'] > *,
+      [data-interactive='interactive-ui'] [data-slot='card-content'] > *,
+      [data-interactive='interactive-ui'] [data-ui-layout] > *
+    ) {
+    transition: opacity 180ms var(--ease-out);
+
+    @starting-style {
+      opacity: 0.35;
+    }
   }
 
   /* The element rules stop at an interactive block (a questionnaire, a
@@ -672,13 +712,10 @@
       @apply font-medium;
     }
 
-    /* Links — subtle by default, underline on hover. */
+    /* Links use the selected color tone without an underline. */
     :scope :where(a) {
       color: var(--primary-ink);
       @apply wrap-break-word [text-decoration:none];
-    }
-    :scope :where(a):hover {
-      @apply underline-offset-2 [text-decoration:underline];
     }
 
     /* Inline code — soft chip, sized close to the body so it doesn't shrink

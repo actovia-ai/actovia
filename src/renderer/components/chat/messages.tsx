@@ -7,6 +7,7 @@ import type {
   ChatStatus,
   ChatToolResultMessage,
   ImageContent,
+  ImageGenerationDetails,
   RunError,
   Segment,
   TextContent,
@@ -22,7 +23,15 @@ import { isLocked, runAttemptInfos } from '@actovia/shared/utils/attempts'
 import { splitThinkingTagsInContent } from '@actovia/shared/utils/thinking-tags'
 import { ArrowDownIcon, File01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { OdyMark } from '@/components/app/ody-mark'
@@ -34,6 +43,7 @@ import { useOlderHistoryScroll } from '@/hooks/use-older-history-scroll'
 import { useRevealSearchHit } from '@/hooks/use-reveal-search-hit'
 import { useSettings } from '@/hooks/use-settings'
 import { displayFilePath } from '@/lib/display-path'
+import { imageSrcOf } from '@/lib/generated-image'
 import { i18n } from '@/lib/i18n'
 import { ENTER_UP } from '@/lib/motion'
 import { toolLabel } from '@/lib/tool-label'
@@ -77,6 +87,7 @@ const NO_SOURCES: WebSearchResult[] = []
 const NO_QUESTIONS: ChatPageQuestion[] = []
 
 const AT_BOTTOM_THRESHOLD = 80
+const FOLLOW_END_THRESHOLD = 2
 
 /** Whether a run has an answer on screen, its own or in a comparison. */
 function showsRun(segments: Segment[], runId: string): boolean {
@@ -213,7 +224,7 @@ const UserSegment = memo(function UserSegment({
 function getToolCallPreview(
   name: string,
   args: Record<string, unknown> | undefined
-): { text: string; codeArgument?: string } {
+): { text: string; codeArgument?: string; imagePrompt?: string } {
   const label = toolLabel(name)
   if (!args) return { text: label }
   const pick = (key: string): string =>
@@ -224,6 +235,8 @@ function getToolCallPreview(
       const cmd = pick('command')
       return cmd ? { text: label, codeArgument: cmd } : { text: label }
     }
+    case TOOL_NAMES.imageGeneration:
+      return { text: label, imagePrompt: pick('prompt') || undefined }
     case TOOL_NAMES.webSearch:
     case TOOL_NAMES.searchChatHistory:
       return withInline(label, pick('query'))
@@ -319,10 +332,29 @@ function createBlocks() {
   return {
     blocks,
     searchMedia,
-    text(text: string) {
+    text(
+      text: string,
+      compiledInteractiveUI?: ChatAssistantMessage['compiledInteractiveUI']
+    ) {
+      const compiled = compiledInteractiveUI?.filter((fence) =>
+        text.includes(fence.body)
+      )
       const last = blocks.at(-1)
-      if (last?.kind === 'text') last.text += `\n\n${text}`
-      else blocks.push({ kind: 'text', key: `text:${texts++}`, text })
+      if (last?.kind === 'text') {
+        last.text += `\n\n${text}`
+        if (compiled?.length)
+          last.compiledInteractiveUI = [
+            ...(last.compiledInteractiveUI ?? []),
+            ...compiled
+          ]
+      } else {
+        blocks.push({
+          kind: 'text',
+          key: `text:${texts++}`,
+          text,
+          ...(compiled?.length ? { compiledInteractiveUI: compiled } : {})
+        })
+      }
     },
     call(id: string, name: string, args?: Record<string, unknown>) {
       if (name === TOOL_NAMES.imageGeneration) {
@@ -428,7 +460,8 @@ function buildAssistantTurn(
             text: preview.text,
             toolName: block.name,
             toolCallId: block.id,
-            codeArgument: preview.codeArgument
+            codeArgument: preview.codeArgument,
+            ...(preview.imagePrompt ? { imagePrompt: preview.imagePrompt } : {})
           })
           pendingToolCalls.push({ name: block.name, id: block.id })
           if (block.name === TOOL_NAMES.webSearch) {
@@ -446,7 +479,7 @@ function buildAssistantTurn(
           if (narrates) {
             steps.push({ type: 'narration', text: block.text })
           } else {
-            answer.text(block.text)
+            answer.text(block.text, assistantMsg.compiledInteractiveUI)
           }
         }
       }
@@ -464,6 +497,28 @@ function buildAssistantTurn(
         !placedSearchCalls.has(toolResult.toolCallId)
       ) {
         answer.result(toolResult)
+      }
+
+      if (toolResult.toolName === TOOL_NAMES.imageGeneration) {
+        const call = steps.find(
+          (step) =>
+            step.type === 'toolCall' &&
+            step.toolCallId === toolResult.toolCallId
+        )
+        if (call) {
+          const images = (
+            toolResult.details as ImageGenerationDetails | undefined
+          )?.images
+          const ready =
+            Array.isArray(images) &&
+            images.some((image) => image && imageSrcOf(image))
+          const status = toolResult.isError
+            ? 'error'
+            : ready
+              ? 'complete'
+              : 'unavailable'
+          call.text = i18n.t(`chat:imageGeneration.status.${status}`)
+        }
       }
 
       if (!toolResult.isError && foldsIntoTimeline(toolResult.toolName ?? '')) {
@@ -901,6 +956,13 @@ function Messages({
   const isLoading = status === 'streaming' || status === 'submitted'
   const { data: settings } = useSettings()
   const chatBoxRef = useRef<HTMLDivElement>(null)
+  const transcriptRef = useRef<HTMLDivElement>(null)
+  // Follow intent is independent of the current distance: a growing media
+  // card can push the end past the viewport before the resize is delivered.
+  const followingEnd = useRef(true)
+  const seekingEnd = useRef(false)
+  const lastScrollTop = useRef(0)
+  const programmaticTop = useRef<number | null>(null)
   const [showScrollButton, setShowScrollButton] = useState(false)
 
   // Discover only reshapes the landing screen when it's the true home route
@@ -957,16 +1019,44 @@ function Messages({
   )
 
   const scrollToBottom = useCallback((behavior: ScrollBehavior = 'instant') => {
-    const $el = chatBoxRef.current
-    if (!$el) return
-    $el.scrollTo({ top: $el.scrollHeight, behavior })
+    const el = chatBoxRef.current
+    if (!el) return
+    followingEnd.current = true
+    seekingEnd.current = behavior === 'smooth'
+    programmaticTop.current = seekingEnd.current
+      ? null
+      : Math.max(0, el.scrollHeight - el.clientHeight)
+    lastScrollTop.current = el.scrollTop
+    el.scrollTo({ top: el.scrollHeight, behavior })
     setShowScrollButton(false)
   }, [])
 
-  // Mount / route change: instant scroll to bottom
-  useEffect(() => {
+  // An existing chat opens at its latest reply before the first paint.
+  useLayoutEffect(() => {
     scrollToBottom('instant')
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [scrollToBottom])
+
+  useLayoutEffect(() => {
+    const el = chatBoxRef.current
+    const transcript = transcriptRef.current
+    if (!el || !transcript) return
+    // ResizeObserver sees real layout growth, including charts, thumbnails,
+    // completed streamed cards and changes to the composer/viewport. It
+    // coalesces growth to a frame instead of animating every token.
+    const observer = new ResizeObserver(() => {
+      if (followingEnd.current) {
+        scrollToBottom('instant')
+      } else {
+        setShowScrollButton(
+          el.scrollHeight - el.scrollTop - el.clientHeight >=
+            AT_BOTTOM_THRESHOLD
+        )
+      }
+    })
+    observer.observe(transcript)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [scrollToBottom])
 
   // Submit: force-scroll to bottom so user sees their message + spinner.
   useEffect(() => {
@@ -991,13 +1081,48 @@ function Messages({
   useRevealSearchHit(chatBoxRef, requestOlder)
 
   const handleScroll = useCallback(() => {
-    const $el = chatBoxRef.current
-    if (!$el) return
-    const atBottom =
-      $el.scrollHeight - $el.scrollTop - $el.clientHeight < AT_BOTTOM_THRESHOLD
-    setShowScrollButton(!atBottom)
+    const el = chatBoxRef.current
+    if (!el) return
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight
+    const atEnd = distance <= FOLLOW_END_THRESHOLD
+    const reachedProgrammaticTop =
+      programmaticTop.current !== null &&
+      Math.abs(el.scrollTop - programmaticTop.current) <= FOLLOW_END_THRESHOLD
+    programmaticTop.current = null
+
+    if (atEnd) {
+      followingEnd.current = true
+      seekingEnd.current = false
+    } else if (
+      !reachedProgrammaticTop &&
+      (!seekingEnd.current || el.scrollTop < lastScrollTop.current - 1)
+    ) {
+      followingEnd.current = false
+      seekingEnd.current = false
+    }
+    lastScrollTop.current = el.scrollTop
+    setShowScrollButton(
+      !followingEnd.current && distance >= AT_BOTTOM_THRESHOLD
+    )
     nearTop()
   }, [nearTop])
+
+  // A trackpad scroll away from the end must win even if a card grows in
+  // the same frame, before the browser has dispatched its scroll event.
+  const handleWheel = useCallback((event: React.WheelEvent<HTMLElement>) => {
+    const el = chatBoxRef.current
+    if (
+      !event.ctrlKey &&
+      event.deltaY < 0 &&
+      Math.abs(event.deltaY) > Math.abs(event.deltaX) &&
+      el &&
+      el.scrollTop > 0
+    ) {
+      followingEnd.current = false
+      seekingEnd.current = false
+      programmaticTop.current = null
+    }
+  }, [])
 
   const showOlderSpinner = useDelayed(loadingOlder)
 
@@ -1019,6 +1144,7 @@ function Messages({
         data-chat-scroll=""
         ref={chatBoxRef}
         onScroll={handleScroll}
+        onWheel={handleWheel}
       >
         {messages.length === 0 && (
           <div
@@ -1047,7 +1173,11 @@ function Messages({
           </div>
         )}
 
-        <div className="w-full max-w-(--chat-measure)" data-chat-transcript="">
+        <div
+          ref={transcriptRef}
+          className="w-full max-w-(--chat-measure)"
+          data-chat-transcript=""
+        >
           {showOlderSpinner && (
             <div
               className="text-muted-foreground flex justify-center pb-6"
@@ -1141,7 +1271,14 @@ function Messages({
         <Button
           variant="secondary"
           size="icon-lg"
-          onClick={() => scrollToBottom('smooth')}
+          onClick={() =>
+            scrollToBottom(
+              settings?.reduceMotion ||
+                window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                ? 'instant'
+                : 'smooth'
+            )
+          }
           className="absolute bottom-[max(5.5rem,calc(var(--composer-dock,0px)-3.375rem))] left-1/2 z-30 -translate-x-1/2 rounded-full border shadow-md"
           aria-label={t('messageList.scrollToBottom')}
         >

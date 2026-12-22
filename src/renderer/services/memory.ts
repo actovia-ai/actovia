@@ -1,5 +1,6 @@
 import type {
   MemoryChange,
+  MemoryDetailEvidence,
   MemoryInstructionResult,
   MemoryReference,
   MemorySection,
@@ -20,6 +21,7 @@ export interface MemoryItem {
   key: string
   summary: string
   details: string[]
+  detailEvidence?: MemoryDetailEvidence[]
   references?: MemoryReference[]
   confidence: number | null
   source: MemorySource

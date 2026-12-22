@@ -112,6 +112,39 @@ describe('generateTitleFromUserMessage', () => {
     expect(title).toBe('日经大涨，为什么我的账户跌了1个多点？')
   })
 
+  it('keeps a Latin-script request from acquiring a translated Chinese title', async () => {
+    const text =
+      'Plan a trip to Thailand, about 5 days, island version, departures from Beijing'
+    completeSimple.mockResolvedValueOnce(
+      reply('泰国海岛5天行程规划（北京出发）')
+    )
+    await expect(
+      generateTitleFromText({ text, model: {} as never, apiKey: 'k' })
+    ).resolves.toBe(text.slice(0, 60))
+
+    completeSimple.mockResolvedValueOnce(
+      reply('Thailand island trip from Beijing')
+    )
+    await expect(
+      generateTitleFromText({ text, model: {} as never, apiKey: 'k' })
+    ).resolves.toBe('Thailand island trip from Beijing')
+  })
+
+  it('accepts titles in other languages and foreign proper names', async () => {
+    for (const [text, title] of [
+      ['规划东京和京都的旅行', '东京京都旅行规划'],
+      ['桜について教えて', '桜の意味'],
+      ['Explain the word 桜 and its meaning', 'Meaning of 桜'],
+      ['Plan a trip to Kyoto', 'Visiting 京都'],
+      ['Planifier un voyage à Kyoto', 'Voyage à Kyoto']
+    ]) {
+      completeSimple.mockResolvedValueOnce(reply(title))
+      await expect(
+        generateTitleFromText({ text, model: {} as never, apiKey: 'k' })
+      ).resolves.toBe(title)
+    }
+  })
+
   it('generates a title directly from text for non-chat conversations', async () => {
     completeSimple.mockResolvedValueOnce(reply('Group title'))
     await expect(

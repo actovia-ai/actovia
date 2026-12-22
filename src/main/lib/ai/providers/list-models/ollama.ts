@@ -1,3 +1,4 @@
+import { ModelListError } from './error'
 import type { ListModelsFn, NormalizedModel } from './types'
 
 export const listOllamaModels: ListModelsFn = async ({ baseUrl }) => {
@@ -12,10 +13,7 @@ export const listOllamaModels: ListModelsFn = async ({ baseUrl }) => {
   const base = (baseUrl ?? 'http://localhost:11434').replace(/\/v1\/?$/, '')
   const response = await fetch(`${base}/api/tags`)
 
-  if (!response.ok) {
-    const body = await response.text()
-    throw new Error(`Ollama list-models failed (${response.status}): ${body}`)
-  }
+  if (!response.ok) throw await ModelListError.from(response)
 
   const { models } = (await response.json()) as {
     models: { name: string; modified_at?: string }[]

@@ -656,7 +656,7 @@ describe('settings namespace mcpServers.intro renders correctly via Trans', () =
       createElement(I18nextProvider, { i18n }, createElement(McpIntroNotice))
     )
     expect(html).toBe(
-      'Register <a href="https://modelcontextprotocol.io" target="_blank" rel="noopener noreferrer" class="font-semibold underline">MCP</a> servers (local or remote), then toggle the switch to enable their tools in chat.'
+      'Register <a href="https://modelcontextprotocol.io" target="_blank" rel="noopener noreferrer" class="text-primary-ink">MCP</a> servers (local or remote), then toggle the switch to enable their tools in chat.'
     )
   })
 })
@@ -755,8 +755,23 @@ describe('skillsMarket <Trans> notices render the real components', () => {
       await import('@/components/skills-market/source-notice')
     const html = await renderReal(SkillsSourceNoticeText)
     expect(html).toBe(
-      'Skills come from <a href="https://www.skills.sh" target="_blank" rel="noopener noreferrer" class="text-foreground underline underline-offset-2">skills.sh</a>, the open Agent Skills registry. Each one carries independent security audits — read them before you install.'
+      'Skills come from <a href="https://www.skills.sh" target="_blank" rel="noopener noreferrer" class="text-primary-ink">skills.sh</a>, the open Agent Skills registry. Each one carries independent security audits — read them before you install.'
     )
+  })
+
+  it('keeps the settings intro links in the selected tone without a parent-imposed underline', async () => {
+    const { SettingsIntro } = await import('@/components/settings/settings-kit')
+    const { SkillsSourceNoticeText } =
+      await import('@/components/skills-market/source-notice')
+    const { createElement } = await import('react')
+    const html = await renderReal(() =>
+      createElement(SettingsIntro, {
+        children: createElement(SkillsSourceNoticeText)
+      })
+    )
+    expect(html).toContain('[&amp;_a]:text-primary-ink')
+    expect(html).toContain('[&amp;_a]:no-underline')
+    expect(html).not.toContain('[&amp;_a]:underline')
   })
 
   it('card.installs — <n> wraps the number, so it can be coloured apart from the word', async () => {
@@ -776,7 +791,7 @@ describe('skillsMarket <Trans> notices render the real components', () => {
       await import('@actovia/shared/constants/external-urls')
     const html = await renderReal(CliTitle)
     expect(html).toBe(
-      `Prefer the terminal? Use <a href="${ACTOVIA_CLI_REPO}" target="_blank" rel="noopener noreferrer" class="text-foreground underline underline-offset-2">the Actovia CLI</a>`
+      `Prefer the terminal? Use <a href="${ACTOVIA_CLI_REPO}" target="_blank" rel="noopener noreferrer" class="text-primary-ink">the Actovia CLI</a>`
     )
   })
 })

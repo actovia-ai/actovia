@@ -24,6 +24,7 @@ export function LazyLoadImage({
   loadingClassName,
   referrerPolicy,
   fallback,
+  onDimensions,
   onError
 }: {
   src: string
@@ -43,6 +44,8 @@ export function LazyLoadImage({
   fallback?: ReactNode
   /** Told when the image fails, for a caller that would rather show nothing at all. */
   onError?: () => void
+  /** Natural image dimensions after the existing thumbnail finishes loading. */
+  onDimensions?: (width: number, height: number) => void
 }) {
   const [isLoaded, setIsLoaded] = useState(false)
   const [hasError, setHasError] = useState(false)
@@ -72,7 +75,11 @@ export function LazyLoadImage({
           alt={alt}
           loading="lazy"
           referrerPolicy={referrerPolicy}
-          onLoad={() => setIsLoaded(true)}
+          onLoad={(event) => {
+            setIsLoaded(true)
+            const { naturalWidth, naturalHeight } = event.currentTarget
+            onDimensions?.(naturalWidth, naturalHeight)
+          }}
           onError={() => {
             setHasError(true)
             setIsLoaded(true)

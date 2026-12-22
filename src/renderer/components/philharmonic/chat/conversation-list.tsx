@@ -128,6 +128,7 @@ export function ConversationList({
   agentsById,
   activeId,
   activePage,
+  activeRunning = false,
   onSelect,
   onCreate,
   onDelete,
@@ -139,6 +140,7 @@ export function ConversationList({
   agentsById: Record<string, AgentData>
   activeId: string | null
   activePage: 'chat' | ConfigPage
+  activeRunning?: boolean
   onSelect: (id: string) => void
   onCreate: () => void
   onDelete: (id: string) => void | Promise<void>
@@ -221,20 +223,17 @@ export function ConversationList({
         <div className="flex items-center px-1">
           <WorkspaceSwitcher />
         </div>
-
-        <div className="px-1">
-          <Button
-            variant="outline"
-            className="text-muted-foreground focus-visible:bg-accent focus-visible:border-input w-full justify-start font-normal focus-visible:ring-0"
-            aria-haspopup="dialog"
-            aria-expanded={searchOpen}
-            onClick={() => changeSearchOpen(true)}
-          >
-            <HugeiconsIcon icon={SearchIcon} />
-            {searchTitle}
-            {searchShortcut && <Kbd className="ms-auto">{MOD_KEY}⇧F</Kbd>}
-          </Button>
-        </div>
+        <Button
+          variant="outline"
+          className="text-muted-foreground bg-foreground/5 hover:bg-foreground/10 focus-visible:border-input aria-expanded:border-input dark:bg-input/30 dark:focus-visible:border-input dark:aria-expanded:border-input w-full justify-start border-transparent font-normal focus-visible:ring-0 dark:border-transparent"
+          aria-haspopup="dialog"
+          aria-expanded={searchOpen}
+          onClick={() => changeSearchOpen(true)}
+        >
+          <HugeiconsIcon icon={SearchIcon} />
+          {searchTitle}
+          {searchShortcut && <Kbd className="ms-auto">{MOD_KEY}⇧F</Kbd>}
+        </Button>
       </SidebarHeader>
 
       <SidebarContent>
@@ -274,7 +273,18 @@ export function ConversationList({
                             : 'hover:bg-sidebar-accent/60'
                         )}
                       >
-                        <PmAvatar seed={c.id} icon={c.icon} size={34} />
+                        <PmAvatar
+                          seed={c.id}
+                          icon={c.icon}
+                          size={34}
+                          motion={
+                            isActive
+                              ? activeRunning
+                                ? 'working'
+                                : 'idle'
+                              : undefined
+                          }
+                        />
                         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                           <span className="flex items-baseline justify-between gap-2">
                             <span className="truncate text-sm font-medium">

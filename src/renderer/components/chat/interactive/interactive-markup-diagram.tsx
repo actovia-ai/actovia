@@ -27,7 +27,7 @@ function DiagramShapes({
     switch (shape.type) {
       case 'Layer':
         return (
-          <g key={index}>
+          <g key={shape.key ?? index}>
             <DiagramShapes nodes={shape.children} values={values} />
           </g>
         )
@@ -36,7 +36,7 @@ function DiagramShapes({
         const width = Math.max(22, text.length * 10 + 10)
         return (
           <g
-            key={index}
+            key={shape.key ?? index}
             transform={`translate(${x} ${y})`}
             className={shapeColor[tone ?? 'accent']}
           >
@@ -69,7 +69,7 @@ function DiagramShapes({
           height: boxHeight
         } = shape.props
         return (
-          <g key={index} opacity={opacity}>
+          <g key={shape.key ?? index} opacity={opacity}>
             <rect
               x={x}
               y={y}
@@ -85,9 +85,11 @@ function DiagramShapes({
               }
               fillOpacity={text || fill ? undefined : '0.12'}
               stroke="currentColor"
+              strokeOpacity={0.75}
+              vectorEffect="non-scaling-stroke"
               strokeDasharray={dash === 'dashed' ? '4 3' : undefined}
               className={[
-                shapeColor[tone ?? 'accent'],
+                shapeColor[tone ?? 'neutral'],
                 stroke && strokeColor[stroke]
               ]
                 .filter(Boolean)
@@ -100,7 +102,7 @@ function DiagramShapes({
                 width={boxWidth - 16}
                 height={boxHeight - 8}
               >
-                <div className="grid h-full content-center overflow-hidden text-center text-[14px] leading-none wrap-anywhere">
+                <div className="grid h-full content-center overflow-hidden text-center text-[14px] leading-tight wrap-anywhere">
                   <div className="line-clamp-2 font-semibold" title={text}>
                     {text}
                   </div>
@@ -122,7 +124,7 @@ function DiagramShapes({
         const { tone, ...coordinates } = shape.props
         return (
           <line
-            key={index}
+            key={shape.key ?? index}
             {...coordinates}
             stroke="currentColor"
             vectorEffect="non-scaling-stroke"
@@ -134,7 +136,7 @@ function DiagramShapes({
         const { tone, radius, cx, cy } = shape.props
         return (
           <circle
-            key={index}
+            key={shape.key ?? index}
             cx={cx}
             cy={cy}
             r={radius}
@@ -148,7 +150,7 @@ function DiagramShapes({
       case 'Path':
         return (
           <path
-            key={index}
+            key={shape.key ?? index}
             d={shape.props.d}
             fill={shape.props.fill === 'solid' ? 'currentColor' : 'none'}
             stroke="currentColor"
@@ -159,7 +161,7 @@ function DiagramShapes({
       case 'Label':
         return (
           <text
-            key={index}
+            key={shape.key ?? index}
             x={shape.props.x}
             y={shape.props.y}
             textAnchor={shape.props.anchor ?? 'middle'}
@@ -190,8 +192,11 @@ export function InteractiveMarkupDiagram({
         role="img"
         aria-label={label}
         viewBox={`0 0 ${width} ${height}`}
-        className="block w-full"
-        style={{ minWidth: Math.ceil((width * 12) / 14) }}
+        className="mx-auto block h-auto max-w-full"
+        style={{
+          width: Math.min(width, 560),
+          minWidth: Math.min(Math.ceil((width * 12) / 14), 560)
+        }}
       >
         <title>{label}</title>
         <DiagramShapes nodes={node.children} values={values} />

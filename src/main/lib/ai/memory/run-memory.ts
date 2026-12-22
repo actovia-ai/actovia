@@ -2,7 +2,7 @@ import type { UsedMemory } from '@actovia/shared/types/memory'
 import type { Message } from '@earendil-works/pi-ai'
 
 import type { MemoryRow } from '../../db/memory-queries'
-import { memoryReferenceLines } from './provenance'
+import { memoryDetailForModel, memoryReferenceLines } from './provenance'
 
 export const MEMORY_RECALL_PROMPT = `Ground past facts and earlier replies in conversation, saved memory or retrieved history. Use the latest confirmed state; distinguish completed events, plans and suggestions. Preserve exact amounts, dates and original numbered list items. Verify every event for totals, comparisons and ordering. Resolve relative times against their reporting dates; give supported approximate results with their precision. Count distinct reported occurrences once and explicit repeats as stated; qualify a documented minimum. If a required event is unconfirmed, begin the answer with the inability to determine the total or ordering, then give the known facts. Never state which event happened first or give a total without all required events. Even with empty memory, avoid guessing or concluding that an unrecorded event never occurred. Personalize ordinary advice with supported facts.`
 
@@ -45,7 +45,9 @@ function compare(a: MemoryRow, b: MemoryRow): number {
 export function formatRunMemory(memories: MemoryRow[]): string {
   if (memories.length === 0) return ''
   const blocks = memories.toSorted(compare).map((m) => {
-    const bullets = (m.details ?? []).map((d) => `- ${d}`).join('\n')
+    const bullets = (m.details ?? [])
+      .map((_, i) => `- ${memoryDetailForModel(m, i)}`)
+      .join('\n')
     return `## ${m.key} (${m.section})\n${m.summary}${bullets ? `\n${bullets}` : ''}${memoryReferenceLines(m.references)}`
   })
   return `<user_memory>\nThe user's saved memory, as chosen for this message:\n\n${blocks.join('\n\n')}\n</user_memory>`

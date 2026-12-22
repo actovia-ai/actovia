@@ -16,7 +16,6 @@ import {
   LockKeyIcon,
   CheckmarkCircle02Icon,
   Logout03Icon,
-  Search01Icon,
   MoreHorizontalIcon
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
@@ -44,11 +43,7 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput
-} from '@/components/ui/input-group'
+import { SearchInput } from '@/components/ui/search-input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { toast } from '@/components/ui/toast'
@@ -188,7 +183,7 @@ export function McpIntroNotice() {
         href={MCP_HOMEPAGE}
         target="_blank"
         rel="noopener noreferrer"
-        className="font-semibold underline"
+        className="text-primary-ink"
       >
         MCP
       </a>{' '}
@@ -843,33 +838,23 @@ export function McpServers() {
                 <label htmlFor={serverSearchId} className="sr-only">
                   {searchLabel}
                 </label>
-                <InputGroup className="bg-background dark:bg-background h-9">
-                  <InputGroupAddon aria-hidden="true">
-                    <HugeiconsIcon icon={Search01Icon} />
-                  </InputGroupAddon>
-                  <InputGroupInput
-                    id={serverSearchId}
-                    type="search"
-                    name="mcp-search"
-                    placeholder={searchLabel}
-                    autoComplete="off"
-                    autoCorrect="off"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    value={serverSearch}
-                    data-testid={TEST_IDS.mcpServers.search}
-                    onChange={(event) =>
-                      setServerSearch(event.currentTarget.value)
-                    }
-                    onKeyDown={(event) => {
-                      if (
-                        event.key === 'Enter' &&
-                        !event.nativeEvent.isComposing
-                      )
-                        event.preventDefault()
-                    }}
-                  />
-                </InputGroup>
+                <SearchInput
+                  className="bg-background dark:bg-background h-9"
+                  id={serverSearchId}
+                  name="mcp-search"
+                  placeholder={searchLabel}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  value={serverSearch}
+                  data-testid={TEST_IDS.mcpServers.search}
+                  onValueChange={setServerSearch}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && !event.nativeEvent.isComposing)
+                      event.preventDefault()
+                  }}
+                />
               </search>
               <div className="flex flex-wrap items-center gap-2">
                 <McpConfigPreview json={jsonValue} disabled={!servers} />

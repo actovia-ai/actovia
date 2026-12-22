@@ -1,5 +1,6 @@
 import {
   compileMarkupUI,
+  createMarkupUICompiler,
   evaluateExpression,
   readInteractiveUIFence,
   resolveMarkupUI
@@ -7,6 +8,7 @@ import {
 import {
   COMPOSE_UI_PROMPT,
   DATA_UI_PROMPT,
+  FUNCTIONS_UI_PROMPT,
   ICON_UI_PROMPT,
   LAYERS_UI_PROMPT,
   MARKUP_UI_PROMPT,
@@ -200,7 +202,7 @@ describe('Interactive UI markup', () => {
   })
 
   it.each([
-    '<UI version="9"><Divider /></UI>',
+    '<UI version="10"><Divider /></UI>',
     '<UI version="4"><LineChart label="A"><Series label="B"><Point label="C" value="1" /></Series></LineChart></UI>',
     '<UI version="5"><LineChart label="A"><Series label="B"></Series></LineChart></UI>',
     '<UI version="5"><LineChart label="A"><Series label="B"><Point label="C" value="1" /><Point label="C" value="2" /></Series></LineChart></UI>',
@@ -367,4 +369,70 @@ describe('V8 data interaction', () => {
     if (metric.type !== 'Metric') throw new Error('Expected metric')
     expect(evaluateExpression(metric.props.value, document.defaults)).toBeNaN()
   })
+})
+
+describe('incremental markup and numeric functions', () => {
+  it('matches one-shot validation throughout a stream and resets on replacement', () => {
+    const source =
+      '<UI version="9"><Toggle label="Show" bind="flag" default="0" /><Card showIf="flag"><Text text="Hi &amp; bye" /></Card><Metric label="Cost" value="round(clamp(4.5, 0, 10))" /></UI>'
+    const compile = createMarkupUICompiler()
+    for (let length = 1; length <= source.length; length++) {
+      const prefix = source.slice(0, length)
+      expect(compile(prefix, false)).toEqual(compileMarkupUI(prefix, false))
+    }
+    const document = compile(source, true)!
+    const hidden = resolveMarkupUI(document, document.defaults)
+    const shown = resolveMarkupUI(document, new Map([['flag', 1]]))
+    expect(hidden.at(-1)?.key).toBe(shown.at(-1)?.key)
+    expect(compile(source.replace('4.5', '1.5'), true)).toEqual(
+      compileMarkupUI(source.replace('4.5', '1.5'), true)
+    )
+    expect(document.nodes[2].type).toBe('Metric')
+    expect(compile(source + '<Text text="Invalid" />', true)).toBeNull()
+  })
+
+  it('validates the new functions and rejects them in earlier versions', () => {
+    const source =
+      '<UI version="9"><Slider label="Input" bind="x" min="0" max="10" step="1" default="5" /><Metric label="Cost" value="max(0, round(clamp(x * 1.5 - 2, 0, 10))) + abs(-2)" /></UI>'
+    const document = compileMarkupUI(source, true)!
+    const node = document.nodes[1]
+    expect(node.type).toBe('Metric')
+    if (node.type !== 'Metric') throw new Error('Expected a metric')
+    expect(evaluateExpression(node.props.value, document.defaults)).toBe(8)
+    expect(evaluateExpression(node.props.value, new Map([['x', 10]]))).toBe(12)
+    expect(
+      compileMarkupUI(source.replace('version="9"', 'version="8"'), true)
+    ).toBeNull()
+    expect(
+      compileMarkupUI(source.replace('abs(-2)', 'sqrt(2)'), true)
+    ).toBeNull()
+    expect(
+      compileMarkupUI(source.replace('abs(-2)', 'abs(1,2)'), true)
+    ).toBeNull()
+    expect(
+      compileMarkupUI(source.replace('abs(-2)', 'abs(missing)'), true)
+    ).toBeNull()
+    for (const example of FUNCTIONS_UI_PROMPT.match(
+      /```actovia-ui\n[\s\S]*?\n```/gu
+    )!) {
+      expect(
+        compileMarkupUI(readInteractiveUIFence(example)!.body, true)
+      ).not.toBeNull()
+    }
+  })
+})
+
+it('opens all named Hugeicons in V9 without accepting markup or URLs', () => {
+  const body =
+    '<UI version="9"><Icon name="Rocket01Icon" /><Icon name="git-branch" /><Icon name="DoesNotExistIcon" /></UI>'
+  expect(compileMarkupUI(body, true)?.nodes).toHaveLength(3)
+  expect(
+    compileMarkupUI(body.replace('version="9"', 'version="8"'), true)
+  ).toBeNull()
+  expect(
+    compileMarkupUI(
+      body.replace('Rocket01Icon', 'https://example.test/icon.svg'),
+      true
+    )
+  ).toBeNull()
 })

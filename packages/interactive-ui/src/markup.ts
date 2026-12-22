@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { isListTemplateTag, parseDataRows, validateDataUI } from './data'
 import {
   expressionVariables,
+  expressionUsesFunctions,
   parseExpression,
   type Expression
 } from './expression'
@@ -15,6 +16,7 @@ export const SERIES_UI_VERSION = 5
 export const COMPOSE_UI_VERSION = 6
 export const LAYERS_UI_VERSION = 7
 export const DATA_UI_VERSION = 8
+export const FUNCTIONS_UI_VERSION = 9
 
 export const MARKUP_ICON_NAMES = [
   'plane',
@@ -50,13 +52,13 @@ const numeric = z
   .transform(Number)
   .pipe(z.number().min(-1e9).max(1e9))
 const formula = z.string().transform((value, ctx) => {
-  const expression = parseExpression(value)
+  const expression = parseExpression(value, false, true)
   if (expression) return expression
   ctx.addIssue({ code: 'custom', message: 'Invalid arithmetic formula' })
   return z.NEVER
 })
 const predicate = z.string().transform((value, ctx) => {
-  const expression = parseExpression(value, true)
+  const expression = parseExpression(value, true, true)
   if (expression) return expression
   ctx.addIssue({ code: 'custom', message: 'Invalid condition' })
   return z.NEVER
@@ -97,7 +99,7 @@ const registry = {
   Heading: z.strictObject({ text: label }),
   Text: z.strictObject({ text: body }),
   Icon: z.strictObject({
-    name: z.enum(MARKUP_ICON_NAMES),
+    name: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/u),
     size: z.enum(['small', 'medium', 'large']).optional(),
     tone,
     label: label.optional()
@@ -242,7 +244,7 @@ export type MarkupUINode = {
     children: MarkupUINode[]
     showIf?: string
     condition?: Expression
-    /** Renderer-only metadata produced by resolveMarkupUI. */
+    /** Stable identity assigned by the compiler and query runtime. */
     key?: string
     matched?: boolean
     boundText?: boolean
@@ -355,7 +357,26 @@ export function compileMarkupUI(
   source: string,
   closed: boolean
 ): MarkupUI | null {
-  if (source.length > 24_000) return null
+  return createMarkupUICompiler()(source, closed)
+}
+
+/** Reuses the completed tag prefix of an append-only stream. Replacements
+ * (including a changed closing fence) replay through the same validator. */
+export function createMarkupUICompiler(): (
+  source: string,
+  closed: boolean
+) => MarkupUI | null {
+  let parse = createParser()
+  let previous = ''
+  return (source, closed) => {
+    if (source.length > 24_000) return null
+    if (!source.startsWith(previous)) parse = createParser()
+    previous = source
+    return parse(source, closed)
+  }
+}
+
+function createParser() {
   const nodes: MarkupUINode[] = []
   const parents: {
     type: string
@@ -367,185 +388,242 @@ export function compileMarkupUI(
   let count = 0
   let version = 0
 
-  for (let cursor = 0; cursor < source.length;) {
-    if (/\s/u.test(source[cursor])) {
-      cursor++
-      continue
-    }
-    tag.lastIndex = cursor
-    const match = tag.exec(source)
-    if (!match) {
-      const tail = source.slice(cursor)
-      if (
-        !closed &&
-        ((tail.startsWith('<') && !tail.includes('>')) ||
-          /^`{1,2}\s*$/u.test(tail))
-      )
-        break
-      return null
-    }
-    const [, closing, name, attributes, selfClosing] = match
-    cursor = tag.lastIndex
-    const parent = parents.at(-1)
-    if (closing) {
-      if (selfClosing || attributes.trim() || parent?.type !== name) return null
-      if (name === 'Series' && parent.children.length === 0) return null
-      parents.pop()
-      const pending = parent.pendingNode
-      if (pending) {
-        if (pending.type === 'Quiz' && !validQuiz(pending)) return null
-        if (
-          (pending.type === 'Select' || pending.type === 'RadioGroup') &&
-          !validSelect(pending)
-        )
-          return null
-        parents.at(-1)?.children.push(pending)
-      }
-      if (name === 'UI') {
-        const tail = source.slice(cursor).trim()
-        if (tail && (closed || !/^`{1,2}$/u.test(tail))) return null
-        break
-      }
-      continue
-    }
-    const props = parseAttributes(attributes)
-    if (!props) return null
-    if (!parent) {
-      if (
-        name !== 'UI' ||
-        selfClosing ||
-        (props.version !== String(MARKUP_UI_VERSION) &&
-          props.version !== String(MEDIA_UI_VERSION) &&
-          props.version !== String(ICON_UI_VERSION) &&
-          props.version !== String(SERIES_UI_VERSION) &&
-          props.version !== String(COMPOSE_UI_VERSION) &&
-          props.version !== String(LAYERS_UI_VERSION) &&
-          props.version !== String(DATA_UI_VERSION)) ||
-        Object.keys(props).length !== 1
-      )
-        return null
-      version = Number(props.version)
-      parents.push({ type: 'UI', children: nodes })
-      continue
-    }
-    if (!Object.hasOwn(registry, name) || ++count > 96) return null
-    const type = name as Tag
-    if (type === 'Icon' && version < ICON_UI_VERSION) return null
-    if (type === 'Series' && version < SERIES_UI_VERSION) return null
-    if (compositionTags.has(type) && version < COMPOSE_UI_VERSION) return null
-    if (dataTags.has(type) && version < DATA_UI_VERSION) return null
-    const condition = props.showIf
-    let predicateExpression: Expression | undefined
-    if (
-      version < LAYERS_UI_VERSION &&
-      (layerTags.has(type) ||
-        condition !== undefined ||
-        (type === 'Rect' &&
-          Object.keys(props).some((key) => rectStyle.has(key))))
-    )
-      return null
-    if (condition !== undefined) {
-      if (structuralTags.has(type) || type === 'Data') return null
-      if (version >= DATA_UI_VERSION) {
-        const parsed = parseExpression(condition, true)
-        if (!parsed) return null
-        predicateExpression = parsed
-      } else {
-        if (!variable.safeParse(condition).success) return null
-        references.add(condition)
-      }
-      delete props.showIf
-    }
-    if (
-      version === MARKUP_UI_VERSION &&
-      (type === 'Media' || type === 'Path' || quiz.has(type))
-    )
-      return null
-    if (!isChild(parent.type, type)) return null
-    if (
-      parents.some((ancestor) => ancestor.type === 'List') &&
-      !isListTemplateTag(type)
-    )
-      return null
-    const container =
-      layout.has(type) ||
-      chart.has(type) ||
-      type === 'Series' ||
-      type === 'Diagram' ||
-      type === 'Layer' ||
-      type === 'Quiz' ||
-      type === 'Question' ||
-      type === 'Select' ||
-      type === 'RadioGroup'
-    if (container === Boolean(selfClosing) || parents.length > 8) return null
-    const data = registry[type].safeParse(props)
-    if (!data.success) return null
-    const node = {
-      type,
-      props: data.data,
-      children: [],
-      ...(predicateExpression
-        ? { condition: predicateExpression }
-        : condition === undefined
-          ? {}
-          : { showIf: condition })
-    } as MarkupUINode
-    if (
-      chart.has(parent.type) &&
-      parent.children.length > 0 &&
-      parent.children[0].type !== type
-    )
-      return null
-    if (
-      (node.type === 'Series' ||
-        (node.type === 'Point' && parent.type === 'Series')) &&
-      parent.children.some(
-        (child) =>
-          (child.type === 'Series' || child.type === 'Point') &&
-          child.props.label.normalize() === node.props.label.normalize()
-      )
-    )
-      return null
-    if (node.type === 'Series' && parent.children.length >= 6) return null
-    if (
-      node.type === 'Slider' ||
-      node.type === 'Select' ||
-      node.type === 'RadioGroup' ||
-      node.type === 'Toggle'
-    ) {
-      if (
-        defaults.has(node.props.bind) ||
-        (version >= DATA_UI_VERSION && node.props.bind.startsWith('row_'))
-      )
-        return null
-      defaults.set(node.props.bind, node.props.default)
-    }
-    if (node.type === 'Point' || node.type === 'Metric') {
-      for (const binding of expressionVariables(node.props.value))
-        references.add(binding)
-    }
-    if (
-      node.type === 'Quiz' ||
-      node.type === 'Select' ||
-      node.type === 'RadioGroup' ||
-      node.type === 'List'
-    ) {
-      // Publish these controls once all their options are known.
-      parents.push({ ...node, pendingNode: node })
-    } else {
-      parent.children.push(node)
-      if (container) parents.push(node)
-    }
+  let cursor = 0
+  let rootClosed = false
+  let rejected = false
+  let snapshot: MarkupUI | null = null
+  let changed = false
+  function reject(): null {
+    rejected = true
+    return null
   }
-  if (
-    closed &&
-    (parents.length > 0 ||
-      (version < DATA_UI_VERSION &&
-        [...references].some((name) => !defaults.has(name))))
-  )
-    return null
-  const document = { version, nodes, defaults }
-  if (closed && version === DATA_UI_VERSION && !validateDataUI(document))
-    return null
-  return nodes.length > 0 ? document : null
+
+  return (source: string, closed: boolean): MarkupUI | null => {
+    if (rejected) return null
+    for (; cursor < source.length && !rootClosed;) {
+      if (/\s/u.test(source[cursor])) {
+        cursor++
+        continue
+      }
+      tag.lastIndex = cursor
+      const match = tag.exec(source)
+      if (!match) {
+        const tail = source.slice(cursor)
+        if (
+          !closed &&
+          ((tail.startsWith('<') && !tail.includes('>')) ||
+            /^`{1,2}\s*$/u.test(tail))
+        )
+          break
+        return reject()
+      }
+      const [, closing, name, attributes, selfClosing] = match
+      const offset = cursor
+      cursor = tag.lastIndex
+      changed = true
+      const parent = parents.at(-1)
+      if (closing) {
+        if (selfClosing || attributes.trim() || parent?.type !== name)
+          return reject()
+        if (name === 'Series' && parent.children.length === 0) return reject()
+        parents.pop()
+        const pending = parent.pendingNode
+        if (pending) {
+          if (pending.type === 'Quiz' && !validQuiz(pending)) return reject()
+          if (
+            (pending.type === 'Select' || pending.type === 'RadioGroup') &&
+            !validSelect(pending)
+          )
+            return reject()
+          parents.at(-1)?.children.push(pending)
+        }
+        if (name === 'UI') {
+          rootClosed = true
+          break
+        }
+        continue
+      }
+      const props = parseAttributes(attributes)
+      if (!props) return reject()
+      if (!parent) {
+        if (
+          name !== 'UI' ||
+          selfClosing ||
+          (props.version !== String(MARKUP_UI_VERSION) &&
+            props.version !== String(MEDIA_UI_VERSION) &&
+            props.version !== String(ICON_UI_VERSION) &&
+            props.version !== String(SERIES_UI_VERSION) &&
+            props.version !== String(COMPOSE_UI_VERSION) &&
+            props.version !== String(LAYERS_UI_VERSION) &&
+            props.version !== String(DATA_UI_VERSION) &&
+            props.version !== String(FUNCTIONS_UI_VERSION)) ||
+          Object.keys(props).length !== 1
+        )
+          return reject()
+        version = Number(props.version)
+        parents.push({ type: 'UI', children: nodes })
+        continue
+      }
+      if (!Object.hasOwn(registry, name) || ++count > 96) return reject()
+      const type = name as Tag
+      if (type === 'Icon' && version < ICON_UI_VERSION) return reject()
+      if (type === 'Series' && version < SERIES_UI_VERSION) return reject()
+      if (compositionTags.has(type) && version < COMPOSE_UI_VERSION)
+        return reject()
+      if (dataTags.has(type) && version < DATA_UI_VERSION) return reject()
+      const condition = props.showIf
+      let predicateExpression: Expression | undefined
+      if (
+        version < LAYERS_UI_VERSION &&
+        (layerTags.has(type) ||
+          condition !== undefined ||
+          (type === 'Rect' &&
+            Object.keys(props).some((key) => rectStyle.has(key))))
+      )
+        return reject()
+      if (condition !== undefined) {
+        if (structuralTags.has(type) || type === 'Data') return reject()
+        if (version >= DATA_UI_VERSION) {
+          const parsed = parseExpression(
+            condition,
+            true,
+            version >= FUNCTIONS_UI_VERSION
+          )
+          if (!parsed) return reject()
+          predicateExpression = parsed
+        } else {
+          if (!variable.safeParse(condition).success) return reject()
+          references.add(condition)
+        }
+        delete props.showIf
+      }
+      if (
+        version === MARKUP_UI_VERSION &&
+        (type === 'Media' || type === 'Path' || quiz.has(type))
+      )
+        return reject()
+      if (!isChild(parent.type, type)) return reject()
+      if (
+        parents.some((ancestor) => ancestor.type === 'List') &&
+        !isListTemplateTag(type)
+      )
+        return reject()
+      const container =
+        layout.has(type) ||
+        chart.has(type) ||
+        type === 'Series' ||
+        type === 'Diagram' ||
+        type === 'Layer' ||
+        type === 'Quiz' ||
+        type === 'Question' ||
+        type === 'Select' ||
+        type === 'RadioGroup'
+      if (container === Boolean(selfClosing) || parents.length > 8)
+        return reject()
+      const data = registry[type].safeParse(props)
+      if (!data.success) return reject()
+      const node = {
+        type,
+        key: `tag:${offset}`,
+        props: data.data,
+        children: [],
+        ...(predicateExpression
+          ? { condition: predicateExpression }
+          : condition === undefined
+            ? {}
+            : { showIf: condition })
+      } as MarkupUINode
+      if (
+        node.type === 'Icon' &&
+        version < FUNCTIONS_UI_VERSION &&
+        !MARKUP_ICON_NAMES.some((name) => name === node.props.name)
+      )
+        return reject()
+      if (version < FUNCTIONS_UI_VERSION) {
+        const expressions =
+          node.type === 'List'
+            ? [node.props.where, node.props.sort, node.props.limit]
+            : node.type === 'Status'
+              ? [node.props.any]
+              : node.type === 'Metric' ||
+                  node.type === 'Point' ||
+                  node.type === 'Progress'
+                ? [node.props.value]
+                : []
+        if (expressions.some(expressionUsesFunctions)) return reject()
+      }
+      if (
+        chart.has(parent.type) &&
+        parent.children.length > 0 &&
+        parent.children[0].type !== type
+      )
+        return reject()
+      if (
+        (node.type === 'Series' ||
+          (node.type === 'Point' && parent.type === 'Series')) &&
+        parent.children.some(
+          (child) =>
+            (child.type === 'Series' || child.type === 'Point') &&
+            child.props.label.normalize() === node.props.label.normalize()
+        )
+      )
+        return reject()
+      if (node.type === 'Series' && parent.children.length >= 6) return reject()
+      if (
+        node.type === 'Slider' ||
+        node.type === 'Select' ||
+        node.type === 'RadioGroup' ||
+        node.type === 'Toggle'
+      ) {
+        if (
+          defaults.has(node.props.bind) ||
+          (version >= DATA_UI_VERSION && node.props.bind.startsWith('row_'))
+        )
+          return reject()
+        defaults.set(node.props.bind, node.props.default)
+      }
+      if (node.type === 'Point' || node.type === 'Metric') {
+        for (const binding of expressionVariables(node.props.value))
+          references.add(binding)
+      }
+      if (
+        node.type === 'Quiz' ||
+        node.type === 'Select' ||
+        node.type === 'RadioGroup' ||
+        node.type === 'List'
+      ) {
+        // Publish these controls once all their options are known.
+        parents.push({ ...node, pendingNode: node })
+      } else {
+        parent.children.push(node)
+        if (container) parents.push(node)
+      }
+    }
+    if (rootClosed) {
+      const tail = source.slice(cursor).trim()
+      if (tail && (closed || !/^`{1,2}$/u.test(tail))) return null
+    }
+    if (
+      closed &&
+      (parents.length > 0 ||
+        (version < DATA_UI_VERSION &&
+          [...references].some((name) => !defaults.has(name))))
+    )
+      return null
+    const document = { version, nodes, defaults }
+    if (closed && version >= DATA_UI_VERSION && !validateDataUI(document))
+      return null
+    if (changed) {
+      snapshot =
+        nodes.length > 0
+          ? {
+              version,
+              nodes: JSON.parse(JSON.stringify(nodes)),
+              defaults: new Map(defaults)
+            }
+          : null
+      changed = false
+    }
+    return snapshot
+  }
 }
