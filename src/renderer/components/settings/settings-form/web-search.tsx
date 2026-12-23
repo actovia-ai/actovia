@@ -69,9 +69,15 @@ export function WebSearch({ form }: { form: UseFormReturnType }) {
             label={t('tools.webSearch.apiKey.label')}
             description={t('tools.webSearch.apiKey.description')}
             error={fieldState.error}
-            layout="vertical"
+            controlId="brave-search-api-key"
+            layout="inline-input"
           >
-            <SecretInput placeholder="BSA..." {...field} value={field.value} />
+            <SecretInput
+              id="brave-search-api-key"
+              placeholder="BSA..."
+              {...field}
+              value={field.value}
+            />
           </SettingsRow>
         )}
       />

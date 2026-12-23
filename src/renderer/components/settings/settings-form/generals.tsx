@@ -55,7 +55,7 @@ function ColorTonePicker({
 }) {
   const { t } = useTranslation('settings')
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center justify-end gap-2">
       {COLOR_TONES.map((tone) => {
         const label = t(`general.colorTone.tones.${tone}`)
         return (
@@ -67,12 +67,12 @@ function ColorTonePicker({
             aria-pressed={value === tone}
             data-testid={`${TEST_IDS.settings.colorTone}-${tone}`}
             className={cn(
-              'size-6 rounded-full transition-[scale,box-shadow]',
+              'size-6 shrink-0 rounded-full transition-shadow duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
               value === tone
-                ? 'ring-ring ring-offset-background ring-2 ring-offset-2'
-                : 'hover:scale-110'
+                ? 'ring-ring ring-offset-card ring-2 ring-offset-2'
+                : 'hover:ring-2 hover:ring-ring/50 hover:ring-offset-2 hover:ring-offset-card'
             )}
-            style={{ backgroundColor: `var(--tone-${tone})` }}
+            style={{ backgroundColor: `var(--tone-swatch-${tone})` }}
             onClick={() => onChange(tone)}
           />
         )

@@ -20,8 +20,8 @@ interface SettingsSectionProps {
 }
 
 /**
- * Groups SettingsRow items into a bordered card with hairline dividers between
- * rows, ChatGPT-settings style. The card owns the row padding; pass `title` for
+ * Groups SettingsRow items into a filled card with hairline dividers between
+ * rows. The card owns the row padding; pass `title` for
  * the section heading above it, or `plain` to opt out of the card entirely.
  */
 export function SettingsSection({
@@ -30,10 +30,10 @@ export function SettingsSection({
   children
 }: SettingsSectionProps) {
   return (
-    <section className="flex flex-col gap-2">
+    <section className="@container/settings-section flex flex-col gap-4">
       {title && (
         <h2
-          className="text-muted-foreground px-1 text-xs font-medium tracking-wide uppercase"
+          className="text-muted-foreground text-ui px-4 font-semibold"
           data-ui-label=""
           data-setting-label={title}
           tabIndex={-1}
@@ -44,7 +44,7 @@ export function SettingsSection({
       {plain ? (
         <div className="flex flex-col gap-4">{children}</div>
       ) : (
-        <Card className="divide-border gap-0 divide-y px-3 py-0 *:px-2.5 *:py-4">
+        <Card className="divide-separator gap-0 divide-y rounded-[var(--group-radius)] px-4 py-0 ring-0 *:px-2 *:py-4">
           {children}
         </Card>
       )}
@@ -70,8 +70,9 @@ interface SettingsRowProps {
    * Layout mode:
    * - "horizontal" (default): label+desc left, control right (for Select, Switch, short inputs)
    * - "vertical": label → desc → control → error stacked top-to-bottom (for full-width Input, multi-select)
+   * - "inline-input": label+desc left, editable value right; stacks on narrow sections
    */
-  layout?: 'horizontal' | 'vertical'
+  layout?: 'horizontal' | 'vertical' | 'inline-input'
 }
 
 /**
@@ -94,9 +95,12 @@ export function SettingsRow({
       className={cn(
         'flex gap-4',
         layout === 'vertical'
-          ? 'flex-col gap-1.5'
-          : 'items-center justify-between'
+          ? 'flex-col gap-2'
+          : layout === 'inline-input'
+            ? 'flex-col gap-2 @lg/settings-section:flex-row @lg/settings-section:items-center @lg/settings-section:gap-4'
+            : 'items-center justify-between'
       )}
+      data-settings-row={layout}
       data-invalid={!!error || undefined}
       data-setting-label={label}
       role="group"
@@ -105,9 +109,14 @@ export function SettingsRow({
     >
       {layout === 'vertical' ? (
         <>
-          <FieldLabel htmlFor={controlId}>{label}</FieldLabel>
+          <FieldLabel htmlFor={controlId} className="text-ui">
+            {label}
+          </FieldLabel>
           {description && (
-            <FieldDescription id={descriptionId} className="select-none">
+            <FieldDescription
+              id={descriptionId}
+              className="text-ui select-none"
+            >
               {description}
             </FieldDescription>
           )}
@@ -115,7 +124,7 @@ export function SettingsRow({
               description's spacing is positional (nth-last-2), so a paste
               that drops a SecretInput's sr-only label, or an error showing
               up, must not change how many siblings follow it. */}
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             {children}
             {error && (
               <p className="text-destructive text-xs">{error.message}</p>
@@ -127,10 +136,22 @@ export function SettingsRow({
         </>
       ) : (
         <>
-          <div className="flex max-w-[80%] flex-col gap-1">
-            <FieldLabel htmlFor={controlId}>{label}</FieldLabel>
+          <div
+            className={cn(
+              'flex flex-col gap-2',
+              layout === 'inline-input'
+                ? 'min-w-0 @lg/settings-section:flex-1'
+                : 'max-w-[80%]'
+            )}
+          >
+            <FieldLabel htmlFor={controlId} className="text-ui">
+              {label}
+            </FieldLabel>
             {description && (
-              <FieldDescription id={descriptionId} className="select-none">
+              <FieldDescription
+                id={descriptionId}
+                className="text-ui select-none"
+              >
                 {description}
               </FieldDescription>
             )}
@@ -141,7 +162,15 @@ export function SettingsRow({
               <p className="text-destructive text-xs">{warning}</p>
             )}
           </div>
-          <div className="shrink-0">{children}</div>
+          <div
+            className={cn(
+              layout === 'inline-input'
+                ? 'flex min-w-0 flex-col gap-2 @lg/settings-section:flex-1 @lg/settings-section:[&_input]:text-right'
+                : 'shrink-0'
+            )}
+          >
+            {children}
+          </div>
         </>
       )}
     </div>

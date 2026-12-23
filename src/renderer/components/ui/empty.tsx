@@ -30,7 +30,7 @@ const emptyMediaVariants = cva(
     variants: {
       variant: {
         default: 'bg-transparent',
-        icon: "flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground [&_svg:not([class*='size-'])]:size-4"
+        icon: "flex size-8 shrink-0 items-center justify-center rounded-xl bg-control text-muted-foreground [&_svg:not([class*='size-'])]:size-4"
       }
     },
     defaultVariants: {
@@ -58,7 +58,7 @@ function EmptyTitle({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="empty-title"
-      className={cn('text-sm font-medium tracking-tight', className)}
+      className={cn('text-sm font-semibold tracking-tight', className)}
       {...props}
     />
   )
@@ -82,7 +82,7 @@ function EmptyContent({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="empty-content"
       className={cn(
-        'flex w-full max-w-sm min-w-0 flex-col items-center gap-2.5 text-sm text-balance',
+        'flex w-full max-w-sm min-w-0 flex-col items-center gap-2 text-sm text-balance',
         className
       )}
       {...props}

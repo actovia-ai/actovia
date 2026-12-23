@@ -36,17 +36,20 @@ export function ProviderFields({ form, fields }: ProviderFieldsProps) {
               label={field.label}
               description={field.description}
               error={fieldState.error}
-              layout="vertical"
+              controlId={field.name}
+              layout="inline-input"
             >
               {field.type === 'password' ? (
                 <SecretInput
                   {...formField}
+                  id={field.name}
                   value={formField.value as string | null | undefined}
                   placeholder={field.placeholder}
                 />
               ) : destinationSecretOf(field.name) ? (
                 <AddressInput
                   {...formField}
+                  id={field.name}
                   settingsForm={form}
                   isDirty={fieldState.isDirty}
                   placeholder={field.placeholder}
@@ -57,6 +60,7 @@ export function ProviderFields({ form, fields }: ProviderFieldsProps) {
                   type="text"
                   placeholder={field.placeholder}
                   {...formField}
+                  id={field.name}
                   value={formField.value ?? ''}
                 />
               )}

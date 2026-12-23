@@ -23,12 +23,14 @@ export function S3({ form }: { form: UseFormReturnType }) {
             <SettingsRow
               label={t('tools.s3.endpoint.label')}
               description={t('tools.s3.endpoint.description')}
+              controlId="s3-endpoint-input"
               error={fieldState.error}
-              layout="vertical"
+              layout="inline-input"
             >
               <Input
                 {...field}
                 type="url"
+                id="s3-endpoint-input"
                 placeholder="https://..."
                 value={field.value ?? ''}
               />
@@ -57,11 +59,12 @@ export function S3({ form }: { form: UseFormReturnType }) {
             <SettingsRow
               label={t('tools.s3.region.label')}
               description={t('tools.s3.region.description')}
+              controlId="s3-region-input"
               error={fieldState.error}
-              layout="vertical"
+              layout="inline-input"
             >
               <Input
-                type="input"
+                type="text"
                 id="s3-region-input"
                 placeholder="ap-northeast-1"
                 {...field}
@@ -77,11 +80,12 @@ export function S3({ form }: { form: UseFormReturnType }) {
             <SettingsRow
               label={t('tools.s3.bucket.label')}
               description={t('tools.s3.bucket.description')}
+              controlId="s3-bucket-input"
               error={fieldState.error}
-              layout="vertical"
+              layout="inline-input"
             >
               <Input
-                type="input"
+                type="text"
                 id="s3-bucket-input"
                 placeholder={t('tools.s3.bucket.placeholder')}
                 {...field}
@@ -97,8 +101,9 @@ export function S3({ form }: { form: UseFormReturnType }) {
             <SettingsRow
               label={t('tools.s3.accessKeyId.label')}
               description={t('tools.s3.accessKeyId.description')}
+              controlId="s3-accessKeyId-input"
               error={fieldState.error}
-              layout="vertical"
+              layout="inline-input"
             >
               <SecretInput
                 id="s3-accessKeyId-input"
@@ -115,8 +120,9 @@ export function S3({ form }: { form: UseFormReturnType }) {
             <SettingsRow
               label={t('tools.s3.secretAccessKey.label')}
               description={t('tools.s3.secretAccessKey.description')}
+              controlId="s3-secretAccessKey-input"
               error={fieldState.error}
-              layout="vertical"
+              layout="inline-input"
             >
               <SecretInput
                 id="s3-secretAccessKey-input"

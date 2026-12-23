@@ -363,6 +363,8 @@ test('filters the MCP directory, authorizes a recommended server, and opens manu
   await page.getByRole('button', { name: 'Add custom server' }).click()
   const name = page.getByRole('textbox', { name: 'Name', exact: true })
   await expect(name).toHaveAttribute('placeholder', 'e.g. Filesystem')
+  await name.blur()
+  await expect(name).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await name.fill('draw.io')
   await expect(page.locator('[data-mcp-brand="drawio"]')).toBeVisible()
   await name.fill('Custom tools')

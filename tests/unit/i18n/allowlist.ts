@@ -20,12 +20,6 @@ export interface AllowlistEntry {
 
 export const ALLOWLIST: AllowlistEntry[] = [
   {
-    file: 'src/renderer/components/app/apps-dialog.tsx',
-    text: 'actovia',
-    line: 185,
-    reason: 'The CLI executable name, shown as the terminal title.'
-  },
-  {
     file: 'src/renderer/components/calling-tools/drawio/drawio-card.tsx',
     text: 'draw.io ·',
     line: 139,

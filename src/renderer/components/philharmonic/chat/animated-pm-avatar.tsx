@@ -1,16 +1,11 @@
-import {
-  BOT_AVATAR_OVERSCAN,
-  BOT_AVATAR_RISE,
-  BotAvatarSim,
-  drawBotAvatarFrame
-} from 'bot-avatars'
+import { BotAvatarSim } from 'bot-avatars'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 
 import { useInView } from '@/hooks/use-in-view'
 import { cn } from '@/lib/utils'
 
 import type { HueName } from '../lib/hue'
-import { ODY_COLORS, ODY_MATERIAL, ODY_SHAPES } from '../lib/ody-material'
+import { createOdyRenderer } from '../lib/ody-material'
 
 export type PmAvatarMotion = 'idle' | 'working'
 
@@ -45,15 +40,12 @@ export default function AnimatedPmAvatar({
     simulation.setJump({ every: 0 })
     simulation.setState(motion === 'working' ? 'working' : 'default')
 
-    const path = new Path2D(ODY_SHAPES[hue])
+    const draw = createOdyRenderer(hue)
     const pixels = Math.round(size * Math.min(window.devicePixelRatio || 1, 2))
     if (canvas.width !== pixels || canvas.height !== pixels) {
       canvas.width = canvas.height = pixels
     }
     const scale = pixels / size
-    // Crop the renderer's animation overscan to Ody's usual square slot.
-    const box = size * 0.98
-    const offset = (size - box * BOT_AVATAR_OVERSCAN) / 2
     let frameId = 0
     let previous = 0
     let firstPaint = true
@@ -69,38 +61,18 @@ export default function AnimatedPmAvatar({
         simulation.update(previous ? (now - previous) / 1000 : 0)
         previous = now
         const pose = simulation.pose
-        context.setTransform(
-          scale,
-          0,
-          0,
-          scale,
-          offset * scale,
-          (offset - box * BOT_AVATAR_RISE) * scale
-        )
         try {
-          drawBotAvatarFrame(
-            context,
-            box,
-            {
-              ...pose,
-              // The stock working state hops and flips; keep the movement
-              // within a small avatar without affecting the row's layout.
-              yaw: Math.sin(pose.yaw) * 0.38,
-              pitch: pose.pitch * 0.5,
-              roll: pose.roll * 0.5,
-              y: pose.y * 0.1,
-              sx: 1 + (pose.sx - 1) * 0.35,
-              sy: 1 + (pose.sy - 1) * 0.35,
-              whirl: 0
-            },
-            {
-              ...ODY_MATERIAL,
-              path,
-              typeKey: `actovia-ody-${hue}`,
-              color: ODY_COLORS[hue],
-              still: firstPaint
-            }
-          )
+          draw(context, size, scale, {
+            ...pose,
+            // Keep the rig's movement within the small avatar's square slot.
+            yaw: Math.sin(pose.yaw) * 0.38,
+            pitch: pose.pitch * 0.5,
+            roll: pose.roll * 0.5,
+            y: pose.y * 0.1,
+            sx: 1 + (pose.sx - 1) * 0.35,
+            sy: 1 + (pose.sy - 1) * 0.35,
+            whirl: 0
+          })
         } catch {
           // A missing Canvas capability should leave the same still avatar.
           setReady(false)

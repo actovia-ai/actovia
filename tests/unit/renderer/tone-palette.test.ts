@@ -21,14 +21,24 @@ function block(selector: string): Record<string, string> {
 }
 
 const FILLS = {
-  emerald: ['oklch(0.508 0.118 165.612)', 'oklch(0.432 0.095 166.913)'],
-  blue: ['oklch(0.488 0.243 264.376)', 'oklch(0.424 0.199 265.638)'],
-  violet: ['oklch(0.491 0.27 292.581)', 'oklch(0.432 0.232 292.759)'],
-  rose: ['oklch(0.514 0.222 16.935)', 'oklch(0.455 0.188 13.697)'],
-  pink: ['oklch(0.52 0.14 345)', 'oklch(0.52 0.14 345)'],
-  orange: ['oklch(0.553 0.195 38.402)', 'oklch(0.47 0.157 37.304)'],
-  // Yellow-700/800 keep white labels readable on the yellow ramp.
-  yellow: ['oklch(0.554 0.135 66.442)', 'oklch(0.476 0.114 61.907)']
+  emerald: ['#1f7735', '#1b7732'],
+  blue: ['#0064e1', '#0b70de'],
+  violet: ['#9229a9', '#a02ab1'],
+  rose: ['#c42b2e', '#bf3234'],
+  pink: ['#be397c', '#b73a7a'],
+  orange: ['#995518', '#96561c'],
+  yellow: ['#7d6400', '#786500']
+} as const
+
+const SWATCHES = {
+  neutral: ['#8e8e93', '#98989d'],
+  emerald: ['#34c759', '#30d158'],
+  blue: ['#0088ff', '#0091ff'],
+  violet: ['#cb30e0', '#db34f2'],
+  rose: ['#ff383c', '#ff4245'],
+  pink: ['#f34b9b', '#f34b9b'],
+  orange: ['#ff8d28', '#ff9230'],
+  yellow: ['#ffcc00', '#ffd600']
 } as const
 
 const chromatic = block(":root[data-tone]:not([data-tone='neutral'])")
@@ -66,7 +76,7 @@ function token(tokens: Record<string, string>, name: string): string {
 }
 
 describe('colour tones', () => {
-  it('uses the Nova action fills as the shared source for tone swatches', () => {
+  it('uses Cupertino-inspired swatches and accessible action fills', () => {
     for (const [tone, [light, dark]] of Object.entries(FILLS)) {
       expect(block(':root')[`--tone-${tone}`], tone).toBe(light)
       expect(block('.dark')[`--tone-${tone}`], tone).toBe(dark)
@@ -74,31 +84,35 @@ describe('colour tones', () => {
         `var(--tone-${tone})`
       )
     }
+    for (const [tone, [light, dark]] of Object.entries(SWATCHES)) {
+      expect(block(':root')[`--tone-swatch-${tone}`], tone).toBe(light)
+      expect(block('.dark')[`--tone-swatch-${tone}`], tone).toBe(dark)
+    }
     expect(block(':root')['--tone-neutral']).toBe(block(':root')['--primary'])
     expect(block('.dark')['--tone-neutral']).toBe(block('.dark')['--primary'])
   })
 
-  it('neutral is shadcn’s own neutral, unchanged', () => {
+  it('neutral uses the shared layered desktop palette', () => {
     const light = block(':root')
     const dark = block('.dark')
     for (const [name, value] of Object.entries({
-      '--background': 'oklch(1 0 0)',
-      '--card': 'oklch(1 0 0)',
-      '--popover': 'oklch(1 0 0)',
-      '--primary': 'oklch(0.205 0 0)',
-      '--muted': 'oklch(0.97 0 0)',
-      '--accent': 'oklch(0.97 0 0)',
-      '--sidebar': 'oklch(0.985 0 0)',
-      '--sidebar-accent': 'oklch(0.97 0 0)'
+      '--background': '#ffffff',
+      '--card': '#ffffff',
+      '--popover': '#fafafc',
+      '--primary': '#38383d',
+      '--muted': '#f0f0f3',
+      '--accent': '#e9e9ee',
+      '--sidebar': '#ededf0',
+      '--sidebar-accent': '#e2e2e7'
     })) {
       expect(light[name], name).toBe(value)
     }
     for (const [name, value] of Object.entries({
-      '--background': 'oklch(0.145 0 0)',
-      '--card': 'oklch(0.205 0 0)',
-      '--primary': 'oklch(0.922 0 0)',
-      '--accent': 'oklch(0.269 0 0)',
-      '--sidebar': 'oklch(0.205 0 0)'
+      '--background': '#1c1c1e',
+      '--card': '#272729',
+      '--primary': '#dedee4',
+      '--accent': '#36363a',
+      '--sidebar': '#242426'
     })) {
       expect(dark[name], name).toBe(value)
     }
@@ -111,6 +125,12 @@ describe('colour tones', () => {
         contrastOf(
           token(tokens, '--primary-foreground'),
           token(tokens, '--primary')
+        )
+      ).toBeGreaterThanOrEqual(4.5)
+      expect(
+        contrastOf(
+          token(tokens, '--sidebar-primary-foreground'),
+          token(tokens, '--sidebar-primary')
         )
       ).toBeGreaterThanOrEqual(4.5)
       if (name.startsWith('neutral')) return
@@ -146,6 +166,13 @@ describe('colour tones', () => {
       '--code',
       '--destructive',
       '--warning',
+      '--success',
+      '--field',
+      '--control',
+      '--control-hover',
+      '--separator',
+      '--switch-track',
+      '--settings-canvas',
       '--chart-1',
       '--chart-2',
       '--chart-3',
@@ -167,12 +194,20 @@ describe('colour tones', () => {
   })
 
   it.each(palettes)(
-    '$name: accent text and indicators read on neutral surfaces',
+    '$name: accent and status text read on neutral surfaces',
     ({ tokens }) => {
       for (const surface of ['--background', '--card', '--muted']) {
-        expect(
-          contrastOf(token(tokens, '--primary-ink'), tokens[surface])
-        ).toBeGreaterThanOrEqual(4.5)
+        for (const ink of [
+          '--primary-ink',
+          '--destructive',
+          '--warning',
+          '--success'
+        ]) {
+          expect(
+            contrastOf(token(tokens, ink), tokens[surface]),
+            `${ink} on ${surface}`
+          ).toBeGreaterThanOrEqual(4.5)
+        }
       }
     }
   )
@@ -209,8 +244,8 @@ describe('a code block’s panel', () => {
   // decoration (owner, 2026-10-08), so the panel has a token of its own that
   // only the two neutral schemes set.
   it('is neutral in every tone: --code is set by :root and .dark alone', () => {
-    expect(block(':root')['--code']).toBe('oklch(0.97 0 0)')
-    expect(block('.dark')['--code']).toBe('oklch(0.269 0 0)')
+    expect(block(':root')['--code']).toBe('#f0f0f3')
+    expect(block('.dark')['--code']).toBe('#303034')
     for (const palette of palettes) {
       if (palette.name.startsWith('neutral')) continue
       expect(palette.tokens['--code'], palette.name).toBe(

@@ -1,4 +1,5 @@
 import { TEST_IDS } from '@actovia/shared/constants/test-ids'
+import { AiProviders } from '@actovia/shared/types/ai'
 import { expect, test } from '@playwright/test'
 
 test('appearance previews select, persist, follow the OS and support the keyboard', async ({
@@ -131,5 +132,174 @@ for (const reason of [
     await page.getByTestId(`${TEST_IDS.settings.themeMode}-dark`).click()
     await expect(page.locator('html')).toHaveClass('dark')
     await expect(page.getByRole('radio', { name: 'Dark' })).toBeChecked()
+  })
+}
+
+test('settings uses compact macOS control dimensions and unfilled sidebar icons', async ({
+  page
+}) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.setViewportSize({ width: 1280, height: 820 })
+  await page.goto('/__test/settings?settings-search&tab=general&locale=en')
+  const toggle = page.getByRole('switch').first()
+  await expect(toggle).toHaveCSS('width', '36px')
+  await expect(toggle).toHaveCSS('height', '16px')
+  await expect(toggle.locator('[data-slot="switch-thumb"]')).toHaveCSS(
+    'width',
+    '21px'
+  )
+  await expect(
+    page.getByTestId(TEST_IDS.settings.navItem).first().locator(':scope > svg')
+  ).toBeVisible()
+
+  await page.goto('/__test/settings?settings-search&tab=ai-providers&locale=en')
+  await expect(page.locator('[data-slot="select-trigger"]').first()).toHaveCSS(
+    'height',
+    '24px'
+  )
+  await expect(page.locator('[data-slot="tabs-list"]')).toHaveCSS(
+    'height',
+    '24px'
+  )
+  const keyInput = page.getByTestId(TEST_IDS.secrets.keyInput).first()
+  const keyGroup = keyInput.locator('..')
+  await expect(keyGroup).toHaveCSS('height', '28px')
+  await expect(keyGroup).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  await expect(keyGroup).not.toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)')
+  await expect(keyInput).toHaveCSS('text-align', 'right')
+  await keyInput.focus()
+  await expect(keyInput).toBeFocused()
+  await expect(keyGroup).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  await keyInput.blur()
+  const baseUrl = page.locator('input[name="providers.openaiBaseUrl"]')
+  await expect(baseUrl).toHaveCSS('height', '28px')
+  await expect(baseUrl).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  await expect(baseUrl).toHaveCSS('text-align', 'right')
+  await baseUrl.focus()
+  await expect(baseUrl).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  await baseUrl.blur()
+  await expect(
+    page.getByTestId(TEST_IDS.providerModels.refreshButton)
+  ).toHaveCSS('height', '28px')
+
+  await page.setViewportSize({ width: 800, height: 820 })
+  await expect(keyInput).toHaveCSS('text-align', 'start')
+  await page.getByRole('tab', { name: 'Azure', exact: true }).click()
+  await expect(
+    page.getByTestId(TEST_IDS.secrets.keyInput).first()
+  ).toHaveAttribute('placeholder', 'No key saved')
+})
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`settings single-line values use inline fields in ${theme} mode`, async ({
+    page
+  }) => {
+    await page.emulateMedia({ colorScheme: theme })
+    await page.setViewportSize({ width: 1280, height: 820 })
+    const fieldFill =
+      theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(25, 25, 26)'
+    for (const [tab, fields] of [
+      [
+        's3',
+        [
+          's3-endpoint-input',
+          's3-region-input',
+          's3-bucket-input',
+          's3-accessKeyId-input',
+          's3-secretAccessKey-input'
+        ]
+      ],
+      ['knowledge-base', ['knowledge-base-url', 'knowledge-base-api-key']],
+      ['personality', ['personality-nickname', 'personality-occupation']],
+      ['builtin-tools', ['brave-search-api-key', 'google-search-api-key-input']]
+    ] as const) {
+      await page.goto(`/__test/settings?settings-search&tab=${tab}&locale=en`)
+      if (tab === 's3') {
+        await expect(page.locator('main')).toHaveCSS(
+          'background-color',
+          theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(30, 30, 32)'
+        )
+        await expect(page.locator('main [data-slot="card"]').first()).toHaveCSS(
+          'background-color',
+          theme === 'light' ? 'rgb(245, 245, 245)' : 'rgb(39, 39, 41)'
+        )
+      }
+      for (const id of fields) {
+        const input = page.locator(`#${id}`)
+        const row = input.locator('xpath=ancestor::*[@data-settings-row][1]')
+        const field = row
+          .locator('[data-slot="input-group"], [data-slot="input"]')
+          .first()
+        await expect(input).toBeVisible()
+        await expect(row).toHaveCSS('flex-direction', 'row')
+        await expect(input).toHaveCSS('text-align', 'right')
+        await expect(field).toHaveCSS('background-color', fieldFill)
+        await expect(field).not.toHaveCSS(
+          'border-top-color',
+          'rgba(0, 0, 0, 0)'
+        )
+        const restingBorder = await field.evaluate(
+          (element) => getComputedStyle(element).borderTopColor
+        )
+        const restingShadow = await field.evaluate(
+          (element) => getComputedStyle(element).boxShadow
+        )
+        await input.hover()
+        await expect(field).toHaveCSS('border-top-color', restingBorder)
+        await input.click()
+        await page.mouse.move(0, 0)
+        await expect(input).toBeFocused()
+        await expect(field).toHaveCSS('background-color', fieldFill)
+        await expect(field).not.toHaveCSS('box-shadow', restingShadow)
+        await expect(field).not.toHaveCSS('border-top-color', restingBorder)
+        await input.blur()
+        await expect(field).toHaveCSS('border-top-color', restingBorder)
+        await expect(field).toHaveCSS('box-shadow', restingShadow)
+        await expect(field).toHaveCSS('background-color', fieldFill)
+      }
+    }
+    await page.setViewportSize({ width: 800, height: 820 })
+    await page.goto('/__test/settings?settings-search&tab=s3&locale=en')
+    const endpoint = page.locator('#s3-endpoint-input')
+    await expect(endpoint).toHaveCSS('text-align', 'start')
+    await expect(endpoint).toHaveCSS('background-color', fieldFill)
+  })
+}
+
+for (const theme of ['light', 'dark']) {
+  test(`provider in-use dot follows tab contrast in ${theme} mode`, async ({
+    page
+  }) => {
+    await page.addInitScript(
+      (value) => localStorage.setItem('vite-ui-theme', value),
+      theme
+    )
+    await page.route('**/api/v1/settings', (route) =>
+      route.fulfill({
+        json: {
+          language: 'en',
+          colorTone: 'blue',
+          providerConfig: { provider: AiProviders.OpenAiGpt, model: 'gpt-4o' }
+        }
+      })
+    )
+    await page.goto(
+      '/__test/settings?settings-search&tab=ai-providers&locale=en'
+    )
+    const openai = page.getByRole('tab', { name: 'OpenAI In use' })
+    const dot = openai.locator('[title="In use"]')
+    await expect(openai).toHaveAttribute('aria-selected', 'true')
+    await page.evaluate(() => {
+      document.documentElement.dataset.tone = 'blue'
+    })
+    await expect(dot).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+    await page.getByRole('tab', { name: 'Azure', exact: true }).click()
+    await expect(openai).toHaveAttribute('aria-selected', 'false')
+    await expect(dot).toHaveCSS(
+      'background-color',
+      theme === 'light' ? 'rgb(0, 88, 189)' : 'rgb(130, 188, 255)'
+    )
+    await openai.click()
+    await expect(dot).toHaveCSS('background-color', 'rgb(255, 255, 255)')
   })
 }

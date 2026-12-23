@@ -29,7 +29,10 @@ function displayedColors(locator: Locator) {
         ).join('')
       )
     }
+    const tone = element.ownerDocument.documentElement.dataset.tone ?? 'neutral'
     return {
+      toneFill: srgb(style.getPropertyValue(`--tone-${tone}`).trim()),
+      swatchFill: srgb(style.getPropertyValue(`--tone-swatch-${tone}`).trim()),
       fill: srgb(style.backgroundColor),
       ink: srgb(style.color),
       canvas: srgb(style.getPropertyValue('--background').trim()),
@@ -115,10 +118,12 @@ for (const theme of ['light', 'dark']) {
       await draft.clear()
       expect(await surfaces()).toEqual(baseline)
       expect(await sidebarPalette()).toEqual(neutralSidebar)
-      const swatchFill = (await displayedColors(swatch)).fill
+      await expect(swatch).toHaveAttribute('aria-pressed', 'true')
+      const swatchColors = await displayedColors(swatch)
+      expect(swatchColors.fill).toBe(swatchColors.swatchFill)
       await expect
         .poll(async () => (await displayedColors(primary)).fill)
-        .toBe(swatchFill)
+        .toBe(swatchColors.toneFill)
       const action = await displayedColors(primary)
       expect(contrastOf(action.ink, action.fill)).toBeGreaterThanOrEqual(4.5)
       await primary.hover()

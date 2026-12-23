@@ -12,7 +12,7 @@ function ItemGroup({ className, ...props }: React.ComponentProps<'div'>) {
       role="list"
       data-slot="item-group"
       className={cn(
-        'group/item-group flex w-full flex-col gap-4 has-data-[size=sm]:gap-2.5 has-data-[size=xs]:gap-2',
+        'group/item-group flex w-full flex-col gap-4 has-data-[size=sm]:gap-2 has-data-[size=xs]:gap-2',
         className
       )}
       {...props}
@@ -35,18 +35,18 @@ function ItemSeparator({
 }
 
 const itemVariants = cva(
-  'group/item flex w-full flex-wrap items-center rounded-lg border text-sm transition-colors duration-100 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [a]:transition-colors [a]:hover:bg-muted',
+  'group/item flex w-full flex-wrap items-center rounded-xl border text-sm transition-colors duration-100 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/35 [a]:transition-colors [a]:hover:bg-control/60',
   {
     variants: {
       variant: {
         default: 'border-transparent',
         outline: 'border-border',
-        muted: 'border-transparent bg-muted/50'
+        muted: 'border-transparent bg-control/50'
       },
       size: {
-        default: 'gap-2.5 px-3 py-2.5',
-        sm: 'gap-2.5 px-3 py-2.5',
-        xs: 'gap-2 px-2.5 py-2 in-data-[slot=dropdown-menu-content]:p-0'
+        default: 'gap-2 px-4 py-4',
+        sm: 'gap-2 px-4 py-2',
+        xs: 'gap-2 px-2 py-2 in-data-[slot=dropdown-menu-content]:p-0'
       }
     },
     defaultVariants: {
@@ -88,7 +88,7 @@ const itemMediaVariants = cva(
         default: 'bg-transparent',
         icon: "[&_svg:not([class*='size-'])]:size-4",
         image:
-          'size-10 overflow-hidden rounded-sm group-data-[size=sm]/item:size-8 group-data-[size=xs]/item:size-6 [&_img]:size-full [&_img]:object-cover'
+          'size-10 overflow-hidden rounded-lg group-data-[size=sm]/item:size-8 group-data-[size=xs]/item:size-6 [&_img]:size-full [&_img]:object-cover'
       }
     },
     defaultVariants: {

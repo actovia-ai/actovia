@@ -25,15 +25,15 @@ export function UpdatePanel({ payload, autoUpdate }: UpdatePanelProps) {
 
   if (state === 'idle') {
     return (
-      <div className="flex items-center justify-between rounded-lg px-4 py-3">
+      <div className="flex items-center justify-between gap-4 rounded-lg px-4 py-3">
         <span className="text-muted-foreground text-sm">
           {t('settings:about.update.checkPrompt')}
         </span>
-        <Button variant="outline" size="sm" onClick={() => updaterCheck()}>
+        <Button variant="secondary" onClick={() => updaterCheck()}>
           <HugeiconsIcon
             icon={RefreshIcon}
 
-            className="mr-1.5 size-3.5"
+            className="size-4"
             data-icon
           />
           {t('settings:about.update.checkButton')}
@@ -44,7 +44,7 @@ export function UpdatePanel({ payload, autoUpdate }: UpdatePanelProps) {
 
   if (state === 'checking') {
     return (
-      <div className="flex items-center gap-3 rounded-lg px-4 py-3">
+      <div className="flex items-center gap-2 rounded-lg px-4 py-3">
         <HugeiconsIcon
           icon={Loading03Icon}
 
@@ -59,20 +59,20 @@ export function UpdatePanel({ payload, autoUpdate }: UpdatePanelProps) {
 
   if (state === 'up-to-date') {
     return (
-      <div className="flex items-center justify-between rounded-lg px-4 py-3">
-        <div className="flex items-center gap-3">
+      <div className="flex items-center justify-between gap-4 rounded-lg px-4 py-3">
+        <div className="flex items-center gap-2">
           <HugeiconsIcon
             icon={CheckmarkCircle02Icon}
 
-            className="size-4 text-green-500"
+            className="text-success size-4"
           />
           <span className="text-sm">{t('settings:about.update.upToDate')}</span>
         </div>
-        <Button variant="ghost" size="sm" onClick={() => updaterCheck()}>
+        <Button variant="ghost" onClick={() => updaterCheck()}>
           <HugeiconsIcon
             icon={RefreshIcon}
 
-            className="mr-1.5 size-3.5"
+            className="size-4"
             data-icon
           />
           {t('settings:about.update.checkAgain')}
@@ -87,7 +87,7 @@ export function UpdatePanel({ payload, autoUpdate }: UpdatePanelProps) {
     const manual = mode === 'manual'
     return (
       <div className="flex items-center justify-between gap-4 rounded-lg px-4 py-3">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <HugeiconsIcon
             icon={ZapIcon}
 
@@ -112,15 +112,11 @@ export function UpdatePanel({ payload, autoUpdate }: UpdatePanelProps) {
           </div>
         </div>
         {(manual || !autoUpdate) && (
-          <Button
-            size="sm"
-            className="shrink-0"
-            onClick={() => updaterDownload()}
-          >
+          <Button className="shrink-0" onClick={() => updaterDownload()}>
             <HugeiconsIcon
               icon={DownloadIcon}
 
-              className="mr-1.5 size-3.5"
+              className="size-4"
               data-icon
             />
             {manual
@@ -136,7 +132,7 @@ export function UpdatePanel({ payload, autoUpdate }: UpdatePanelProps) {
     return (
       <div className="flex flex-col gap-2 rounded-lg px-4 py-3">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <HugeiconsIcon
               icon={DownloadIcon}
 
@@ -162,12 +158,12 @@ export function UpdatePanel({ payload, autoUpdate }: UpdatePanelProps) {
 
   if (state === 'ready') {
     return (
-      <div className="flex items-center justify-between rounded-lg px-4 py-3">
-        <div className="flex items-center gap-3">
+      <div className="flex items-center justify-between gap-4 rounded-lg px-4 py-3">
+        <div className="flex items-center gap-2">
           <HugeiconsIcon
             icon={CheckmarkCircle02Icon}
 
-            className="size-4 text-green-500"
+            className="text-success size-4"
           />
           <div className="flex flex-col">
             <span className="text-sm font-medium">
@@ -178,7 +174,7 @@ export function UpdatePanel({ payload, autoUpdate }: UpdatePanelProps) {
             </span>
           </div>
         </div>
-        <Button size="sm" onClick={() => updaterInstall()}>
+        <Button onClick={() => updaterInstall()}>
           {t('settings:about.update.restartAndInstall')}
         </Button>
       </div>
@@ -187,8 +183,8 @@ export function UpdatePanel({ payload, autoUpdate }: UpdatePanelProps) {
 
   if (state === 'error') {
     return (
-      <div className="flex items-center justify-between rounded-lg px-4 py-3">
-        <div className="flex items-center gap-3">
+      <div className="flex items-center justify-between gap-4 rounded-lg px-4 py-3">
+        <div className="flex items-center gap-2">
           <HugeiconsIcon
             icon={AlertCircleIcon}
 
@@ -205,11 +201,11 @@ export function UpdatePanel({ payload, autoUpdate }: UpdatePanelProps) {
             )}
           </div>
         </div>
-        <Button variant="outline" size="sm" onClick={() => updaterCheck()}>
+        <Button variant="secondary" onClick={() => updaterCheck()}>
           <HugeiconsIcon
             icon={RefreshIcon}
 
-            className="mr-1.5 size-3.5"
+            className="size-4"
             data-icon
           />
           {t('action.retry')}

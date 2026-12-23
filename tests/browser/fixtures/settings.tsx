@@ -11,6 +11,7 @@ import { useForm } from 'react-hook-form'
 import { I18nextProvider } from 'react-i18next'
 import { BrowserRouter, MemoryRouter, Route, Routes } from 'react-router'
 
+import { AppsDialog } from '@/components/app/apps-dialog'
 import { ThemeProvider } from '@/components/app/theme-provider'
 import { ArtifactCard } from '@/components/calling-tools/artifact/artifact-card'
 import { MapItineraryCard } from '@/components/calling-tools/map-itinerary/itinerary-card'
@@ -101,6 +102,15 @@ function ChatDeletionExample() {
         Delete trip chat
       </Button>
       <ChatDeletionConfirmationDialog />
+    </main>
+  )
+}
+
+function AppsDialogExample() {
+  const [open, setOpen] = useState(true)
+  return (
+    <main className="bg-background h-screen">
+      <AppsDialog open={open} onOpenChange={setOpen} />
     </main>
   )
 }
@@ -410,6 +420,10 @@ void i18nReady.then(() =>
             <BrowserRouter>
               <SettingsLayout />
             </BrowserRouter>
+          ) : new URLSearchParams(location.search).has('apps-dialog') ? (
+            <MemoryRouter>
+              <AppsDialogExample />
+            </MemoryRouter>
           ) : location.search.includes('color-tone') ? (
             <ColorToneExample />
           ) : (

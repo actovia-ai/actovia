@@ -4,8 +4,8 @@
 
 @theme {
   --font-sans:
-    ui-sans-serif, -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI',
-    Helvetica, sans-serif;
+    -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', system-ui,
+    ui-sans-serif, Helvetica, sans-serif;
 }
 
 @custom-variant dark (&:is(.dark *));
@@ -64,8 +64,17 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-warning: var(--warning);
+  --color-success: var(--success);
   --color-border: var(--border);
+  --color-separator: var(--separator);
   --color-input: var(--input);
+  --color-field: var(--field);
+  --color-control: var(--control);
+  --color-control-hover: var(--control-hover);
+  --color-switch-track: var(--switch-track);
+  --color-settings-canvas: var(--settings-canvas);
+  --shadow-floating: var(--floating-shadow);
+  --shadow-hud: var(--hud-shadow);
   --color-ring: var(--ring);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -104,6 +113,9 @@
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
+/* Layout spacing uses an 8px grid (spacing-2, -4, -6, -8). Compact
+ * controls use 4px half-steps and optical insets where needed. */
+
 /* The compact UI scale, with 14px controls (`text-sm`):
  * 2xs 11 — the floor: badges, counters, keyboard hints, uppercase labels
  * xs  12 — captions and meta under the body
@@ -137,21 +149,21 @@
     var(--diff-removed) 11%,
     transparent
   );
-  /* shadcn's neutral, as the generator writes it. */
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
+  /* Neutral, layered surfaces for the desktop interface. */
+  --background: #ffffff;
+  --foreground: #1d1d1f;
+  --card: #ffffff;
+  --card-foreground: #1d1d1f;
+  --popover: #fafafc;
+  --popover-foreground: #1d1d1f;
+  --primary: #38383d;
   --primary-foreground: oklch(0.985 0 0);
   --primary-hover: color-mix(in oklab, var(--primary) 85%, var(--background));
-  --primary-ink: oklch(0.205 0 0);
-  --selected: oklch(0.97 0 0);
+  --primary-ink: #38383d;
+  --selected: #dcdce2;
   --search-hit-background: color-mix(in oklab, var(--primary) 28%, transparent);
   /* The user's message. */
-  --bubble: oklch(0.97 0 0);
+  --bubble: #f0f0f3;
   --bubble-foreground: var(--foreground);
   --bubble-muted-foreground: color-mix(
     in oklab,
@@ -160,43 +172,83 @@
   );
   /* Neutral's dot in Settings → Color tone: a tone's block overrides
      --primary, so the picker cannot read neutral's from there. */
-  --tone-neutral: oklch(0.205 0 0);
-  --tone-emerald: oklch(0.508 0.118 165.612);
-  --tone-blue: oklch(0.488 0.243 264.376);
-  --tone-violet: oklch(0.491 0.27 292.581);
-  --tone-rose: oklch(0.514 0.222 16.935);
-  --tone-pink: oklch(0.52 0.14 345);
-  --tone-orange: oklch(0.553 0.195 38.402);
-  --tone-yellow: oklch(0.554 0.135 66.442);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --tone-neutral: #38383d;
+  --tone-emerald: #1f7735;
+  --tone-blue: #0064e1;
+  --tone-violet: #9229a9;
+  --tone-rose: #c42b2e;
+  --tone-pink: #be397c;
+  --tone-orange: #995518;
+  --tone-yellow: #7d6400;
+  --secondary: #ededf0;
+  --secondary-foreground: #1d1d1f;
+  --muted: #f0f0f3;
+  --muted-foreground: #68686e;
   /* Code and all other structural surfaces stay neutral in every tone. */
-  --code: oklch(0.97 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
+  --code: #f0f0f3;
+  --accent: #e9e9ee;
+  --accent-foreground: #1d1d1f;
+  --destructive: #bd303b;
   /* Heads-up, not failure: the context ring past LCM's compaction mark
      (ISSUE-235). Only :root and .dark set it. */
-  --warning: oklch(0.666 0.179 58.318);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --warning: #986112;
+  --border: #e0e0e5;
+  --separator: #0000000d;
+  --input: #d6d6dc;
+  --ring: #8e8e93;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
+  /* CupertinoUI control and surface geometry. The general radius scale stays
+     available to the chat layout and content cards. */
+  --control-radius: 6px;
+  --control-height-xs: 24px;
+  --control-height-sm: 28px;
+  --control-height: 32px;
+  --control-height-lg: 36px;
+  --button-height-xs: var(--control-height-xs);
+  --button-height-sm: var(--control-height-sm);
+  --button-height: var(--control-height);
+  --button-height-lg: var(--control-height-lg);
+  --text-field-height: var(--control-height);
+  --control-text-size: 14px;
+  --control-button-padding: 8px;
+  --outline-button-fill: transparent;
+  --outline-button-border: var(--input);
+  --segment-padding: 2px;
+  --menu-radius: 13px;
+  --group-radius: 12px;
+  --popover-radius: 20px;
+  --window-radius: 16px;
+  --alert-radius: 34px;
+  --sidebar: #ededf0;
+  --sidebar-foreground: #1d1d1f;
+  --sidebar-primary: #38383d;
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar-accent: #e2e2e7;
+  --sidebar-accent-foreground: #1d1d1f;
+  --sidebar-border: #e0e0e5;
+  --sidebar-ring: #8e8e93;
+  --field: #fafafc;
+  --control: #e9e9ee;
+  --control-hover: #dedee4;
+  --switch-track: #d5d5db;
+  --settings-canvas: #ffffff;
+  --floating-shadow: 0 8px 32px #00000020, 0 2px 6px #0000000a;
+  --hud-shadow: 0 0 0 0.5px #00000020, 0 2px 8px #00000026;
+  --success: #177447;
+  /* Accent picker colours retain the system hue; action fills meet text contrast. */
+  --tone-swatch-neutral: #8e8e93;
+  --tone-swatch-emerald: #34c759;
+  --tone-swatch-blue: #0088ff;
+  --tone-swatch-violet: #cb30e0;
+  --tone-swatch-rose: #ff383c;
+  --tone-swatch-pink: #f34b9b;
+  --tone-swatch-orange: #ff8d28;
+  --tone-swatch-yellow: #ffcc00;
 }
 
 @media (width >= 90rem) {
@@ -207,120 +259,199 @@
 
 .dark {
   --diff-added: oklch(0.76 0.16 155);
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-ink: oklch(0.922 0 0);
-  --selected: oklch(0.269 0 0);
+  --background: #1c1c1e;
+  --foreground: #f5f5f7;
+  --card: #272729;
+  --card-foreground: #f5f5f7;
+  --popover: #303032;
+  --popover-foreground: #f5f5f7;
+  --primary: #dedee4;
+  --primary-ink: #dedee4;
+  --selected: #3b3b3e;
   --primary-foreground: oklch(0.205 0 0);
-  --bubble: oklch(0.269 0 0);
-  --tone-neutral: oklch(0.922 0 0);
-  --tone-emerald: oklch(0.432 0.095 166.913);
-  --tone-blue: oklch(0.424 0.199 265.638);
-  --tone-violet: oklch(0.432 0.232 292.759);
-  --tone-rose: oklch(0.455 0.188 13.697);
-  --tone-pink: oklch(0.52 0.14 345);
-  --tone-orange: oklch(0.47 0.157 37.304);
-  --tone-yellow: oklch(0.476 0.114 61.907);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --code: oklch(0.269 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --warning: oklch(0.769 0.188 70.08);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --bubble: #303034;
+  --tone-neutral: #dedee4;
+  --tone-emerald: #1b7732;
+  --tone-blue: #0b70de;
+  --tone-violet: #a02ab1;
+  --tone-rose: #bf3234;
+  --tone-pink: #b73a7a;
+  --tone-orange: #96561c;
+  --tone-yellow: #786500;
+  --secondary: #36363a;
+  --secondary-foreground: #f5f5f7;
+  --muted: #303034;
+  --muted-foreground: #a1a1a8;
+  --code: #303034;
+  --accent: #36363a;
+  --accent-foreground: #f5f5f7;
+  --destructive: #ff777d;
+  --warning: #edb75f;
+  --border: #ffffff1a;
+  --separator: #ffffff0d;
+  --input: #ffffff26;
+  --ring: #85858b;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --sidebar: #242426;
+  --sidebar-foreground: #f5f5f7;
+  --sidebar-primary: #dedee4;
+  --sidebar-primary-foreground: oklch(0.205 0 0);
+  --sidebar-accent: #38383b;
+  --sidebar-accent-foreground: #f5f5f7;
+  --sidebar-border: #ffffff1a;
+  --sidebar-ring: #85858b;
+  --field: #303032;
+  --control: #3a3a3d;
+  --control-hover: #46464b;
+  --switch-track: #48484c;
+  --settings-canvas: #1e1e20;
+  --floating-shadow: 0 8px 36px #00000070, 0 2px 8px #00000030;
+  --hud-shadow: inset 0 0 0 0.6px #ffffff26, 0 2px 8px #00000033;
+  --success: #75d5a0;
+  /* Accent picker colours retain the system hue; action fills meet text contrast. */
+  --tone-swatch-neutral: #98989d;
+  --tone-swatch-emerald: #30d158;
+  --tone-swatch-blue: #0091ff;
+  --tone-swatch-violet: #db34f2;
+  --tone-swatch-rose: #ff4245;
+  --tone-swatch-pink: #f34b9b;
+  --tone-swatch-orange: #ff9230;
+  --tone-swatch-yellow: #ffd600;
+}
+
+/* The light Settings canvas has a white surface and softly tinted groups. */
+:root:not(.dark) [data-settings-layout] {
+  --card: #f5f5f5;
+}
+
+/* Compact macOS controls within Settings, including its portalled menus and
+ * dialogs. Toolbar and conversation buttons keep their larger hit targets. */
+@media (pointer: fine) {
+  :root:has([data-settings-layout]) {
+    --control-height-xs: 16px;
+    --control-height-sm: 20px;
+    --control-height: 24px;
+    --control-height-lg: 28px;
+    --button-height-xs: 20px;
+    --button-height-sm: 24px;
+    --button-height: 28px;
+    --button-height-lg: 36px;
+    --text-field-height: 28px;
+    --control-text-size: 13px;
+    --control-button-padding: 16px;
+    --outline-button-fill: var(--control);
+    --outline-button-border: transparent;
+    --segment-padding: 0px;
+    --control: rgb(0 0 0 / 8%);
+    --control-hover: rgb(0 0 0 / 16%);
+    --field: #ffffff;
+    --input: rgb(0 0 0 / 10%);
+  }
+
+  :root.dark:has([data-settings-layout]) {
+    --control: rgb(255 255 255 / 8%);
+    --control-hover: rgb(255 255 255 / 16%);
+    --field: #19191a;
+    --input: rgb(255 255 255 / 8%);
+  }
+}
+
+@layer components {
+  /* Hairline dividers between unselected horizontal segments. */
+  [data-slot='tabs'][data-orientation='horizontal']
+    [data-slot='tabs-list'][data-variant='default']
+    > [data-slot='tabs-trigger']
+    + [data-slot='tabs-trigger']::before {
+    position: absolute;
+    inset-inline-start: 0;
+    top: 50%;
+    width: 1px;
+    height: 14px;
+    transform: translateY(-50%);
+    background: var(--muted-foreground);
+    opacity: 0.35;
+    pointer-events: none;
+    content: '';
+  }
+
+  [data-slot='tabs'][data-orientation='horizontal']
+    [data-slot='tabs-list'][data-variant='default']
+    > :is([data-active], [data-active] + [data-slot='tabs-trigger'])::before {
+    opacity: 0;
+  }
 }
 
 /* ── Colour tones (Settings → General → Color tone) ─────────────────────────
- * Action fills use the shadcn Create Nova themes over the neutral base
- * (https://ui.shadcn.com/create). Yellow uses deeper shades of its own ramp
- * so all coloured actions can pair with white text and icons. Primary ink
- * stays legible on unfilled surfaces and also drives selection and focus.
- * Structural surfaces and chart series retain their neutral palettes. */
+ * Swatches follow CupertinoUI's AppKit system colours, with the magenta pink
+ * from the macOS Appearance picker. Action fills have the corresponding hue
+ * and enough contrast for white labels; link ink adapts to each appearance. Structural surfaces,
+ * statuses and chart series retain their own palettes. */
 
 [data-tone='emerald'] {
   --primary: var(--tone-emerald);
-  --primary-ink: oklch(0.432 0.095 166.913);
+  --primary-ink: #17682e;
 }
 
 .dark[data-tone='emerald'] {
-  --primary-ink: oklch(0.696 0.17 162.48);
+  --primary-ink: #70df8c;
 }
 
 [data-tone='blue'] {
   --primary: var(--tone-blue);
-  --primary-ink: oklch(0.424 0.199 265.638);
+  --primary-ink: #0058bd;
 }
 
 .dark[data-tone='blue'] {
-  --primary-ink: oklch(0.707 0.165 254.624);
+  --primary-ink: #82bcff;
 }
 
 [data-tone='violet'] {
   --primary: var(--tone-violet);
-  --primary-ink: oklch(0.432 0.232 292.759);
+  --primary-ink: #822395;
 }
 
 .dark[data-tone='violet'] {
-  --primary-ink: oklch(0.702 0.183 293.541);
+  --primary-ink: #e0a1f8;
 }
 
 [data-tone='rose'] {
   --primary: var(--tone-rose);
-  --primary-ink: oklch(0.455 0.188 13.697);
+  --primary-ink: #ad2025;
 }
 
 .dark[data-tone='rose'] {
-  --primary-ink: oklch(0.712 0.194 13.428);
+  --primary-ink: #ffa29e;
 }
 
 [data-tone='pink'] {
   --primary: var(--tone-pink);
-  --primary-ink: oklch(0.47 0.145 345);
+  --primary-ink: #a32b69;
 }
 
 .dark[data-tone='pink'] {
-  --primary-ink: oklch(0.77 0.15 345);
+  --primary-ink: #ffa4d1;
 }
 
 [data-tone='orange'] {
   --primary: var(--tone-orange);
-  --primary-ink: oklch(0.47 0.157 37.304);
+  --primary-ink: #8d470f;
 }
 
 .dark[data-tone='orange'] {
-  --primary-ink: oklch(0.75 0.183 55.934);
+  --primary-ink: #ffb37b;
 }
 
 [data-tone='yellow'] {
   --primary: var(--tone-yellow);
-  --primary-ink: oklch(0.421 0.095 57.708);
+  --primary-ink: #745907;
 }
 
 .dark[data-tone='yellow'] {
-  --primary-ink: oklch(0.852 0.199 91.936);
+  --primary-ink: #f2cf75;
 }
 
 :root[data-tone]:not([data-tone='neutral']) {
@@ -345,7 +476,8 @@
 }
 
 :root.dark[data-tone]:not([data-tone='neutral']) {
-  --bubble: color-mix(in oklab, var(--primary-ink) 30%, var(--background));
+  --primary-hover: color-mix(in oklab, var(--primary) 94%, var(--background));
+  --bubble: color-mix(in oklab, var(--primary-ink) 22%, var(--background));
   --bubble-foreground: var(--foreground);
   --bubble-muted-foreground: color-mix(
     in oklab,
@@ -384,39 +516,39 @@
 /* The neutral tone's values: `:root`'s and `.dark`'s, above. */
 [data-tone-scope='neutral'] {
   --primary-hover: color-mix(in oklab, var(--primary) 85%, var(--background));
-  --primary: oklch(0.205 0 0);
-  --primary-ink: oklch(0.205 0 0);
-  --selected: oklch(0.97 0 0);
+  --primary: #38383d;
+  --primary-ink: #38383d;
+  --selected: #dcdce2;
   --primary-foreground: oklch(0.985 0 0);
-  --bubble: oklch(0.97 0 0);
+  --bubble: #f0f0f3;
   --bubble-foreground: var(--foreground);
   --bubble-muted-foreground: color-mix(
     in oklab,
     var(--muted-foreground) 72%,
     var(--bubble-foreground)
   );
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --ring: oklch(0.708 0 0);
+  --accent: #e9e9ee;
+  --accent-foreground: #1d1d1f;
+  --ring: #8e8e93;
   --chart-1: oklch(0.87 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary: #38383d;
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar-ring: #8e8e93;
 }
 
 .dark [data-tone-scope='neutral'] {
-  --primary: oklch(0.922 0 0);
-  --primary-ink: oklch(0.922 0 0);
-  --selected: oklch(0.269 0 0);
+  --primary: #dedee4;
+  --primary-ink: #dedee4;
+  --selected: #3b3b3e;
   --primary-foreground: oklch(0.205 0 0);
-  --bubble: oklch(0.269 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --ring: oklch(0.556 0 0);
+  --bubble: #303034;
+  --accent: #36363a;
+  --accent-foreground: #f5f5f7;
+  --ring: #85858b;
   --chart-1: oklch(0.87 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-ring: oklch(0.556 0 0);
+  --sidebar-primary: #dedee4;
+  --sidebar-primary-foreground: oklch(0.205 0 0);
+  --sidebar-ring: #85858b;
 }
 
 [data-tone-scope='tone'] {
@@ -462,6 +594,16 @@
 ::highlight(actovia-search-hit) {
   background-color: var(--search-hit-background);
   color: inherit;
+}
+
+@utility floating-material {
+  background-color: var(--popover);
+  @media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
+    @supports (backdrop-filter: blur(1px)) {
+      background-color: color-mix(in srgb, var(--popover) 92%, transparent);
+      backdrop-filter: blur(20px) saturate(1.2);
+    }
+  }
 }
 
 @layer base {

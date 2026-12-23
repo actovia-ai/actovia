@@ -5,26 +5,19 @@ import {
   ACTOVIA_IPHONE_DOCS
 } from '@actovia/shared/constants/external-urls'
 import { TEST_IDS } from '@actovia/shared/constants/test-ids'
-import {
-  CommandLineIcon,
-  HealthIcon,
-  LinkSquare02Icon,
-  SmartPhone01Icon
-} from '@hugeicons/core-free-icons'
-import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react'
+import { LinkSquare02Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
 import appStoreBadge from '@/assets/images/app-store-badge.svg'
+import cliIllustration from '@/assets/images/apps/cli.webp'
+import healthIllustration from '@/assets/images/apps/health.webp'
+import iphoneIllustration from '@/assets/images/apps/iphone.webp'
 import { SettingsLabel } from '@/components/settings/settings-menu'
 import { CommandLine } from '@/components/skills-market/command-line'
 import { Button } from '@/components/ui/button'
-import {
-  CodeBlock,
-  CodeBlockContent,
-  CodeBlockHeader,
-  CodeBlockTitle
-} from '@/components/ui/code-block'
 import {
   Dialog,
   DialogContent,
@@ -33,10 +26,29 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { SETTINGS_TAB_SLUGS } from '@/hooks/use-settings-tab'
-
-import { OdyMark } from './ody-mark'
+import { cn } from '@/lib/utils'
 
 export const CLI_INSTALL_COMMAND = 'npm i -g @actovia-ai/cli'
+
+const illustrations = {
+  iphone: {
+    src: iphoneIllustration,
+    background:
+      'from-[#edf2ff] to-[#dce8fb] dark:from-[#25364e] dark:to-[#1d293c]'
+  },
+  health: {
+    src: healthIllustration,
+    background:
+      'from-[#fff4ef] to-[#f4dfdb] dark:from-[#49332e] dark:to-[#342522]'
+  },
+  cli: {
+    src: cliIllustration,
+    background:
+      'from-[#eff8f2] to-[#dceee5] dark:from-[#284339] dark:to-[#1c3028]'
+  }
+} as const
+
+type Illustration = keyof typeof illustrations
 
 /**
  * "Actovia everywhere" (ISSUE-237): the rest of the family — the iPhone app,
@@ -52,6 +64,7 @@ export function AppsDialog({
 }) {
   const { t } = useTranslation('chat')
   const navigate = useNavigate()
+  const dialogRef = useRef<HTMLDivElement>(null)
 
   const pairIphone = () => {
     onOpenChange(false)
@@ -61,17 +74,22 @@ export function AppsDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-h-[85dvh] overflow-y-auto sm:max-w-5xl"
+        ref={dialogRef}
+        initialFocus={dialogRef}
+        className="max-h-[85dvh] gap-6 overflow-y-auto p-4 sm:max-w-5xl sm:p-6"
         data-testid={TEST_IDS.chatLayout.appsDialog}
       >
-        <DialogHeader>
-          <DialogTitle>{t('apps.title')}</DialogTitle>
-          <DialogDescription>{t('apps.description')}</DialogDescription>
+        <DialogHeader className="pr-8">
+          <DialogTitle className="text-2xl font-semibold tracking-tight">
+            {t('apps.title')}
+          </DialogTitle>
+          <DialogDescription className="max-w-3xl leading-relaxed">
+            {t('apps.description')}
+          </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <AppRow
+        <div className="grid gap-4 sm:grid-cols-2 min-[56.25rem]:grid-cols-3">
+          <AppCard
             illustration="iphone"
-            icon={SmartPhone01Icon}
             title={t('apps.iphone.title')}
             body={t('apps.iphone.body')}
             href={ACTOVIA_IPHONE_DOCS}
@@ -92,24 +110,22 @@ export function AppsDialog({
             </a>
             <Button
               size="sm"
-              variant="outline"
-              className="h-10 px-3"
+              variant="secondary"
+              className="h-auto min-h-10 max-w-full px-4 py-2 whitespace-normal"
               onClick={pairIphone}
               data-testid={TEST_IDS.chatLayout.appsPairIphone}
             >
               {t('apps.iphone.pair')}
             </Button>
-          </AppRow>
-          <AppRow
+          </AppCard>
+          <AppCard
             illustration="health"
-            icon={HealthIcon}
             title={t('apps.health.title')}
             body={t('apps.health.body')}
             href={ACTOVIA_HEALTH_DOCS}
           />
-          <AppRow
+          <AppCard
             illustration="cli"
-            icon={CommandLineIcon}
             title={t('apps.cli.title')}
             body={t('apps.cli.body')}
             href={ACTOVIA_CLI_DOCS}
@@ -117,166 +133,79 @@ export function AppsDialog({
             <CommandLine
               command={CLI_INSTALL_COMMAND}
               wrap
-              className="w-full"
+              className="bg-muted/50 min-h-10 w-full px-2 text-xs"
             />
-          </AppRow>
+          </AppCard>
         </div>
       </DialogContent>
     </Dialog>
   )
 }
 
-function AppRow({
-  icon,
+function AppCard({
   illustration,
   title,
   body,
   href,
   children
 }: {
-  illustration: 'iphone' | 'health' | 'cli'
-  icon: IconSvgElement
+  illustration: Illustration
   title: string
   body: string
   href: string
   children?: React.ReactNode
 }) {
   const { t } = useTranslation('chat')
+  const { src, background } = illustrations[illustration]
+
   return (
     <article
-      className={`bg-muted/30 flex min-w-0 flex-col overflow-hidden rounded-2xl border ${illustration === 'cli' ? 'sm:col-span-2 lg:col-span-1' : ''}`}
+      className={cn(
+        'bg-card flex min-w-0 flex-col overflow-hidden rounded-2xl border border-foreground/10',
+        illustration === 'cli' &&
+          'sm:col-span-2 sm:flex-row min-[56.25rem]:col-span-1 min-[56.25rem]:flex-col'
+      )}
     >
-      <AppIllustration kind={illustration} />
-      <div className="flex flex-1 flex-col gap-3 p-4">
-        <div className="flex items-center gap-2">
-          <HugeiconsIcon icon={icon} className="text-muted-foreground size-4" />
-          <h3 className="text-base font-semibold">{title}</h3>
-        </div>
-        <p className="text-muted-foreground text-sm leading-relaxed">{body}</p>
-        {children && (
-          <div className="mt-auto flex flex-wrap items-center gap-3 pt-2">
-            {children}
-          </div>
+      <div
+        aria-hidden="true"
+        className={cn(
+          'mx-2 mt-2 flex h-48 items-center justify-center overflow-hidden rounded-[var(--group-radius)] bg-linear-to-br',
+          background,
+          illustration === 'cli' &&
+            'sm:mb-2 sm:w-[45%] sm:shrink-0 min-[56.25rem]:mb-0 min-[56.25rem]:w-auto'
         )}
-        <a
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-primary-ink inline-flex w-fit items-center gap-1 text-xs"
-        >
-          {t('apps.learnMore')}
-          <HugeiconsIcon icon={LinkSquare02Icon} size={12} />
-        </a>
+      >
+        <img
+          src={src}
+          alt=""
+          width={960}
+          height={640}
+          className="size-full object-contain"
+          draggable={false}
+        />
+      </div>
+      <div className="flex flex-1 flex-col gap-4 p-4">
+        <div className="flex flex-col gap-2">
+          <h3 className="text-lg font-semibold tracking-tight">{title}</h3>
+          <p className="text-muted-foreground text-sm leading-relaxed">
+            {body}
+          </p>
+        </div>
+        <div className="mt-auto flex flex-col gap-4">
+          {children && (
+            <div className="flex flex-wrap items-center gap-2">{children}</div>
+          )}
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary-ink focus-visible:ring-ring/50 inline-flex w-fit items-center gap-2 rounded-sm text-sm font-medium transition-opacity outline-none hover:opacity-75 focus-visible:ring-3"
+          >
+            {t('apps.learnMore')}
+            <HugeiconsIcon icon={LinkSquare02Icon} size={14} />
+          </a>
+        </div>
       </div>
     </article>
-  )
-}
-
-/** Original line illustrations: the phone, its Health rings, and the local terminal. */
-function AppIllustration({ kind }: { kind: 'iphone' | 'health' | 'cli' }) {
-  if (kind === 'cli')
-    return (
-      <div
-        aria-hidden
-        className="bg-muted flex h-40 items-end overflow-hidden px-4 pt-5"
-      >
-        <CodeBlock className="w-full rounded-b-none">
-          <CodeBlockHeader>
-            <CodeBlockTitle>actovia</CodeBlockTitle>
-          </CodeBlockHeader>
-          <CodeBlockContent className="min-h-24 px-4 py-3 text-xs">
-            {'$ actovia status\n$ actovia skills list\n$ actovia app check'}
-          </CodeBlockContent>
-        </CodeBlock>
-      </div>
-    )
-  if (kind === 'iphone')
-    return (
-      <div
-        aria-hidden
-        className="bg-muted flex h-40 items-center justify-center"
-      >
-        <OdyMark className="size-24" />
-      </div>
-    )
-  return (
-    <div
-      className="bg-muted flex h-40 items-end justify-center overflow-hidden pt-5"
-      aria-hidden
-    >
-      <svg
-        viewBox="0 0 240 160"
-        className="text-foreground h-full w-full"
-        fill="none"
-      >
-        {
-          <>
-            <rect
-              x="30"
-              y="20"
-              width="180"
-              height="119"
-              rx="16"
-              className="fill-background"
-              stroke="currentColor"
-              strokeOpacity=".12"
-            />
-            <circle
-              cx="91"
-              cy="78"
-              r="34"
-              stroke="#eb4969"
-              strokeOpacity=".15"
-              strokeWidth="8"
-            />
-            <circle
-              cx="91"
-              cy="78"
-              r="34"
-              stroke="#eb4969"
-              strokeWidth="8"
-              strokeDasharray="165 214"
-              strokeLinecap="round"
-              transform="rotate(-90 91 78)"
-            />
-            <circle
-              cx="91"
-              cy="78"
-              r="23"
-              stroke="#85ad30"
-              strokeOpacity=".15"
-              strokeWidth="8"
-            />
-            <circle
-              cx="91"
-              cy="78"
-              r="23"
-              stroke="#85ad30"
-              strokeWidth="8"
-              strokeDasharray="120 145"
-              strokeLinecap="round"
-              transform="rotate(-90 91 78)"
-            />
-            <circle
-              cx="91"
-              cy="78"
-              r="12"
-              stroke="#38a7c0"
-              strokeWidth="8"
-              strokeDasharray="60 76"
-              strokeLinecap="round"
-              transform="rotate(-90 91 78)"
-            />
-            <path
-              d="M145 58h38m-38 11h26m-26 23h38m-38 11h22"
-              stroke="currentColor"
-              strokeOpacity=".35"
-              strokeWidth="3"
-              strokeLinecap="round"
-            />
-          </>
-        }
-      </svg>
-    </div>
   )
 }

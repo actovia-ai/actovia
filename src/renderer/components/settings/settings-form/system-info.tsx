@@ -34,7 +34,7 @@ function ExternalLink({
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-primary-ink inline-flex items-center gap-1 text-sm"
+      className="text-primary-ink inline-flex items-center gap-2 text-sm"
     >
       {children}
       <HugeiconsIcon icon={LinkSquare02Icon} size={12} />
@@ -50,7 +50,7 @@ function ExternalLink({
 function AboutHeader() {
   const { t } = useTranslation('settings')
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex items-center gap-6">
       <img
         src={logoLight}
         alt=""
@@ -63,7 +63,7 @@ function AboutHeader() {
         className="hidden size-16 drop-shadow-sm dark:block"
         draggable={false}
       />
-      <div className="flex flex-col gap-0.5">
+      <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
           <h2 className="text-xl font-semibold tracking-tight">
             {APP_DISPLAY_NAME}

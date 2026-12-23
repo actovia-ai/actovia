@@ -18,7 +18,8 @@ export function GoogleMaps({ form }: { form: UseFormReturnType }) {
             label={t('tools.googleMaps.apiKey.label')}
             description={t('tools.googleMaps.apiKey.description')}
             error={fieldState.error}
-            layout="vertical"
+            controlId="google-search-api-key-input"
+            layout="inline-input"
           >
             <SecretInput
               placeholder={t('tools.googleMaps.apiKey.placeholder')}

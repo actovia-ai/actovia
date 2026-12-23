@@ -1,6 +1,6 @@
 .appearance-switcher {
   display: flex;
-  gap: 12px;
+  gap: 8px;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -65,7 +65,7 @@
     aspect-ratio: 100 / 68;
     overflow: hidden;
     border: 1px solid var(--border);
-    border-radius: 9px;
+    border-radius: 8px;
     outline: 2px solid transparent;
     outline-offset: 2px;
     transition:
@@ -94,7 +94,7 @@
 
   input:focus-visible + label {
     outline: 2px solid var(--foreground);
-    outline-offset: 7px;
+    outline-offset: 8px;
     border-radius: 8px;
   }
 
@@ -105,19 +105,19 @@
   }
 
   .appearance-mini-light {
-    --preview-page: oklch(1 0 0);
-    --preview-sidebar: oklch(0.97 0 0);
-    --preview-border: oklch(0.86 0 0);
-    --preview-line: oklch(0.8 0 0);
-    --preview-bubble: oklch(0.92 0 0);
+    --preview-page: #ffffff;
+    --preview-sidebar: #ededf0;
+    --preview-border: #d6d6dc;
+    --preview-line: #b5b5bd;
+    --preview-bubble: #e9e9ee;
   }
 
   .appearance-mini-dark {
-    --preview-page: oklch(0.145 0 0);
-    --preview-sidebar: oklch(0.205 0 0);
-    --preview-border: oklch(0.36 0 0);
-    --preview-line: oklch(0.46 0 0);
-    --preview-bubble: oklch(0.3 0 0);
+    --preview-page: #1c1c1e;
+    --preview-sidebar: #242426;
+    --preview-border: #48484c;
+    --preview-line: #73737a;
+    --preview-bubble: #3a3a3d;
   }
 
   [data-appearance='system'] .appearance-mini {

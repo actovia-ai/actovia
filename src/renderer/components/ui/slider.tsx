@@ -31,7 +31,7 @@ function Slider<Value extends number | readonly number[]>({
       >
         <SliderPrimitive.Track
           data-slot="slider-track"
-          className="bg-muted relative grow overflow-hidden rounded-full select-none data-horizontal:h-1 data-horizontal:w-full data-vertical:h-full data-vertical:w-1"
+          className="bg-switch-track relative grow overflow-hidden rounded-full select-none data-horizontal:h-1.5 data-horizontal:w-full data-vertical:h-full data-vertical:w-1.5"
         >
           <SliderPrimitive.Indicator
             data-slot="slider-range"
@@ -44,7 +44,7 @@ function Slider<Value extends number | readonly number[]>({
             key={index}
             index={index}
             aria-valuetext={valueText}
-            className="border-ring bg-card dark:bg-foreground has-[:focus-visible]:outline-primary-ink relative block size-3 shrink-0 rounded-full border shadow-xs select-none after:absolute after:-inset-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2"
+            className="border-input has-[:focus-visible]:outline-primary-ink relative block h-4 w-5 shrink-0 rounded-full border bg-white shadow-xs select-none after:absolute after:-inset-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 data-vertical:h-5 data-vertical:w-4"
           />
         ))}
       </SliderPrimitive.Control>

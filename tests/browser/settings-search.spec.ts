@@ -15,6 +15,15 @@ for (const theme of ['light', 'dark'] as const) {
       await page.goto(`/__test/settings?settings-search&tab=${tab}&locale=en`)
       const search = page.getByTestId(testId)
       const group = search.locator('..')
+      const sidebarGroup = page
+        .getByTestId(TEST_IDS.settings.search)
+        .locator('..')
+      await expect(group).toHaveCSS(
+        'background-color',
+        await sidebarGroup.evaluate(
+          (element) => getComputedStyle(element).backgroundColor
+        )
+      )
       const clear = group.getByRole('button', { name: 'Clear search' })
       await expect(clear).toHaveCount(0)
 

@@ -162,8 +162,13 @@ export function Personality({ form }: { form: UseFormReturnType }) {
       </SettingsSection>
 
       <SettingsSection title={t('personality.sections.aboutYou')}>
-        <SettingsRow label={t('personality.nickname.label')} layout="vertical">
+        <SettingsRow
+          label={t('personality.nickname.label')}
+          controlId="personality-nickname"
+          layout="inline-input"
+        >
           <Input
+            id="personality-nickname"
             placeholder={t('personality.nickname.placeholder')}
             value={form.watch('personality.nickname') ?? ''}
             onChange={(e) =>
@@ -174,9 +179,11 @@ export function Personality({ form }: { form: UseFormReturnType }) {
 
         <SettingsRow
           label={t('personality.occupation.label')}
-          layout="vertical"
+          controlId="personality-occupation"
+          layout="inline-input"
         >
           <Input
+            id="personality-occupation"
             placeholder={t('personality.occupation.placeholder')}
             value={form.watch('personality.occupation') ?? ''}
             onChange={(e) =>

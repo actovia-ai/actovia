@@ -1,5 +1,6 @@
 import { Cancel01Icon, SearchIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import { cn } from 'cn'
 import type { ComponentProps, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -61,7 +62,13 @@ export function SearchInput({
   const canClear = !!value && !disabled && !readOnly
 
   return (
-    <InputGroup className={className} focusRing={focusRing}>
+    <InputGroup
+      className={cn(
+        'h-7 rounded-full border-transparent bg-control',
+        className
+      )}
+      focusRing={focusRing}
+    >
       <InputGroupAddon aria-hidden="true">
         <HugeiconsIcon icon={SearchIcon} />
       </InputGroupAddon>

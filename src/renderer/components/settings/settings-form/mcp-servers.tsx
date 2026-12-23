@@ -341,7 +341,7 @@ function ServerCard({
                 </Button>
               )}
               {isAuthorized && !authorizing && (
-                <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                <span className="text-success flex items-center gap-1">
                   <HugeiconsIcon
                     icon={CheckmarkCircle02Icon}
                     className="size-3.5"
@@ -839,7 +839,7 @@ export function McpServers() {
                   {searchLabel}
                 </label>
                 <SearchInput
-                  className="bg-background dark:bg-background h-9"
+                  className="h-9"
                   id={serverSearchId}
                   name="mcp-search"
                   placeholder={searchLabel}

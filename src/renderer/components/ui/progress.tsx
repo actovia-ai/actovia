@@ -13,7 +13,7 @@ function Progress({
     <ProgressPrimitive.Root
       value={value}
       data-slot="progress"
-      className={cn('flex flex-wrap gap-3', className)}
+      className={cn('flex flex-wrap gap-2', className)}
       {...props}
     >
       {children}
@@ -28,7 +28,7 @@ function ProgressTrack({ className, ...props }: ProgressPrimitive.Track.Props) {
   return (
     <ProgressPrimitive.Track
       className={cn(
-        'relative flex h-1 w-full items-center overflow-x-hidden rounded-full bg-muted',
+        'relative flex h-1 w-full items-center overflow-x-hidden rounded-full bg-switch-track',
         className
       )}
       data-slot="progress-track"
@@ -46,7 +46,7 @@ function ProgressIndicator({
     <ProgressPrimitive.Indicator
       data-slot="progress-indicator"
       className={cn(
-        'h-full bg-primary-ink transition-[width] duration-200 ease-out',
+        'h-full rounded-full bg-primary-ink transition-[width] duration-200 ease-out',
         className
       )}
       {...props}

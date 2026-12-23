@@ -71,6 +71,7 @@ export function SecretInput({
           type={masked ? 'text' : 'password'}
           autoComplete="off"
           spellCheck={false}
+          placeholder={props.placeholder ?? t('secrets.input.noneAria')}
           value={value ?? ''}
           data-testid={TEST_IDS.secrets.keyInput}
           data-field={name}

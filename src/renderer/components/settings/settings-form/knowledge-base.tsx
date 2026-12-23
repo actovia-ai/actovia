@@ -434,10 +434,12 @@ export function KnowledgeBase({ form }: { form: UseFormReturnType }) {
             <SettingsRow
               label={t('knowledgeBase:serverUrl.label')}
               description={t('knowledgeBase:serverUrl.description')}
+              controlId="knowledge-base-url"
               error={fieldState.error}
-              layout="vertical"
+              layout="inline-input"
             >
               <AddressInput
+                id="knowledge-base-url"
                 placeholder="http://localhost:9621"
                 {...field}
                 settingsForm={form}
@@ -455,10 +457,15 @@ export function KnowledgeBase({ form }: { form: UseFormReturnType }) {
             <SettingsRow
               label={t('knowledgeBase:apiKey.label')}
               description={t('knowledgeBase:apiKey.description')}
+              controlId="knowledge-base-api-key"
               error={fieldState.error}
-              layout="vertical"
+              layout="inline-input"
             >
-              <SecretInput {...field} value={field.value} />
+              <SecretInput
+                id="knowledge-base-api-key"
+                {...field}
+                value={field.value}
+              />
             </SettingsRow>
           )}
         />

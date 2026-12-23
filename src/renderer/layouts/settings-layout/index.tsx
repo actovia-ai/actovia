@@ -11,11 +11,12 @@ export function SettingsLayout() {
   return (
     // As wide as Chat's sidebar (ISSUE-269); it does not resize.
     <SidebarProvider
+      data-settings-layout=""
       className="h-screen overflow-hidden"
       style={{ '--sidebar-width': SIDEBAR_WIDTH } as CSSProperties}
     >
       <SettingsSidebar />
-      <main className="bg-background flex min-h-0 flex-1 flex-col overflow-hidden">
+      <main className="bg-settings-canvas flex min-h-0 flex-1 flex-col overflow-hidden">
         {/* Frameless-window drag strip in place of a titlebar. */}
         <WindowDragRegion aria-hidden className="h-16 shrink-0" />
         <div className="relative flex-1 overflow-y-auto px-8 pb-10">

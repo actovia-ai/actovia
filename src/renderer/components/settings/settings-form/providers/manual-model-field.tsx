@@ -30,7 +30,7 @@ export function ManualModelField({
             label={label}
             description={description}
             error={fieldState.error}
-            layout="vertical"
+            layout="inline-input"
           >
             <Input
               type="text"

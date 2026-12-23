@@ -236,7 +236,7 @@ export function ModelPicker({
           </Combobox>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             data-testid={TEST_IDS.providerModels.refreshButton}
             disabled={!apiKey || loading}
             onClick={handleRefresh}

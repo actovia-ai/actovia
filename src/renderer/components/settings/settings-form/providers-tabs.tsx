@@ -77,21 +77,25 @@ export function ProvidersTabs({ form }: { form: UseFormReturnType }) {
         <Tabs
           value={tab}
           onValueChange={(value) => setTab(value as ProviderTab)}
-          className="gap-5"
+          className="gap-4"
         >
-          <p className="text-muted-foreground px-1 text-sm">
+          <p className="text-muted-foreground text-ui px-2">
             {t('providers.keys.description')}
           </p>
           <TabsList className="w-full justify-start overflow-x-auto">
             {PROVIDER_TABS.map((tab) => (
-              <TabsTrigger key={tab.value} value={tab.value}>
+              <TabsTrigger
+                key={tab.value}
+                value={tab.value}
+                className="group/provider-tab"
+              >
                 {PROVIDER_LABELS[tab.provider].label}
                 {tab.provider === provider && (
                   <>
                     <span
                       aria-hidden="true"
                       title={t('providers.keys.inUse')}
-                      className="bg-primary-ink size-1.5 shrink-0 rounded-full"
+                      className="bg-primary-ink size-1.5 shrink-0 rounded-full group-data-active/provider-tab:bg-current"
                     />
                     <span className="sr-only">{t('providers.keys.inUse')}</span>
                   </>
@@ -103,7 +107,7 @@ export function ProvidersTabs({ form }: { form: UseFormReturnType }) {
             <TabsContent
               key={value}
               value={value}
-              className="flex flex-col gap-5"
+              className="flex flex-col gap-4"
             >
               <Component form={form} />
             </TabsContent>
