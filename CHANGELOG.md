@@ -1,3 +1,11 @@
+# [2.14.0](https://github.com/actovia-ai/actovia/compare/v2.13.0...v2.14.0) (2026-12-24)
+
+### Features
+
+* improve memory, interactive UI and chat experience ([5fa1183](https://github.com/actovia-ai/actovia/commit/5fa1183aacbc2f59911ff6bc99431272a30ee4cd))
+* **settings:** add a pink color tone ([98ed5e6](https://github.com/actovia-ai/actovia/commit/98ed5e6f61f45784dc78297aff557c9cf313cf72))
+* **ui:** refine desktop appearance and Ody illustrations ([f632d3b](https://github.com/actovia-ai/actovia/commit/f632d3b27c8b7c167b1dabb39a7800d264e34861))
+
 # [2.13.0](https://github.com/actovia-ai/actovia/compare/v2.12.0...v2.13.0) (2026-12-19)
 
 ### Bug Fixes
