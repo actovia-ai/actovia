@@ -147,7 +147,7 @@
     "@electron-forge/maker-squirrel": "^8.1.1",
     "@electron-forge/maker-zip": "^8.1.1",
     "@electron-forge/plugin-auto-unpack-natives": "^8.1.1",
-    "@electron-forge/plugin-base": "8.1.1",
+    "@electron-forge/plugin-base": "8.1.2",
     "@electron-forge/plugin-fuses": "^8.1.1",
     "@electron-forge/plugin-vite": "^8.1.1",
     "@electron-forge/publisher-github": "^8.1.1",
