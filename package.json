@@ -89,7 +89,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/hotkeys": "1.0.0",
     "@tanstack/react-hotkeys": "1.0.0",
-    "@tanstack/react-query": "^5.108.7",
+    "@tanstack/react-query": "^5.108.8",
     "@vscode/ripgrep": "^1.18.0",
     "agent-browser": "0.45.1",
     "agent-desktop": "1.4.1",
