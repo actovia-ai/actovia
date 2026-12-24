@@ -182,7 +182,7 @@
     "framer-motion": "^15.0.3",
     "happy-dom": "^21.0.4",
     "husky": "^9.1.7",
-    "immer": "^11.2.14",
+    "immer": "^11.2.15",
     "jotai": "^3.1.0",
     "katex": "^0.19.1",
     "lint-staged": "^17.7.0",
