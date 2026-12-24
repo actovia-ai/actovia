@@ -79,7 +79,7 @@
     "@jridgewell/trace-mapping": "^0.3.31",
     "@langchain/community": "^1.1.29",
     "@langchain/core": "^1.5.5",
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@peculiar/asn1-schema": "^3.1.0",
     "@peculiar/x509": "^3.1.0",
     "@resvg/resvg-wasm": "2.6.2",
