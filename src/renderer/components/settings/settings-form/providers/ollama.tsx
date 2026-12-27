@@ -26,7 +26,7 @@ export function Ollama({ form }: { form: UseFormReturnType }) {
               label={t('providers.ollama.baseUrl.label')}
               description={t('providers.ollama.baseUrl.description')}
               error={fieldState.error}
-              layout="inline-input"
+              layout="vertical"
             >
               <Input
                 type="text"

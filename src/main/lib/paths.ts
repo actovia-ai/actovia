@@ -40,6 +40,11 @@ export function getSkillsDir(): string {
   return join(getActoviaHome(), 'skills')
 }
 
+/** Shared Agent Skills directory (`~/.agents/skills`), used by `npx skills` and coding agents. */
+export function getAgentsSkillsDir(): string {
+  return join(homedir(), '.agents', 'skills')
+}
+
 /** Philharmonic Group workspace root, one directory per conversation. */
 export function getGroupsDir(): string {
   return join(getActoviaHome(), 'groups')

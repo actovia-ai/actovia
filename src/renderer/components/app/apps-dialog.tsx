@@ -169,7 +169,7 @@ function AppCard({
       <div
         aria-hidden="true"
         className={cn(
-          'mx-2 mt-2 flex h-48 items-center justify-center overflow-hidden rounded-[var(--group-radius)] bg-linear-to-br',
+          'mx-2 mt-2 flex h-48 items-center justify-center overflow-hidden rounded-xl bg-linear-to-br',
           background,
           illustration === 'cli' &&
             'sm:mb-2 sm:w-[45%] sm:shrink-0 min-[56.25rem]:mb-0 min-[56.25rem]:w-auto'

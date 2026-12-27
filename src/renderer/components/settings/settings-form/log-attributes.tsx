@@ -62,7 +62,7 @@ export function LogSection({
     <section className={cn('space-y-1.5', className)}>
       <h3
         data-log-section-label
-        className="text-muted-foreground text-2xs flex items-center gap-1.5 font-medium tracking-wide uppercase"
+        className="text-muted-foreground text-2xs flex items-center gap-1.5 font-medium tracking-wider uppercase"
       >
         {label}
         {count !== undefined && (
@@ -89,7 +89,7 @@ function StackBlock({
     <div data-log-stack={kind} className="space-y-1.5">
       <div
         data-log-stack-label
-        className="text-muted-foreground text-2xs font-medium tracking-wide uppercase"
+        className="text-muted-foreground text-2xs font-medium tracking-wider uppercase"
       >
         {label}
       </div>

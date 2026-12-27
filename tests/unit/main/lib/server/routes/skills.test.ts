@@ -23,10 +23,13 @@ vi.mock('@main/lib/ai/skills/skills-sh-client', async () => {
 })
 
 const store = vi.hoisted(() => ({
+  getAgentsSkillsStatus: vi.fn(),
   installSkill: vi.fn(),
   listInstalledSkills: vi.fn(),
+  mergeAgentsSkills: vi.fn(),
   toggleSkillActive: vi.fn(),
-  uninstallSkill: vi.fn()
+  uninstallSkill: vi.fn(),
+  updateAgentsSkillsConfig: vi.fn()
 }))
 vi.mock('@main/lib/ai/skills/skills-store', () => store)
 
@@ -174,5 +177,61 @@ describe('/api/v1/skills', () => {
     const app = await buildApp()
     const res = await app.request('/api/v1/skills/installed')
     expect(await res.json()).toEqual([{ slug: 'c' }])
+  })
+
+  it('GET /agents-skills, PATCH /agents-skills/config, and POST /agents-skills/merge hit the store', async () => {
+    const status = {
+      agentsDir: '/home/.agents/skills',
+      actoviaDir: '/home/.actovia/skills',
+      detected: true,
+      skills: [],
+      newCount: 1,
+      conflictCount: 0,
+      useDirectly: false,
+      promptDismissed: false
+    }
+    store.getAgentsSkillsStatus.mockResolvedValue(status)
+    store.updateAgentsSkillsConfig.mockResolvedValue({
+      ...status,
+      useDirectly: true
+    })
+    store.mergeAgentsSkills.mockResolvedValue({
+      merged: ['a'],
+      skipped: [],
+      failed: []
+    })
+
+    const app = await buildApp()
+
+    const getRes = await app.request('/api/v1/skills/agents-skills')
+    expect(getRes.status).toBe(200)
+    expect(await getRes.json()).toEqual(status)
+
+    const patchRes = await app.request('/api/v1/skills/agents-skills/config', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ useDirectly: true })
+    })
+    expect(patchRes.status).toBe(200)
+    expect(store.updateAgentsSkillsConfig).toHaveBeenCalledWith({
+      useDirectly: true
+    })
+
+    const badPatch = await app.request('/api/v1/skills/agents-skills/config', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: '{}'
+    })
+    expect(badPatch.status).toBe(400)
+
+    const mergeRes = await app.request('/api/v1/skills/agents-skills/merge', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ conflictStrategy: 'overwrite' })
+    })
+    expect(mergeRes.status).toBe(200)
+    expect(store.mergeAgentsSkills).toHaveBeenCalledWith({
+      conflictStrategy: 'overwrite'
+    })
   })
 })

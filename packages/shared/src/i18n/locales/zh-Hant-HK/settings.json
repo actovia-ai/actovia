@@ -950,7 +950,7 @@
       },
       "freshTailSize": {
         "label": "逐字保留的最近對話",
-        "description": "你最近的多少則訊息（連同各自的完整回答）一律原樣傳送、永不摘要（2–24）。預設：6。"
+        "description": "逐字保留的最近對話輪數上限（2–24）。長對話可能提早摘要較早的輪次，為下一輪留出空間。預設：6。"
       },
       "newMemoryHeading": "新記憶",
       "storedMemoriesHeading": "已儲存的記憶",
@@ -1042,7 +1042,8 @@
       "installedAt": "安裝於 {{date}}",
       "legacy": "舊版",
       "uninstallTitle": "要解除安裝「{{name}}」嗎？",
-      "uninstallDescription": "其檔案會從技能資料夾移除。你可以隨時重新安裝。"
+      "uninstallDescription": "其檔案會從技能資料夾移除。你可以隨時重新安裝。",
+      "fromAgentsDir": ".agents/skills"
     },
     "cli": {
       "title": "偏好終端機？試試 <cli>Actovia CLI</cli>"
@@ -1053,7 +1054,35 @@
       "uninstalledTitle": "已解除安裝「{{name}}」",
       "uninstallFailed": "解除安裝失敗",
       "updateFailed": "無法更新技能",
-      "copied": "已複製指令"
+      "copied": "已複製指令",
+      "mergedTitle_one": "已合併 {{count}} 個技能至 Actovia",
+      "mergedTitle_other": "已合併 {{count}} 個技能至 Actovia",
+      "mergeFailed": "合併失敗"
+    },
+    "agentsDir": {
+      "detectedTitle_one": "偵測到 ~/.agents/skills 中有 {{count}} 個技能",
+      "detectedTitle_other": "偵測到 ~/.agents/skills 中有 {{count}} 個技能",
+      "detectedDescription": "你可以將它們合併至 Actovia，或開啟開關直接使用 {{path}}。",
+      "activeTitle": "正在直接使用 ~/.agents/skills",
+      "activeDescription": "直接從 {{path}} 載入技能。同名時優先使用 Actovia 自身的技能。",
+      "skillCount_one": "{{count}} 個技能",
+      "skillCount_other": "{{count}} 個技能",
+      "newCount": "{{count}} 個新增",
+      "mergeAction": "合併…",
+      "useDirectlyLabel": "直接使用此目錄",
+      "mergeDialog": {
+        "title": "從 ~/.agents/skills 合併技能",
+        "description": "將 {{count}} 個技能從 {{source}} 複製到 {{target}}。",
+        "new": "新增",
+        "exists": "已安裝",
+        "conflictTitle_one": "{{count}} 個技能已在 Actovia 中安裝",
+        "conflictTitle_other": "{{count}} 個技能已在 Actovia 中安裝",
+        "skipExisting": "略過已存在的技能",
+        "overwriteExisting": "覆蓋已存在的技能",
+        "confirm_one": "合併 {{count}} 個技能",
+        "confirm_other": "合併 {{count}} 個技能"
+      },
+      "useDirectlyDescription": "無需複製，直接從此資料夾載入技能。同名時優先使用 Actovia 自身的技能。"
     }
   },
   "toast": {

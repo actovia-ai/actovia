@@ -71,7 +71,12 @@ export const TEST_IDS = {
     activeSwitch: 'skills-market.active-switch',
     auditPanel: 'skills-market.audit-panel',
     cliCommand: 'skills-market.cli-command',
-    copyCommandButton: 'skills-market.copy-command-button'
+    copyCommandButton: 'skills-market.copy-command-button',
+    agentsBanner: 'skills-market.agents-banner',
+    agentsUseDirectlySwitch: 'skills-market.agents-use-directly-switch',
+    agentsMergeButton: 'skills-market.agents-merge-button',
+    agentsDismissButton: 'skills-market.agents-dismiss-button',
+    agentsConfirmMergeButton: 'skills-market.agents-confirm-merge-button'
   },
   chatAudit: {
     buildButton: 'chat-audit.build-button',

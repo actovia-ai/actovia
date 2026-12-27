@@ -12,6 +12,7 @@ import { useInstalledSkills } from '@/hooks/use-installed-skills'
 import { useSkillsInfiniteRegistry } from '@/hooks/use-skills-registry'
 import { useFormat } from '@/lib/format'
 
+import { AgentsSkillsBanner } from './agents-skills-card'
 import { CliQuickStart } from './cli-notice'
 import { CuratedOwners } from './curated'
 import { InstalledSkillsList } from './installed-list'
@@ -93,6 +94,8 @@ export function SkillsMarket() {
           <CliQuickStart />
         </div>
       </div>
+
+      <AgentsSkillsBanner />
 
       <Tabs defaultValue="discover" className="flex flex-col gap-5">
         <TabsList variant="line">

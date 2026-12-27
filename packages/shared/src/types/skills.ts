@@ -18,6 +18,55 @@ export interface InstalledSkill {
    * by the ClawHub-era app or by hand — shown as "Legacy" in the UI.
    */
   source?: string
+  /**
+   * Where the skill is loaded from: `'actovia'` (default, in `~/.actovia/skills`)
+   * or `'agents'` (loaded directly from `~/.agents/skills` when enabled).
+   */
+  origin?: 'actovia' | 'agents'
+}
+
+export interface AgentsSkillSummary {
+  slug: string
+  displayName: string
+  description: string
+  /** Whether `~/.actovia/skills` already has a skill with this slug. */
+  alreadyInActovia: boolean
+}
+
+export interface AgentsSkillsStatus {
+  /** Resolved path to `~/.agents/skills` (using OS-native separators). */
+  agentsDir: string
+  /** Resolved path to `~/.actovia/skills`. */
+  actoviaDir: string
+  /** Whether `~/.agents/skills` exists and holds at least one valid skill. */
+  detected: boolean
+  /** Valid skills discovered under `~/.agents/skills`. */
+  skills: AgentsSkillSummary[]
+  /** Skills in `~/.agents/skills` not yet present in `~/.actovia/skills`. */
+  newCount: number
+  /** Skills in `~/.agents/skills` whose slug already exists in `~/.actovia/skills`. */
+  conflictCount: number
+  /** Whether Actovia loads skills directly from `~/.agents/skills`. */
+  useDirectly: boolean
+  /** Whether the user dismissed the merge/use banner while `useDirectly` is false. */
+  promptDismissed: boolean
+}
+
+export interface MergeAgentsSkillsRequest {
+  conflictStrategy: 'skip' | 'overwrite'
+  /** Optional subset of slugs to merge; omit or empty to merge all. */
+  slugs?: string[]
+}
+
+export interface MergeAgentsSkillsResult {
+  merged: string[]
+  skipped: string[]
+  failed: Array<{ slug: string; error: string }>
+}
+
+export interface AgentsSkillsConfigPatch {
+  useDirectly?: boolean
+  promptDismissed?: boolean
 }
 
 export interface SkillsLockfile {

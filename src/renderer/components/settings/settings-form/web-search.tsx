@@ -70,7 +70,7 @@ export function WebSearch({ form }: { form: UseFormReturnType }) {
             description={t('tools.webSearch.apiKey.description')}
             error={fieldState.error}
             controlId="brave-search-api-key"
-            layout="inline-input"
+            layout="vertical"
           >
             <SecretInput
               id="brave-search-api-key"

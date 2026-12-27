@@ -6,8 +6,8 @@ import type { LcmContextItem } from '../../db/schema'
 import { completeSimple } from '../utils/complete'
 import { digestAll } from './aging'
 import {
-  contextRuns,
   dbMessageToLlmMessage,
+  projectedContextRuns,
   type RunGroup
 } from './context-assembler'
 import { getSummaryPromptForDepth } from './prompts'
@@ -25,14 +25,20 @@ import {
 import { estimateTokens } from './token-counter'
 
 const LEAF_CHUNK_TOKENS = 20_000
-const LEAF_TARGET_MIN = 800
 const LEAF_TARGET_MAX = 1_200
-const CONDENSED_TARGET_MIN = 1_500
 const CONDENSED_TARGET_MAX = 2_000
 const LEAF_MIN_FANOUT = 8
 const CONDENSED_MIN_FANOUT = 4
-const FALLBACK_TRUNCATE_TOKENS = 512
-const FALLBACK_CHARS = FALLBACK_TRUNCATE_TOKENS * 3.5
+
+interface CompactionBudget {
+  targetTokens?: number
+  freshTailTokens?: number
+  onStart?: () => void
+}
+
+function totalTokens(items: LcmContextItem[]): number {
+  return items.reduce((sum, item) => sum + (item.tokenCount ?? 0), 0)
+}
 
 function generateSummaryId(content: string): string {
   const hash = crypto
@@ -58,22 +64,11 @@ async function callLlm(
   apiKey: string,
   systemPrompt: string,
   userContent: string,
-  targetMin: number,
   targetMax: number,
-  attempt: 1 | 2 | 3
+  retry: boolean
 ): Promise<string> {
-  if (attempt === 3) {
-    // Deterministic fallback: truncate to FALLBACK_CHARS
-    const truncated = userContent.slice(0, FALLBACK_CHARS)
-    return (
-      truncated + '\n[LCM fallback summary; truncated for context management]'
-    )
-  }
-
-  const targetNote =
-    attempt === 1
-      ? `Target length: ${targetMin}–${targetMax} tokens.`
-      : `Be aggressive. Target length: ${Math.min(640, Math.floor(targetMax * 0.2))} tokens max.`
+  const limit = retry ? Math.max(1, Math.floor(targetMax * 0.7)) : targetMax
+  const targetNote = `Use at most ${limit} tokens. Keep only the details the next turn needs and references for retrieving the rest.`
 
   const result = await completeSimple(
     model,
@@ -87,7 +82,13 @@ async function callLlm(
         }
       ]
     },
-    { apiKey }
+    {
+      apiKey,
+      maxTokens: Math.min(
+        model.maxTokens || 4096,
+        Math.max(1024, targetMax * 3)
+      )
+    }
   )
 
   const text = result.content
@@ -104,41 +105,67 @@ async function summarizeWithFallback(
   apiKey: string,
   systemPrompt: string,
   userContent: string,
-  targetMin: number,
   targetMax: number
-): Promise<string> {
-  for (const attempt of [1, 2, 3] as const) {
+): Promise<string | null> {
+  if (targetMax < 1) return null
+  let shortest: string | null = null
+  for (const retry of [false, true]) {
     const text = await callLlm(
       model,
       apiKey,
       systemPrompt,
       userContent,
-      targetMin,
       targetMax,
-      attempt
+      retry
     )
-    if (text.length > 0) return text
+    if (text && estimateTokens(text) <= targetMax) return text
+    if (text && (shortest === null || text.length < shortest.length))
+      shortest = text
   }
-  // Should never reach here due to attempt=3 deterministic fallback
-  return userContent.slice(0, FALLBACK_CHARS)
+  // A provider may return no text or ignore the requested size. Bound the
+  // excerpt too, with the original messages linked for recall.
+  const marker = '\n[Excerpt; retrieve the full context with recall]'
+  if (estimateTokens(marker) >= targetMax) return null
+  const source = shortest ?? userContent
+  let end = Math.min(
+    source.length,
+    Math.floor((targetMax - estimateTokens(marker)) * 3.5)
+  )
+  if (end < source.length && /[\uD800-\uDBFF]/u.test(source[end - 1])) end--
+  return source.slice(0, end).trimEnd() + marker
 }
 
 /**
- * The runs before the fresh tail — the last `freshTailRuns` runs are never
- * compacted. Runs the model does not see (`contextRuns`: a regenerate
+ * The runs before the fresh tail. Keep the newest answer whole, and keep
+ * earlier runs verbatim while both the run limit and the token budget allow.
+ * Runs the model does not see (a regenerate
  * group's folded and hidden attempts) are not among them, so such an answer
  * never reaches a summary; the span a summary replaces takes their context
  * items with it.
  */
 async function compactableRuns(
   items: LcmContextItem[],
-  freshTailRuns: number
+  freshTailRuns: number,
+  budget: CompactionBudget
 ): Promise<RunGroup[]> {
   const rows = await getMessagesByIds(
     items.filter((i) => i.kind === 'message').map((i) => i.refId)
   )
-  const runs = contextRuns(items, rows)
-  return runs.slice(0, Math.max(0, runs.length - freshTailRuns))
+  const runs = projectedContextRuns(items, rows)
+  if (
+    runs.reduce((sum, run) => sum + totalTokens(run.items), 0) <=
+    (budget.targetTokens ?? -1)
+  )
+    return []
+  let tail = runs.length
+  let remaining = budget.freshTailTokens ?? Infinity
+  while (tail > 0 && runs.length - tail < freshTailRuns) {
+    const tokens = totalTokens(runs[tail - 1].items)
+    if (tail < runs.length && tokens > remaining) break
+    remaining -= tokens
+    tail--
+  }
+  return runs.slice(0, tail)
 }
 
 /**
@@ -149,10 +176,11 @@ export async function runLeafPass(
   chatId: string,
   model: Model<string>,
   apiKey: string,
-  freshTailRuns: number
+  freshTailRuns: number,
+  budget: CompactionBudget = {}
 ): Promise<boolean> {
   const items = await getContextItems(chatId)
-  const runs = await compactableRuns(items, freshTailRuns)
+  const runs = await compactableRuns(items, freshTailRuns, budget)
 
   // Accumulate whole runs up to LEAF_CHUNK_TOKENS: a run is summarized whole
   // or kept whole, never split. The chunk is one contiguous span of message
@@ -182,7 +210,8 @@ export async function runLeafPass(
     chunkTokens += runTokens
   }
 
-  if (chunkItems.length === 0) return false
+  const summaryLimit = Math.min(LEAF_TARGET_MAX, Math.floor(chunkTokens * 0.3))
+  if (chunkItems.length === 0 || summaryLimit < 1) return false
 
   // Build conversation text. Tool output goes in as its digest (`aging.ts`):
   // a search dump is not paid for a second time, and sources stay cited by
@@ -193,6 +222,7 @@ export async function runLeafPass(
     if (msg) rows.push(msg)
   }
   const digested = digestAll(rows.map(dbMessageToLlmMessage))
+  if (digested.length === 0) return false
   const chunkMessages = rows.map((msg, i) => ({
     role: msg.role,
     text: extractText(digested[i].content),
@@ -208,14 +238,15 @@ export async function runLeafPass(
   const previousContext = prevSummary?.content ?? ''
 
   const systemPrompt = getSummaryPromptForDepth(0, previousContext)
+  budget.onStart?.()
   const summaryText = await summarizeWithFallback(
     model,
     apiKey,
     systemPrompt,
     userContent,
-    LEAF_TARGET_MIN,
-    LEAF_TARGET_MAX
+    summaryLimit
   )
+  if (!summaryText) return false
 
   const summaryId = generateSummaryId(summaryText)
   const tokenCount = estimateTokens(summaryText)
@@ -261,12 +292,13 @@ export async function runCondensedPass(
   chatId: string,
   model: Model<string>,
   apiKey: string,
-  freshTailRuns: number
+  freshTailRuns: number,
+  budget: CompactionBudget = {}
 ): Promise<boolean> {
   const items = await getContextItems(chatId)
-  const compactable = (await compactableRuns(items, freshTailRuns)).flatMap(
-    (run) => run.items
-  )
+  const compactable = (
+    await compactableRuns(items, freshTailRuns, budget)
+  ).flatMap((run) => run.items)
 
   // Find contiguous groups of same-depth summaries
   let groupDepth = -1
@@ -276,11 +308,24 @@ export async function runCondensedPass(
 
   const flush = async () => {
     if (groupIds.length === 0) return
-    const minFanout = groupDepth === 0 ? LEAF_MIN_FANOUT : CONDENSED_MIN_FANOUT
+    const minFanout =
+      budget.targetTokens === undefined
+        ? groupDepth === 0
+          ? LEAF_MIN_FANOUT
+          : CONDENSED_MIN_FANOUT
+        : 2
     if (groupIds.length < minFanout) return
 
     const parentSummaries = await getSummariesByIds(groupIds)
     if (parentSummaries.length === 0) return
+    const summaryLimit = Math.min(
+      CONDENSED_TARGET_MAX,
+      Math.floor(
+        parentSummaries.reduce((sum, parent) => sum + parent.tokenCount, 0) *
+          0.45
+      )
+    )
+    if (summaryLimit < 1) return
 
     const userContent = parentSummaries
       .map(
@@ -291,14 +336,15 @@ export async function runCondensedPass(
 
     const targetDepth = groupDepth + 1
     const systemPrompt = getSummaryPromptForDepth(targetDepth)
+    budget.onStart?.()
     const summaryText = await summarizeWithFallback(
       model,
       apiKey,
       systemPrompt,
       userContent,
-      CONDENSED_TARGET_MIN,
-      CONDENSED_TARGET_MAX
+      summaryLimit
     )
+    if (!summaryText) return
 
     const summaryId = generateSummaryId(summaryText)
     const tokenCount = estimateTokens(summaryText)
@@ -372,10 +418,17 @@ export async function runFullCompaction(
   model: Model<string>,
   apiKey: string,
   freshTailRuns: number,
-  maxRounds = 10
+  budget: CompactionBudget = {}
 ): Promise<void> {
+  const maxRounds = 10
   for (let round = 0; round < maxRounds; round++) {
-    const leafDone = await runLeafPass(chatId, model, apiKey, freshTailRuns)
+    const leafDone = await runLeafPass(
+      chatId,
+      model,
+      apiKey,
+      freshTailRuns,
+      budget
+    )
     if (!leafDone) break
   }
   for (let round = 0; round < maxRounds; round++) {
@@ -383,7 +436,8 @@ export async function runFullCompaction(
       chatId,
       model,
       apiKey,
-      freshTailRuns
+      freshTailRuns,
+      budget
     )
     if (!condenseDone) break
   }

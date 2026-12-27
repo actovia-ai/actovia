@@ -84,7 +84,7 @@ export function ChatPanel() {
       onClose={() => setPanel({ ...panel, open: false })}
       data-testid={TEST_IDS.chat.panel.root}
     >
-      <WindowDragRegion className="bg-background sticky top-0 z-10 flex h-12 shrink-0 items-center border-b pr-12 pl-3">
+      <WindowDragRegion className="bg-background sticky top-0 z-10 flex h-12 shrink-0 items-center pr-12 pl-3">
         <Tabs
           value={
             panel.section === 'tools' || panel.section === 'sources'

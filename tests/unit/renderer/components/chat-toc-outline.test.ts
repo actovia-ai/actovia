@@ -1,17 +1,25 @@
 // @vitest-environment happy-dom
 // The rail names each user message by its question: a Health context, a
 // quote and an answer's fence are not the question, and never shown raw.
+import { TEST_IDS } from '@actovia/shared/constants/test-ids'
+import type { ChatMessage } from '@actovia/shared/types/chat'
 import {
   composeConfirmAnswer,
   type AnswerLabels
 } from '@actovia/shared/utils/interactive-answer'
+import { act, createElement, createRef } from 'react'
+import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key })
 }))
 
-const { outlineText } = await import('@/components/chat/chat-toc')
+const { ChatToc, outlineText } = await import('@/components/chat/chat-toc')
+
+;(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true
 
 const LABELS: AnswerLabels = {
   other: 'Other',
@@ -44,5 +52,55 @@ describe('outlineText', () => {
 
   it('leaves an ordinary message as it is', () => {
     expect(outlineText('How tall is K2?')).toBe('How tall is K2?')
+  })
+})
+
+describe('ChatToc dot rail', () => {
+  it('renders a compact dot rail for 2+ user messages and expands on hover', async () => {
+    const el = document.createElement('div')
+    document.body.append(el)
+    const root = createRoot(el)
+    const scrollContainerRef = createRef<HTMLDivElement>()
+    const messages: ChatMessage[] = [
+      {
+        id: 'm1',
+        role: 'user',
+        parts: [{ type: 'text', text: 'First question' }]
+      },
+      {
+        id: 'm2',
+        role: 'user',
+        parts: [{ type: 'text', text: 'Second question' }]
+      }
+    ]
+
+    await act(() => {
+      root.render(createElement(ChatToc, { scrollContainerRef, messages }))
+    })
+
+    const rail = el.querySelector(
+      `[data-testid="${TEST_IDS.chatToc.rail}"]`
+    ) as HTMLElement
+    expect(rail).not.toBeNull()
+    const dots = rail.querySelectorAll('button span.rounded-full')
+    expect(dots).toHaveLength(2)
+    expect(dots[0].className).toContain('size-1.5')
+    expect(
+      rail.querySelectorAll(`[data-testid="${TEST_IDS.chatToc.entry}"]`)
+    ).toHaveLength(0)
+
+    await act(() => {
+      rail.dispatchEvent(
+        new MouseEvent('pointerover', { bubbles: true, cancelable: true })
+      )
+    })
+    expect(
+      rail.querySelectorAll(`[data-testid="${TEST_IDS.chatToc.entry}"]`)
+    ).toHaveLength(2)
+
+    await act(() => {
+      root.unmount()
+    })
+    el.remove()
   })
 })

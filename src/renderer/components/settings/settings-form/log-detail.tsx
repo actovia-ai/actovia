@@ -304,7 +304,7 @@ export function LevelChip({
   return (
     <span
       className={cn(
-        'inline-flex h-5 items-center rounded px-1.5 font-mono text-2xs font-medium tracking-wide uppercase',
+        'inline-flex min-h-5 items-center rounded px-1.5 font-mono text-2xs font-medium tracking-wider uppercase',
         LEVEL_STYLE[level].chip,
         className
       )}

@@ -2,13 +2,18 @@ import { SETTING_DEFAULTS } from '@actovia/shared/constants/setting-defaults'
 import type { CurrentRun } from '@actovia/shared/utils/attempts'
 import type { Model } from '@earendil-works/pi-ai'
 
+import type { LcmContextItem } from '../../db/schema'
 import { logger } from '../../logger'
 import { runFullCompaction } from './compaction'
-import { assembleContext, bootstrapContextItems } from './context-assembler'
+import {
+  assembleContext,
+  bootstrapContextItems,
+  projectedContextRuns
+} from './context-assembler'
 import type { AssembledContext } from './context-assembler'
 import { lcmStatusBus } from './lcm-status-bus'
-import { appendContextItem, getContextItems } from './queries'
-import { estimateMessageTokens } from './token-counter'
+import { appendContextItem, getContextItems, getMessagesByIds } from './queries'
+import { estimateContentTokensForView } from './token-counter'
 
 export type { AssembledContext }
 
@@ -48,13 +53,20 @@ export function freshTailRuns(
  *   await lcm.trackNewMessages(newMessages)
  *   await lcm.compactAfterTurn()  // non-blocking: call without await
  */
-/**
- * What LCM counts against its threshold: the stored token counts of the
- * chat's context items, summed as `runCompactionIfNeeded` does.
- */
 export async function contextTokens(chatId: string): Promise<number> {
-  const items = await getContextItems(chatId)
-  return items.reduce((sum, i) => sum + (i.tokenCount ?? 0), 0)
+  return projectedTokens(await getContextItems(chatId))
+}
+
+async function projectedTokens(items: LcmContextItem[]): Promise<number> {
+  const ids = items
+    .filter((item) => item.kind === 'message')
+    .map((item) => item.refId)
+  const rows = await getMessagesByIds(ids)
+  return projectedContextRuns(items, rows).reduce(
+    (total, run) =>
+      total + run.items.reduce((sum, item) => sum + (item.tokenCount ?? 0), 0),
+    0
+  )
 }
 
 /**
@@ -86,7 +98,7 @@ export async function trackContextMessages(
       chatId,
       'message',
       msg.id,
-      estimateMessageTokens(msg.content)
+      estimateContentTokensForView(msg.content)
     )
   }
 }
@@ -108,7 +120,7 @@ export class LcmManager {
     model: Model<string>,
     apiKey: string,
     options: {
-      /** Runs kept verbatim, never compacted (see context-assembler). */
+      /** Maximum recent runs protected during compaction. */
       freshTailRuns?: number
       contextWindowPercent?: number
       contextWindow?: number
@@ -190,11 +202,8 @@ export class LcmManager {
 
   private async runCompactionIfNeeded(): Promise<void> {
     const initialItems = await getContextItems(this.chatId)
-    const initialTokens = initialItems.reduce(
-      (sum, i) => sum + (i.tokenCount ?? 0),
-      0
-    )
-    const threshold = this.contextWindow * (this.contextWindowPercent / 100)
+    const initialTokens = await projectedTokens(initialItems)
+    const threshold = this.tokenBudget
 
     if (initialTokens <= threshold) return
 
@@ -202,33 +211,29 @@ export class LcmManager {
       (i) => i.kind === 'message'
     ).length
 
-    const startedAt = Date.now()
-    lcmStatusBus.emit({ type: 'start', chatId: this.chatId, startedAt })
+    let startedAt: number | undefined
 
     try {
       // Compact below the configured trigger so the next turn has headroom.
-      const targetTokens = Math.floor(threshold * 0.8)
-      let previousTotal = Infinity
-      for (let round = 0; round < 10; round++) {
-        const updated = await getContextItems(this.chatId)
-        const total = updated.reduce((sum, i) => sum + (i.tokenCount ?? 0), 0)
-        // A protected fresh tail can exceed the lower target on its own.
-        if (total <= targetTokens || total >= previousTotal) break
-        previousTotal = total
-
-        await runFullCompaction(
-          this.chatId,
-          this.model,
-          this.apiKey,
-          this.freshTailRuns
-        )
-      }
-
-      const finalItems = await getContextItems(this.chatId)
-      const finalTokens = finalItems.reduce(
-        (sum, i) => sum + (i.tokenCount ?? 0),
-        0
+      const targetTokens = Math.floor(threshold * 0.65)
+      await runFullCompaction(
+        this.chatId,
+        this.model,
+        this.apiKey,
+        this.freshTailRuns,
+        {
+          targetTokens,
+          freshTailTokens: Math.floor(targetTokens * 0.8),
+          onStart: () => {
+            if (startedAt !== undefined) return
+            startedAt = Date.now()
+            lcmStatusBus.emit({ type: 'start', chatId: this.chatId, startedAt })
+          }
+        }
       )
+      if (startedAt === undefined) return
+      const finalItems = await getContextItems(this.chatId)
+      const finalTokens = await projectedTokens(finalItems)
       const messagesAfter = finalItems.filter(
         (i) => i.kind === 'message'
       ).length
@@ -242,11 +247,13 @@ export class LcmManager {
         tokensSaved: Math.max(0, initialTokens - finalTokens)
       })
     } catch (err) {
-      lcmStatusBus.emit({
-        type: 'error',
-        chatId: this.chatId,
-        error: String(err instanceof Error ? err.message : err)
-      })
+      if (startedAt !== undefined) {
+        lcmStatusBus.emit({
+          type: 'error',
+          chatId: this.chatId,
+          error: String(err instanceof Error ? err.message : err)
+        })
+      }
       throw err
     }
   }

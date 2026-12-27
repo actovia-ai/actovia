@@ -7,7 +7,6 @@ import useEmblaCarousel, {
 import * as React from 'react'
 
 import { Button } from '@/components/ui/button'
-import { useReducedMotion } from '@/lib/reduced-motion'
 
 type CarouselApi = UseEmblaCarouselType[1]
 type UseCarouselParameters = Parameters<typeof useEmblaCarousel>
@@ -51,12 +50,10 @@ function Carousel({
   children,
   ...props
 }: React.ComponentProps<'div'> & CarouselProps) {
-  const reduce = useReducedMotion()
   const [carouselRef, api] = useEmblaCarousel(
     {
       ...opts,
-      axis: orientation === 'horizontal' ? 'x' : 'y',
-      duration: reduce ? 0 : opts?.duration
+      axis: orientation === 'horizontal' ? 'x' : 'y'
     },
     plugins
   )
@@ -187,7 +184,7 @@ function CarouselPrevious({
       variant={variant}
       size={size}
       className={cn(
-        'absolute touch-manipulation rounded-full bg-field shadow-hud',
+        'absolute touch-manipulation rounded-2xl',
         orientation === 'horizontal'
           ? 'inset-y-0 -left-12 my-auto'
           : '-top-12 left-1/2 -translate-x-1/2 rotate-90',
@@ -217,7 +214,7 @@ function CarouselNext({
       variant={variant}
       size={size}
       className={cn(
-        'absolute touch-manipulation rounded-full bg-field shadow-hud',
+        'absolute touch-manipulation rounded-2xl',
         orientation === 'horizontal'
           ? 'inset-y-0 -right-12 my-auto'
           : '-bottom-12 left-1/2 -translate-x-1/2 rotate-90',

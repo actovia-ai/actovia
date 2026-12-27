@@ -102,7 +102,9 @@ function ChatTocImpl({
   const [activeId, setActiveId] = useState<string | null>(null)
   const activeIdRef = useRef<string | null>(null)
   const [expanded, setExpanded] = useState(false)
+  const [popoverMounted, setPopoverMounted] = useState(false)
   const collapseTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const unmountTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const enoughEntries = entries.length >= MIN_ENTRIES
 
@@ -155,6 +157,7 @@ function ChatTocImpl({
   useEffect(() => {
     return () => {
       if (collapseTimer.current) clearTimeout(collapseTimer.current)
+      if (unmountTimer.current) clearTimeout(unmountTimer.current)
     }
   }, [])
 
@@ -180,62 +183,97 @@ function ChatTocImpl({
   }
 
   const open = () => {
-    if (collapseTimer.current) clearTimeout(collapseTimer.current)
+    if (collapseTimer.current) {
+      clearTimeout(collapseTimer.current)
+      collapseTimer.current = null
+    }
+    if (unmountTimer.current) {
+      clearTimeout(unmountTimer.current)
+      unmountTimer.current = null
+    }
+    setPopoverMounted(true)
     setExpanded(true)
   }
   const scheduleClose = () => {
     if (collapseTimer.current) clearTimeout(collapseTimer.current)
-    collapseTimer.current = setTimeout(() => setExpanded(false), 120)
+    collapseTimer.current = setTimeout(() => {
+      collapseTimer.current = null
+      setExpanded(false)
+      if (unmountTimer.current) clearTimeout(unmountTimer.current)
+      unmountTimer.current = setTimeout(() => {
+        unmountTimer.current = null
+        setPopoverMounted(false)
+      }, 160)
+    }, 120)
   }
 
   return (
     <div
-      className="absolute top-1/2 right-3 z-10 -translate-y-1/2"
-      onMouseEnter={open}
-      onMouseLeave={scheduleClose}
+      className="absolute top-1/2 right-2 z-10 -translate-y-1/2"
+      onPointerEnter={(e) => {
+        if (e.pointerType !== 'touch') open()
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType !== 'touch') scheduleClose()
+      }}
       data-testid={TEST_IDS.chatToc.rail}
     >
-      {expanded ? (
-        <div className="bg-popover/95 supports-[backdrop-filter]:bg-popover/80 flex max-h-[70vh] w-64 flex-col gap-0.5 overflow-y-auto rounded-xl border p-1.5 shadow-lg backdrop-blur">
-          {entries.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              onClick={() => jumpTo(entry.id)}
-              data-testid={TEST_IDS.chatToc.entry}
-              aria-current={entry.id === activeId ? 'location' : undefined}
+      <div
+        aria-hidden={expanded}
+        className={cn(
+          'no-scrollbar -my-3 -mr-2 -ml-3 flex max-h-[70vh] flex-col items-center gap-0.5 overflow-y-auto py-3 pr-2 pl-3 transition-opacity duration-150 ease-out',
+          expanded && 'pointer-events-none opacity-0'
+        )}
+      >
+        {entries.map((entry) => (
+          <button
+            key={entry.id}
+            type="button"
+            tabIndex={expanded ? -1 : undefined}
+            aria-label={entry.text}
+            aria-current={entry.id === activeId ? 'location' : undefined}
+            onClick={() => jumpTo(entry.id)}
+            className="group flex h-2.5 w-4 items-center justify-center rounded-full"
+          >
+            <span
               className={cn(
-                'truncate rounded-md px-2 py-1.5 text-left text-xs transition-colors',
+                'size-1.5 rounded-full transition-[transform,background-color]',
                 entry.id === activeId
-                  ? 'bg-muted text-foreground font-medium'
-                  : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                  ? 'bg-foreground scale-110'
+                  : 'bg-muted-foreground/30 group-hover:bg-muted-foreground/65'
               )}
-            >
-              {entry.text}
-            </button>
-          ))}
-        </div>
-      ) : (
-        <div className="no-scrollbar flex max-h-[70vh] flex-col items-end gap-1.5 overflow-y-auto py-1">
-          {entries.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              aria-label={entry.text}
-              aria-current={entry.id === activeId ? 'location' : undefined}
-              onClick={() => jumpTo(entry.id)}
-              className="group flex h-3 items-center"
-            >
-              <span
+            />
+          </button>
+        ))}
+      </div>
+
+      {popoverMounted && (
+        <div className="pointer-events-none absolute top-1/2 right-0 -translate-y-1/2">
+          <div
+            className={cn(
+              'bg-popover/95 supports-[backdrop-filter]:bg-popover/80 pointer-events-auto flex max-h-[70vh] w-64 max-w-[calc(100cqw-2rem)] origin-right flex-col gap-0.5 overflow-y-auto rounded-xl border p-1.5 shadow-lg backdrop-blur transition-[opacity,translate,scale] duration-180 ease-out starting:translate-x-1.5 starting:scale-95 starting:opacity-0',
+              !expanded &&
+                'pointer-events-none translate-x-1.5 scale-95 opacity-0 duration-150'
+            )}
+          >
+            {entries.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                onClick={() => jumpTo(entry.id)}
+                data-testid={TEST_IDS.chatToc.entry}
+                aria-current={entry.id === activeId ? 'location' : undefined}
                 className={cn(
-                  'h-0.5 rounded-full transition-[width,background-color]',
+                  'truncate rounded-md px-2 py-1.5 text-left text-xs transition-colors',
                   entry.id === activeId
-                    ? 'bg-foreground/70 w-6'
-                    : 'bg-muted-foreground/30 group-hover:bg-muted-foreground/60 w-4'
+                    ? 'bg-muted text-foreground font-medium'
+                    : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
                 )}
-              />
-            </button>
-          ))}
+              >
+                {entry.text}
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>

@@ -35,7 +35,7 @@ vi.mock('@main/lib/ai/kernel/models', () => ({
 const { pglite } = await import('@main/lib/db/db')
 const { assembleContext } =
   await import('@main/lib/ai/context-management/context-assembler')
-const { runCondensedPass, runLeafPass } =
+const { runCondensedPass, runFullCompaction, runLeafPass } =
   await import('@main/lib/ai/context-management/compaction')
 const { getContextItems } =
   await import('@main/lib/ai/context-management/queries')
@@ -58,6 +58,7 @@ type RunSpec = {
   name: string
   attempt?: 'chosen' | 'folded' | 'hidden'
   alternateOf?: string
+  answer?: string
 }
 
 async function seed(runs: RunSpec[]) {
@@ -73,7 +74,7 @@ async function seed(runs: RunSpec[]) {
     const group = run.alternateOf ? ids.get(run.alternateOf)! : null
     rows.push(
       `('${runId}','${chatId}','${runId}','user',${q(JSON.stringify([{ type: 'text', text: `question of ${run.name}` }]))},${q(group)},${q(run.attempt)},'${at(t++)}')`,
-      `('${crypto.randomUUID()}','${chatId}','${runId}','assistant',${q(JSON.stringify([{ type: 'text', text: `answer of ${run.name}` }]))},NULL,NULL,'${at(t++)}')`
+      `('${crypto.randomUUID()}','${chatId}','${runId}','assistant',${q(JSON.stringify([{ type: 'text', text: run.answer ?? `answer of ${run.name}` }]))},NULL,NULL,'${at(t++)}')`
     )
   }
   await pglite.exec(
@@ -140,6 +141,33 @@ describe('leaf compaction and regenerate groups', () => {
 
     expect(await runLeafPass(chatId, model, 'k', 2)).toBe(false)
     expect(summarized).toEqual([])
+  })
+
+  it('leaves headroom when a few long replies fill the configured fresh tail', async () => {
+    const { chatId, id } = await seed(
+      ['A', 'B', 'C', 'D'].map((name) => ({
+        name,
+        answer: `answer of ${name}: ${'A long paragraph. '.repeat(100)}`
+      }))
+    )
+    await runFullCompaction(chatId, model, 'k', 6, {
+      targetTokens: 900,
+      freshTailTokens: 700
+    })
+    expect(summarized).toHaveLength(1)
+    expect(summarized[0]).toContain('answer of C')
+    expect(summarized[0]).not.toContain('answer of D')
+    expect((await getContextItems(chatId)).map((item) => item.kind)).toEqual([
+      'summary',
+      'message',
+      'message'
+    ])
+    const remaining = await trackedMessages(chatId)
+    expect(remaining).toContain(id('D'))
+    expect(remaining).not.toContain(id('C'))
+    expect((await assembleContext(chatId, 2000, 6)).totalTokens).toBeLessThan(
+      900
+    )
   })
 })
 

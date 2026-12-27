@@ -17,6 +17,7 @@ import {
 } from '@/hooks/use-installed-skills'
 import { useFormat } from '@/lib/format'
 
+import { AgentsSkillsInstalledFallback } from './agents-skills-card'
 import { Skeletons } from './leaderboard'
 import { refFromInstalled, type SkillRef } from './types'
 import { UninstallDialog } from './uninstall-dialog'
@@ -43,21 +44,25 @@ export function InstalledSkillsList({
 
   if (data.length === 0) {
     return (
-      <SettingsSection>
-        <SettingsEmpty
-          icon={PackageOpenIcon}
-          title={t('skillsMarket.installedTab.empty')}
-          description={t('skillsMarket.installedTab.emptyHint')}
-        />
-      </SettingsSection>
+      <div className="flex flex-col gap-4">
+        <SettingsSection>
+          <SettingsEmpty
+            icon={PackageOpenIcon}
+            title={t('skillsMarket.installedTab.empty')}
+            description={t('skillsMarket.installedTab.emptyHint')}
+          />
+        </SettingsSection>
+        <AgentsSkillsInstalledFallback />
+      </div>
     )
   }
 
   return (
-    <>
+    <div className="flex flex-col gap-4">
       <SettingsSection>
         {data.map((skill) => {
           const ref = refFromInstalled(skill)
+          const isExternal = skill.origin === 'agents'
           const name = ref ? (
             <button
               type="button"
@@ -78,10 +83,16 @@ export function InstalledSkillsList({
                   <Badge variant="outline" className="tabular-nums">
                     {skill.version}
                   </Badge>
-                  {!skill.source && (
+                  {isExternal ? (
                     <Badge variant="secondary">
-                      {t('skillsMarket.installedTab.legacy')}
+                      {t('skillsMarket.installedTab.fromAgentsDir')}
                     </Badge>
+                  ) : (
+                    !skill.source && (
+                      <Badge variant="secondary">
+                        {t('skillsMarket.installedTab.legacy')}
+                      </Badge>
+                    )
                   )}
                   <span className="text-muted-foreground truncate text-xs font-normal">
                     {skill.registryId ?? skill.slug}
@@ -106,22 +117,25 @@ export function InstalledSkillsList({
                     }
                     aria-label={t('skillsMarket.detail.active')}
                   />
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    data-testid={TEST_IDS.skillsMarket.uninstallButton}
-                    aria-label={t('skillsMarket.detail.uninstall')}
-                    className="text-muted-foreground hover:text-destructive"
-                    onClick={() => setPendingUninstall(skill)}
-                  >
-                    <HugeiconsIcon icon={Delete02Icon} />
-                  </Button>
+                  {!isExternal && (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      data-testid={TEST_IDS.skillsMarket.uninstallButton}
+                      aria-label={t('skillsMarket.detail.uninstall')}
+                      className="text-muted-foreground hover:text-destructive"
+                      onClick={() => setPendingUninstall(skill)}
+                    >
+                      <HugeiconsIcon icon={Delete02Icon} />
+                    </Button>
+                  )}
                 </>
               }
             />
           )
         })}
       </SettingsSection>
+      <AgentsSkillsInstalledFallback />
       <UninstallDialog
         skill={pendingUninstall}
         onOpenChange={(open) => {
@@ -129,6 +143,6 @@ export function InstalledSkillsList({
         }}
         onConfirm={handleUninstall}
       />
-    </>
+    </div>
   )
 }

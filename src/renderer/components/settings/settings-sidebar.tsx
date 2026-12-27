@@ -74,14 +74,7 @@ export function SettingsSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
           },
           ...(SETTINGS_SEARCH_KEYS[title] ?? []).map((setting) => {
             const label = t(setting)
-            return {
-              title,
-              icon,
-              page,
-              label,
-              setting,
-              score: match(label)
-            }
+            return { title, icon, page, label, setting, score: match(label) }
           })
         ]
       })
@@ -90,11 +83,7 @@ export function SettingsSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
   }, [search, t])
 
   return (
-    <Sidebar
-      {...props}
-      collapsible="none"
-      className="border-sidebar-border border-r select-none"
-    >
+    <Sidebar {...props} collapsible="none" className="select-none">
       <SidebarHeader
         className={cn(
           'relative shrink-0',
@@ -181,9 +170,7 @@ export function SettingsSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
                       isActive={item.title === active}
                       onClick={() => setActive(item.title)}
                     >
-                      {item.icon && (
-                        <HugeiconsIcon icon={item.icon} aria-hidden="true" />
-                      )}
+                      {item.icon && <HugeiconsIcon icon={item.icon} />}
                       <span className="min-w-0 flex-1 truncate">
                         {t(NAV_TITLE_KEYS[item.title])}
                       </span>

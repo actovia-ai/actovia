@@ -77,9 +77,9 @@ export function ProvidersTabs({ form }: { form: UseFormReturnType }) {
         <Tabs
           value={tab}
           onValueChange={(value) => setTab(value as ProviderTab)}
-          className="gap-4"
+          className="gap-5"
         >
-          <p className="text-muted-foreground text-ui px-2">
+          <p className="text-muted-foreground px-1 text-sm">
             {t('providers.keys.description')}
           </p>
           <TabsList className="w-full justify-start overflow-x-auto">
@@ -107,7 +107,7 @@ export function ProvidersTabs({ form }: { form: UseFormReturnType }) {
             <TabsContent
               key={value}
               value={value}
-              className="flex flex-col gap-4"
+              className="flex flex-col gap-5"
             >
               <Component form={form} />
             </TabsContent>

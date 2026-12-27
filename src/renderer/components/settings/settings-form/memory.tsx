@@ -221,7 +221,7 @@ function MemoryRow({
 
 function FieldLabel({ children }: { children: React.ReactNode }) {
   return (
-    <span className="text-muted-foreground text-2xs font-medium tracking-wide uppercase">
+    <span className="text-muted-foreground text-2xs font-medium tracking-wider uppercase">
       {children}
     </span>
   )
@@ -816,7 +816,7 @@ function MemoryManager() {
           <div className="divide-border divide-y">
             {activeGroups.map((g) => (
               <div key={g.section}>
-                <p className="text-muted-foreground text-2xs px-3 pt-3 pb-1.5 font-semibold tracking-wide uppercase">
+                <p className="text-muted-foreground text-2xs px-3 pt-3 pb-1.5 font-semibold tracking-wider uppercase">
                   {g.label}
                 </p>
                 {g.rows.map((m) => (
@@ -833,7 +833,7 @@ function MemoryManager() {
 
             {inactive.length > 0 && (
               <div>
-                <p className="text-muted-foreground/70 text-2xs px-3 pt-3 pb-1.5 font-semibold tracking-wide uppercase">
+                <p className="text-muted-foreground/70 text-2xs px-3 pt-3 pb-1.5 font-semibold tracking-wider uppercase">
                   {t('memory.settings.disabledHeading', {
                     count: inactive.length
                   })}

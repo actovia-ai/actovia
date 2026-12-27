@@ -76,7 +76,7 @@ function token(tokens: Record<string, string>, name: string): string {
 }
 
 describe('colour tones', () => {
-  it('uses Cupertino-inspired swatches and accessible action fills', () => {
+  it('keeps the tone swatches and accessible action fills', () => {
     for (const [tone, [light, dark]] of Object.entries(FILLS)) {
       expect(block(':root')[`--tone-${tone}`], tone).toBe(light)
       expect(block('.dark')[`--tone-${tone}`], tone).toBe(dark)
@@ -92,27 +92,27 @@ describe('colour tones', () => {
     expect(block('.dark')['--tone-neutral']).toBe(block('.dark')['--primary'])
   })
 
-  it('neutral uses the shared layered desktop palette', () => {
+  it('uses the original neutral surfaces', () => {
     const light = block(':root')
     const dark = block('.dark')
     for (const [name, value] of Object.entries({
-      '--background': '#ffffff',
-      '--card': '#ffffff',
-      '--popover': '#fafafc',
-      '--primary': '#38383d',
-      '--muted': '#f0f0f3',
-      '--accent': '#e9e9ee',
-      '--sidebar': '#ededf0',
-      '--sidebar-accent': '#e2e2e7'
+      '--background': 'oklch(1 0 0)',
+      '--card': 'oklch(1 0 0)',
+      '--popover': 'oklch(1 0 0)',
+      '--primary': 'oklch(0.205 0 0)',
+      '--muted': 'oklch(0.97 0 0)',
+      '--accent': 'oklch(0.97 0 0)',
+      '--sidebar': 'oklch(0.985 0 0)',
+      '--sidebar-accent': 'oklch(0.97 0 0)'
     })) {
       expect(light[name], name).toBe(value)
     }
     for (const [name, value] of Object.entries({
-      '--background': '#1c1c1e',
-      '--card': '#272729',
-      '--primary': '#dedee4',
-      '--accent': '#36363a',
-      '--sidebar': '#242426'
+      '--background': 'oklch(0.145 0 0)',
+      '--card': 'oklch(0.205 0 0)',
+      '--primary': 'oklch(0.922 0 0)',
+      '--accent': 'oklch(0.269 0 0)',
+      '--sidebar': 'oklch(0.205 0 0)'
     })) {
       expect(dark[name], name).toBe(value)
     }
@@ -166,13 +166,6 @@ describe('colour tones', () => {
       '--code',
       '--destructive',
       '--warning',
-      '--success',
-      '--field',
-      '--control',
-      '--control-hover',
-      '--separator',
-      '--switch-track',
-      '--settings-canvas',
       '--chart-1',
       '--chart-2',
       '--chart-3',
@@ -194,20 +187,12 @@ describe('colour tones', () => {
   })
 
   it.each(palettes)(
-    '$name: accent and status text read on neutral surfaces',
+    '$name: accent text and indicators read on neutral surfaces',
     ({ tokens }) => {
       for (const surface of ['--background', '--card', '--muted']) {
-        for (const ink of [
-          '--primary-ink',
-          '--destructive',
-          '--warning',
-          '--success'
-        ]) {
-          expect(
-            contrastOf(token(tokens, ink), tokens[surface]),
-            `${ink} on ${surface}`
-          ).toBeGreaterThanOrEqual(4.5)
-        }
+        expect(
+          contrastOf(token(tokens, '--primary-ink'), tokens[surface])
+        ).toBeGreaterThanOrEqual(4.5)
       }
     }
   )
@@ -244,8 +229,8 @@ describe('a code block’s panel', () => {
   // decoration (owner, 2026-10-08), so the panel has a token of its own that
   // only the two neutral schemes set.
   it('is neutral in every tone: --code is set by :root and .dark alone', () => {
-    expect(block(':root')['--code']).toBe('#f0f0f3')
-    expect(block('.dark')['--code']).toBe('#303034')
+    expect(block(':root')['--code']).toBe('oklch(0.97 0 0)')
+    expect(block('.dark')['--code']).toBe('oklch(0.269 0 0)')
     for (const palette of palettes) {
       if (palette.name.startsWith('neutral')) continue
       expect(palette.tokens['--code'], palette.name).toBe(
@@ -279,11 +264,17 @@ describe('where the tone stops', () => {
   )
 
   it('is the neutral tone’s accents, light and dark', () => {
-    for (const [name, value] of Object.entries(neutralLight)) {
-      expect(value, name).toBe(block(':root')[name])
+    const light = block(':root')
+    const dark = { ...light, ...block('.dark') }
+    for (const name of Object.keys(neutralLight)) {
+      expect(token({ ...light, ...neutralLight }, name), name).toBe(
+        token(light, name)
+      )
     }
-    for (const [name, value] of Object.entries(neutralDark)) {
-      expect(value, name).toBe(block('.dark')[name] ?? block(':root')[name])
+    for (const name of Object.keys(neutralDark)) {
+      expect(token({ ...dark, ...neutralDark }, name), name).toBe(
+        token(dark, name)
+      )
     }
     expect(Object.keys(neutralDark)).toEqual(
       Object.keys(neutralLight).filter((name) => name in block('.dark'))

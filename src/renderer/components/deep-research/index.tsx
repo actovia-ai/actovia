@@ -172,7 +172,7 @@ export function DeepResearchProcess() {
     >
       {/* The chat panel's header: tabs on the left, the sheet's close
             button on the right (pr-12 keeps clear of it). */}
-      <WindowDragRegion className="bg-background sticky top-0 z-10 flex h-12 shrink-0 items-center border-b pr-12 pl-3">
+      <WindowDragRegion className="bg-background sticky top-0 z-10 flex h-12 shrink-0 items-center pr-12 pl-3">
         <Tabs value={tab} onValueChange={(next) => setTab(next as Tab)}>
           <TabsList>
             <TabsTrigger value={Tab.Activity}>{t('tabs.activity')}</TabsTrigger>

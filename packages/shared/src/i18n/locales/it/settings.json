@@ -954,7 +954,7 @@
       },
       "freshTailSize": {
         "label": "Scambi recenti parola per parola",
-        "description": "Quanti dei tuoi messaggi più recenti, ciascuno con la sua risposta completa, vengono sempre inviati così come sono e mai riassunti (2–24). Predefinito: 6."
+        "description": "Numero massimo di scambi recenti conservati per esteso (2–24). Nelle conversazioni lunghe, gli scambi precedenti possono essere riassunti prima per lasciare spazio al turno successivo. Predefinito: 6."
       },
       "newMemoryHeading": "Nuova memoria",
       "storedMemoriesHeading": "Memorie salvate",
@@ -1047,7 +1047,8 @@
       "installedAt": "Installata {{date}}",
       "legacy": "Legacy",
       "uninstallTitle": "Disinstallare “{{name}}”?",
-      "uninstallDescription": "I suoi file vengono rimossi dalla cartella delle skill. Potrai reinstallarla in qualsiasi momento."
+      "uninstallDescription": "I suoi file vengono rimossi dalla cartella delle skill. Potrai reinstallarla in qualsiasi momento.",
+      "fromAgentsDir": ".agents/skills"
     },
     "cli": {
       "title": "Preferisci il terminale? Usa <cli>Actovia CLI</cli>"
@@ -1058,7 +1059,35 @@
       "uninstalledTitle": "“{{name}}” disinstallata",
       "uninstallFailed": "Disinstallazione non riuscita",
       "updateFailed": "Impossibile aggiornare la skill",
-      "copied": "Comando copiato"
+      "copied": "Comando copiato",
+      "mergedTitle_one": "{{count}} skill unita in Actovia",
+      "mergedTitle_other": "{{count}} skill unite in Actovia",
+      "mergeFailed": "Unione non riuscita"
+    },
+    "agentsDir": {
+      "detectedTitle_one": "Trovata {{count}} skill in ~/.agents/skills",
+      "detectedTitle_other": "Trovate {{count}} skill in ~/.agents/skills",
+      "detectedDescription": "Uniscile in Actovia oppure attiva l’interruttore per caricarle direttamente da {{path}}.",
+      "activeTitle": "Uso diretto di ~/.agents/skills",
+      "activeDescription": "Caricamento delle skill direttamente da {{path}}. In caso di duplicati prevalgono le skill di Actovia.",
+      "skillCount_one": "{{count}} skill",
+      "skillCount_other": "{{count}} skill",
+      "newCount": "{{count}} nuove",
+      "mergeAction": "Unisci…",
+      "useDirectlyLabel": "Usa direttamente",
+      "mergeDialog": {
+        "title": "Unisci skill da ~/.agents/skills",
+        "description": "Copia {{count}} skill da {{source}} a {{target}}.",
+        "new": "Nuova",
+        "exists": "Già installata",
+        "conflictTitle_one": "{{count}} skill è già installata in Actovia",
+        "conflictTitle_other": "{{count}} skill sono già installate in Actovia",
+        "skipExisting": "Salta le skill esistenti",
+        "overwriteExisting": "Sovrascrivi le skill esistenti",
+        "confirm_one": "Unisci {{count}} skill",
+        "confirm_other": "Unisci {{count}} skill"
+      },
+      "useDirectlyDescription": "Carica le skill da questa cartella senza copiarle. In caso di duplicati prevalgono le skill di Actovia."
     }
   },
   "toast": {

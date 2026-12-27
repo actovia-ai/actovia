@@ -191,12 +191,12 @@ function ChartTooltipContent({
   return (
     <div
       className={cn(
-        'grid min-w-32 items-start gap-2 rounded-[var(--control-radius)] floating-material px-2 py-2 text-xs shadow-hud',
+        'grid min-w-32 items-start gap-1.5 rounded-xl bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-lg ring-1 ring-foreground/5 dark:ring-foreground/10',
         className
       )}
     >
       {!nestLabel ? tooltipLabel : null}
-      <div className="grid gap-2">
+      <div className="grid gap-1.5">
         {payload
           .filter((item) => item.type !== 'none')
           .map((item, index) => {
@@ -246,7 +246,7 @@ function ChartTooltipContent({
                         nestLabel ? 'items-end' : 'items-center'
                       )}
                     >
-                      <div className="grid gap-2">
+                      <div className="grid gap-1.5">
                         {nestLabel ? tooltipLabel : null}
                         <span className="text-muted-foreground">
                           {itemConfig?.label ?? item.name}

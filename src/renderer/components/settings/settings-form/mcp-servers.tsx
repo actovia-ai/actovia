@@ -341,7 +341,7 @@ function ServerCard({
                 </Button>
               )}
               {isAuthorized && !authorizing && (
-                <span className="text-success flex items-center gap-1">
+                <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
                   <HugeiconsIcon
                     icon={CheckmarkCircle02Icon}
                     className="size-3.5"
@@ -769,7 +769,9 @@ export function McpServers() {
     matchesSearch(preset.name, description)
   )
   const noMatches =
-    Boolean(searchTerm) && !visibleServers.length && !recommendations.length
+    Boolean(searchTerm) &&
+    visibleServers.length === 0 &&
+    recommendations.length === 0
   const searchLabel = t('settings:mcpServers.directory.search')
   const activeCount = list.filter((s) => s.isActive).length
   const totalToolCount = (toolsData?.tools ?? []).reduce(

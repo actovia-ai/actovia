@@ -37,7 +37,7 @@ export function ProviderFields({ form, fields }: ProviderFieldsProps) {
               description={field.description}
               error={fieldState.error}
               controlId={field.name}
-              layout="inline-input"
+              layout="vertical"
             >
               {field.type === 'password' ? (
                 <SecretInput

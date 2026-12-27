@@ -31,11 +31,11 @@ function Slider<Value extends number | readonly number[]>({
       >
         <SliderPrimitive.Track
           data-slot="slider-track"
-          className="bg-switch-track relative grow overflow-hidden rounded-full select-none data-horizontal:h-1.5 data-horizontal:w-full data-vertical:h-full data-vertical:w-1.5"
+          className="bg-input/90 relative grow overflow-hidden rounded-2xl select-none data-horizontal:h-1 data-horizontal:w-full data-vertical:h-full data-vertical:w-1"
         >
           <SliderPrimitive.Indicator
             data-slot="slider-range"
-            className="bg-primary-ink select-none data-horizontal:h-full data-vertical:w-full"
+            className="bg-primary select-none data-horizontal:h-full data-vertical:w-full"
           />
         </SliderPrimitive.Track>
         {Array.from({ length: thumbCount }, (_, index) => (
@@ -44,7 +44,7 @@ function Slider<Value extends number | readonly number[]>({
             key={index}
             index={index}
             aria-valuetext={valueText}
-            className="border-input has-[:focus-visible]:outline-primary-ink relative block h-4 w-5 shrink-0 rounded-full border bg-white shadow-xs select-none after:absolute after:-inset-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 data-vertical:h-5 data-vertical:w-4"
+            className="hover:ring-ring/30 focus-visible:ring-ring/30 block size-4 shrink-0 rounded-2xl bg-white shadow-md ring-1 ring-black/10 transition-[color,box-shadow] duration-200 select-none not-dark:bg-clip-padding hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
           />
         ))}
       </SliderPrimitive.Control>

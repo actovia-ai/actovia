@@ -13,11 +13,19 @@ const getInstalledService = vi.fn()
 const installService = vi.fn()
 const uninstallService = vi.fn()
 const toggleService = vi.fn()
+const getAgentsStatusService = vi.fn()
+const updateAgentsConfigService = vi.fn()
+const mergeAgentsService = vi.fn()
 vi.mock('@/services/skills', () => ({
   getInstalledSkills: (...args: unknown[]) => getInstalledService(...args),
   installSkill: (...args: unknown[]) => installService(...args),
   uninstallSkill: (...args: unknown[]) => uninstallService(...args),
-  toggleSkill: (...args: unknown[]) => toggleService(...args)
+  toggleSkill: (...args: unknown[]) => toggleService(...args),
+  getAgentsSkillsStatus: (...args: unknown[]) =>
+    getAgentsStatusService(...args),
+  updateAgentsSkillsConfig: (...args: unknown[]) =>
+    updateAgentsConfigService(...args),
+  mergeAgentsSkills: (...args: unknown[]) => mergeAgentsService(...args)
 }))
 // `key[name]` when the copy is interpolated, so a wrong name or a wrong key
 // both show in the assertion.
@@ -47,11 +55,15 @@ vi.mock('@/components/ui/toast', () => {
 })
 
 const {
+  agentsSkillsKeys,
   installedSkillsKeys,
+  useAgentsSkillsStatus,
   useInstalledSkills,
   useInstallSkill,
+  useMergeAgentsSkills,
   useUninstallSkill,
-  useToggleSkill
+  useToggleSkill,
+  useUpdateAgentsSkillsConfig
 } = await import('@/hooks/use-installed-skills')
 const { createAppQueryClient } = await import('@/lib/query-client')
 
@@ -141,6 +153,9 @@ afterEach(async () => {
   installService.mockReset()
   uninstallService.mockReset()
   toggleService.mockReset()
+  getAgentsStatusService.mockReset()
+  updateAgentsConfigService.mockReset()
+  mergeAgentsService.mockReset()
   report.mockClear()
   toastSuccess.mockClear()
   toastError.mockClear()
@@ -466,5 +481,57 @@ describe('the refresh after a write', () => {
     expect(report).toHaveBeenCalledWith('query', expect.any(Error), {
       queryKey: installedSkillsKeys.all
     })
+  })
+})
+
+describe('agents-skills hooks', () => {
+  it('reads status, updates config in cache, and merges skills with toast + invalidation', async () => {
+    const status = {
+      agentsDir: '/home/.agents/skills',
+      actoviaDir: '/home/.actovia/skills',
+      detected: true,
+      skills: [],
+      newCount: 2,
+      conflictCount: 0,
+      useDirectly: false,
+      promptDismissed: false
+    }
+    getAgentsStatusService.mockResolvedValue(status)
+    updateAgentsConfigService.mockResolvedValue({
+      ...status,
+      useDirectly: true
+    })
+    mergeAgentsService.mockResolvedValue({
+      merged: ['a', 'b'],
+      skipped: [],
+      failed: []
+    })
+
+    const { queryClient, api } = await mountHook(() => ({
+      status: useAgentsSkillsStatus(),
+      update: useUpdateAgentsSkillsConfig(),
+      merge: useMergeAgentsSkills()
+    }))
+
+    await act(async () => {
+      await vi.waitFor(() => expect(api().status.data).toEqual(status))
+    })
+
+    seedCaches(queryClient)
+    await act(async () => {
+      await api().update.mutateAsync({ useDirectly: true })
+    })
+    expect(queryClient.getQueryData(agentsSkillsKeys.status)).toMatchObject({
+      useDirectly: true
+    })
+    expectListInvalidated(queryClient)
+
+    await act(async () => {
+      await api().merge.mutateAsync({ conflictStrategy: 'skip' })
+    })
+    expect(mergeAgentsService).toHaveBeenCalledWith({
+      conflictStrategy: 'skip'
+    })
+    expect(toastSuccess).toHaveBeenCalledTimes(1)
   })
 })

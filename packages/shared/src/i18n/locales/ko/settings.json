@@ -950,7 +950,7 @@
       },
       "freshTailSize": {
         "label": "그대로 유지할 최근 대화",
-        "description": "최근 메시지 중 각각에 대한 전체 답변과 함께 항상 그대로 보내고 요약하지 않을 개수(2–24). 기본값: 6."
+        "description": "최근 대화를 그대로 유지하는 최대 횟수(2–24). 대화가 길어지면 다음 답변을 위한 공간을 마련하도록 이전 대화를 더 일찍 요약할 수 있습니다. 기본값: 6."
       },
       "newMemoryHeading": "새 메모리",
       "storedMemoriesHeading": "저장된 메모리",
@@ -1042,7 +1042,8 @@
       "installedAt": "{{date}} 설치",
       "legacy": "레거시",
       "uninstallTitle": "“{{name}}”을(를) 제거할까요?",
-      "uninstallDescription": "파일이 스킬 폴더에서 삭제됩니다. 언제든지 다시 설치할 수 있습니다."
+      "uninstallDescription": "파일이 스킬 폴더에서 삭제됩니다. 언제든지 다시 설치할 수 있습니다.",
+      "fromAgentsDir": ".agents/skills"
     },
     "cli": {
       "title": "터미널이 더 편하다면 <cli>Actovia CLI</cli>"
@@ -1053,7 +1054,35 @@
       "uninstalledTitle": "“{{name}}” 제거됨",
       "uninstallFailed": "제거 실패",
       "updateFailed": "스킬을 업데이트할 수 없습니다",
-      "copied": "명령 복사됨"
+      "copied": "명령 복사됨",
+      "mergedTitle_one": "스킬 {{count}}개를 Actovia로 병합했습니다",
+      "mergedTitle_other": "스킬 {{count}}개를 Actovia로 병합했습니다",
+      "mergeFailed": "병합 실패"
+    },
+    "agentsDir": {
+      "detectedTitle_one": "~/.agents/skills에서 스킬 {{count}}개를 찾았습니다",
+      "detectedTitle_other": "~/.agents/skills에서 스킬 {{count}}개를 찾았습니다",
+      "detectedDescription": "Actovia로 병합하거나 스위치를 켜서 {{path}}에서 직접 불러오세요.",
+      "activeTitle": "~/.agents/skills 직접 사용 중",
+      "activeDescription": "{{path}}에서 스킬을 직접 불러오고 있습니다. 이름이 겹치면 Actovia 스킬이 우선합니다.",
+      "skillCount_one": "스킬 {{count}}개",
+      "skillCount_other": "스킬 {{count}}개",
+      "newCount": "새 항목 {{count}}개",
+      "mergeAction": "병합…",
+      "useDirectlyLabel": "직접 사용",
+      "mergeDialog": {
+        "title": "~/.agents/skills에서 스킬 병합",
+        "description": "스킬 {{count}}개를 {{source}}에서 {{target}}(으)로 복사합니다.",
+        "new": "새 항목",
+        "exists": "이미 설치됨",
+        "conflictTitle_one": "스킬 {{count}}개가 이미 Actovia에 설치되어 있습니다",
+        "conflictTitle_other": "스킬 {{count}}개가 이미 Actovia에 설치되어 있습니다",
+        "skipExisting": "기존 스킬 건너뛰기",
+        "overwriteExisting": "기존 스킬 덮어쓰기",
+        "confirm_one": "{{count}}개 병합",
+        "confirm_other": "{{count}}개 병합"
+      },
+      "useDirectlyDescription": "복사하지 않고 이 폴더에서 스킬을 직접 불러옵니다. 이름이 겹치면 Actovia 스킬이 우선합니다."
     }
   },
   "toast": {

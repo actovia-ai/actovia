@@ -19,8 +19,7 @@ Rules:
 - Preserve: the user's goals and any constraints mentioned
 - Drop: pleasantries, filler, redundant restatements, incomplete thoughts that led nowhere
 - Write in past tense, third person ("The user asked...", "The assistant suggested...")
-- End ALWAYS with a line: "Expand for details about: <comma-separated list of compressed specifics>"
-- Target length: 800–1200 tokens${prevSection}`
+- End with: "Expand for details about: <compressed specifics>"${prevSection}`
 }
 
 export function getD1SummaryPrompt(): string {
@@ -31,8 +30,7 @@ Rules:
 - Include: what was tried and why it failed, pivots in approach, final outcomes
 - Drop: low-level step-by-step details that are captured in child summaries
 - Write in past tense, third person
-- End ALWAYS with a line: "Expand for details about: <comma-separated list of compressed specifics>"
-- Target length: 1500–2000 tokens`
+- End with: "Expand for details about: <compressed specifics>"`
 }
 
 export function getD2SummaryPrompt(): string {
@@ -44,8 +42,7 @@ Rules:
 - Drop: session-local mechanics, retries, intermediate steps
 - Drop: anything that doesn't matter across multiple sessions
 - Write in past tense, third person
-- End ALWAYS with a line: "Expand for details about: <comma-separated list of compressed specifics>"
-- Target length: 2000 tokens`
+- End with: "Expand for details about: <compressed specifics>"`
 }
 
 export function getDeeperSummaryPrompt(): string {
@@ -57,8 +54,7 @@ Rules:
 - Drop: anything session-specific or implementation-detail-level
 - Drop: anything that would only be useful in the original context
 - Write in past tense, third person
-- End ALWAYS with a line: "Expand for details about: <comma-separated list of compressed specifics>"
-- Target length: 2000 tokens`
+- End with: "Expand for details about: <compressed specifics>"`
 }
 
 export function getSummaryPromptForDepth(

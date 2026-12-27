@@ -172,22 +172,24 @@ export function SkillDetailPage({
                   onCheckedChange={handleToggle}
                 />
               </label>
-              <Button
-                variant="outline"
-                size="sm"
-                data-testid={TEST_IDS.skillsMarket.uninstallButton}
-                disabled={pending}
-                onClick={() => setConfirmUninstall(true)}
-              >
-                {pending && (
-                  <HugeiconsIcon
-                    icon={Loading03Icon}
+              {installed.origin !== 'agents' && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  data-testid={TEST_IDS.skillsMarket.uninstallButton}
+                  disabled={pending}
+                  onClick={() => setConfirmUninstall(true)}
+                >
+                  {pending && (
+                    <HugeiconsIcon
+                      icon={Loading03Icon}
 
-                    className="animate-spin"
-                  />
-                )}
-                {t('skillsMarket.detail.uninstall')}
-              </Button>
+                      className="animate-spin"
+                    />
+                  )}
+                  {t('skillsMarket.detail.uninstall')}
+                </Button>
+              )}
             </>
           ) : (
             <Button

@@ -950,7 +950,7 @@
       },
       "freshTailSize": {
         "label": "逐字保留的最近对话",
-        "description": "你最近的多少条消息（连同各自的完整回答）始终原样发送、从不摘要（2–24）。默认：6。"
+        "description": "逐字保留的最近对话轮数上限（2–24）。长对话可能提前摘要较早的轮次，为下一轮留出空间。默认：6。"
       },
       "newMemoryHeading": "新记忆",
       "storedMemoriesHeading": "已保存的记忆",
@@ -1042,7 +1042,8 @@
       "installedAt": "安装于 {{date}}",
       "legacy": "旧版",
       "uninstallTitle": "要卸载“{{name}}”吗？",
-      "uninstallDescription": "其文件将从技能文件夹中删除。你可以随时重新安装。"
+      "uninstallDescription": "其文件将从技能文件夹中删除。你可以随时重新安装。",
+      "fromAgentsDir": ".agents/skills"
     },
     "cli": {
       "title": "更喜欢终端？试试 <cli>Actovia CLI</cli>"
@@ -1053,7 +1054,35 @@
       "uninstalledTitle": "已卸载“{{name}}”",
       "uninstallFailed": "卸载失败",
       "updateFailed": "无法更新技能",
-      "copied": "已复制命令"
+      "copied": "已复制命令",
+      "mergedTitle_one": "已合并 {{count}} 个技能到 Actovia",
+      "mergedTitle_other": "已合并 {{count}} 个技能到 Actovia",
+      "mergeFailed": "合并失败"
+    },
+    "agentsDir": {
+      "detectedTitle_one": "检测到 ~/.agents/skills 中有 {{count}} 个技能",
+      "detectedTitle_other": "检测到 ~/.agents/skills 中有 {{count}} 个技能",
+      "detectedDescription": "你可以将它们合并到 Actovia，或打开开关直接使用 {{path}}。",
+      "activeTitle": "正在直接使用 ~/.agents/skills",
+      "activeDescription": "直接从 {{path}} 加载技能。重名时优先使用 Actovia 自身的技能。",
+      "skillCount_one": "{{count}} 个技能",
+      "skillCount_other": "{{count}} 个技能",
+      "newCount": "{{count}} 个新增",
+      "mergeAction": "合并…",
+      "useDirectlyLabel": "直接使用此目录",
+      "mergeDialog": {
+        "title": "从 ~/.agents/skills 合并技能",
+        "description": "将 {{count}} 个技能从 {{source}} 复制到 {{target}}。",
+        "new": "新增",
+        "exists": "已安装",
+        "conflictTitle_one": "{{count}} 个技能已在 Actovia 中安装",
+        "conflictTitle_other": "{{count}} 个技能已在 Actovia 中安装",
+        "skipExisting": "跳过已存在的技能",
+        "overwriteExisting": "覆盖已存在的技能",
+        "confirm_one": "合并 {{count}} 个技能",
+        "confirm_other": "合并 {{count}} 个技能"
+      },
+      "useDirectlyDescription": "无需复制，直接从该目录加载技能。重名时优先使用 Actovia 自身的技能。"
     }
   },
   "toast": {

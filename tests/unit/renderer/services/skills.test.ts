@@ -7,18 +7,22 @@ vi.mock('@actovia/shared/utils/http', async (importOriginal) => ({
 }))
 
 const {
+  AGENTS_SKILLS_URL,
   CURATED_URL,
   INSTALLED_SKILLS_URL,
   auditUrl,
   detailUrl,
+  getAgentsSkillsStatus,
   getCuratedSkills,
   getInstalledSkills,
   getSkillAudit,
   getSkillDetail,
   getSkillsRegistry,
+  mergeAgentsSkills,
   registryUrl,
   searchSkills,
-  searchUrl
+  searchUrl,
+  updateAgentsSkillsConfig
 } = await import('@/services/skills')
 
 afterEach(() => {
@@ -132,5 +136,23 @@ describe('skills read services', () => {
     await expect(getSkillAudit('o/r/s')).rejects.toThrow('relay is down')
     await expect(getCuratedSkills()).rejects.toThrow('relay is down')
     await expect(getInstalledSkills()).rejects.toThrow('relay is down')
+  })
+
+  it('calls the agents-skills status, config, and merge endpoints', async () => {
+    fetcherMock.mockResolvedValue({ detected: true })
+    await getAgentsSkillsStatus()
+    expect(fetcherMock).toHaveBeenCalledWith(AGENTS_SKILLS_URL)
+
+    await updateAgentsSkillsConfig({ useDirectly: true })
+    expect(fetcherMock).toHaveBeenCalledWith(`${AGENTS_SKILLS_URL}/config`, {
+      method: 'PATCH',
+      body: { useDirectly: true }
+    })
+
+    await mergeAgentsSkills({ conflictStrategy: 'skip' })
+    expect(fetcherMock).toHaveBeenCalledWith(`${AGENTS_SKILLS_URL}/merge`, {
+      method: 'POST',
+      body: { conflictStrategy: 'skip' }
+    })
   })
 })

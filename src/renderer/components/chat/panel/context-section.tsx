@@ -11,10 +11,7 @@ import { contextMeter } from '@/lib/context-meter'
 import { useFormat } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-/**
- * One fill per part, in the order they are drawn: the conversation in the
- * tone's accent, what the app adds in the chart greys.
- */
+/** Each part uses the same Color Tone swatch in the bar and legend. */
 export const PART_FILL: Record<ContextPartKey, string> = {
   system: 'bg-context-system',
   skills: 'bg-context-skills',

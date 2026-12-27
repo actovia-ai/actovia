@@ -1,5 +1,9 @@
 import type {
+  AgentsSkillsConfigPatch,
+  AgentsSkillsStatus,
   InstalledSkill,
+  MergeAgentsSkillsRequest,
+  MergeAgentsSkillsResult,
   SkillAuditResponse,
   SkillCuratedResponse,
   SkillDetail,
@@ -14,6 +18,7 @@ const BASE = '/api/v1/skills'
 export const REGISTRY_PAGE_SIZE = 24
 
 export const INSTALLED_SKILLS_URL = `${BASE}/installed`
+export const AGENTS_SKILLS_URL = `${BASE}/agents-skills`
 export const CURATED_URL = `${BASE}/curated`
 
 export function registryUrl(view: SkillsView, page: number): string {
@@ -65,6 +70,21 @@ export const toggleSkill = (slug: string, isActive: boolean) =>
   fetcher<{ success: true }>(`${BASE}/${encodeURIComponent(slug)}/toggle`, {
     method: 'PATCH',
     body: { isActive }
+  })
+
+export const getAgentsSkillsStatus = () =>
+  fetcher<AgentsSkillsStatus>(AGENTS_SKILLS_URL)
+
+export const updateAgentsSkillsConfig = (patch: AgentsSkillsConfigPatch) =>
+  fetcher<AgentsSkillsStatus>(`${AGENTS_SKILLS_URL}/config`, {
+    method: 'PATCH',
+    body: { ...patch }
+  })
+
+export const mergeAgentsSkills = (request: MergeAgentsSkillsRequest) =>
+  fetcher<MergeAgentsSkillsResult>(`${AGENTS_SKILLS_URL}/merge`, {
+    method: 'POST',
+    body: { ...request }
   })
 
 /** The the Actovia CLI equivalent of the Install button, shown on every detail page. */

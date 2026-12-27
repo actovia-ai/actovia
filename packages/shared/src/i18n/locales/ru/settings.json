@@ -962,7 +962,7 @@
       },
       "freshTailSize": {
         "label": "Последние обмены дословно",
-        "description": "Сколько ваших последних сообщений вместе с полными ответами на них всегда отправляются как есть и никогда не сжимаются (2–24). По умолчанию: 6."
+        "description": "Максимальное число недавних обменов сообщениями, сохраняемых дословно (2–24). В длинных беседах ранние обмены могут быть обобщены раньше, чтобы оставить место для следующего. По умолчанию: 6."
       },
       "newMemoryHeading": "Новое воспоминание",
       "storedMemoriesHeading": "Сохранённые воспоминания",
@@ -1063,7 +1063,8 @@
       "installedAt": "Установлен {{date}}",
       "legacy": "Устаревший",
       "uninstallTitle": "Удалить «{{name}}»?",
-      "uninstallDescription": "Его файлы будут удалены из папки навыков. Установить его снова можно в любой момент."
+      "uninstallDescription": "Его файлы будут удалены из папки навыков. Установить его снова можно в любой момент.",
+      "fromAgentsDir": ".agents/skills"
     },
     "cli": {
       "title": "Предпочитаете терминал? Используйте <cli>Actovia CLI</cli>"
@@ -1074,7 +1075,45 @@
       "uninstalledTitle": "«{{name}}» удалён",
       "uninstallFailed": "Не удалось удалить",
       "updateFailed": "Не удалось обновить навык",
-      "copied": "Команда скопирована"
+      "copied": "Команда скопирована",
+      "mergedTitle_one": "Объединен {{count}} навык в Actovia",
+      "mergedTitle_few": "Объединены {{count}} навыка в Actovia",
+      "mergedTitle_many": "Объединено {{count}} навыков в Actovia",
+      "mergedTitle_other": "Объединено {{count}} навыка в Actovia",
+      "mergeFailed": "Ошибка объединения"
+    },
+    "agentsDir": {
+      "detectedTitle_one": "Найден {{count}} навык в ~/.agents/skills",
+      "detectedTitle_few": "Найдены {{count}} навыка в ~/.agents/skills",
+      "detectedTitle_many": "Найдено {{count}} навыков в ~/.agents/skills",
+      "detectedTitle_other": "Найдено {{count}} навыка в ~/.agents/skills",
+      "detectedDescription": "Объедините их с Actovia или включите переключатель для загрузки напрямую из {{path}}.",
+      "activeTitle": "Прямое использование ~/.agents/skills",
+      "activeDescription": "Навыки загружаются напрямую из {{path}}. При совпадении имен приоритет у навыков Actovia.",
+      "skillCount_one": "{{count}} навык",
+      "skillCount_few": "{{count}} навыка",
+      "skillCount_many": "{{count}} навыков",
+      "skillCount_other": "{{count}} навыка",
+      "newCount": "{{count}} новых",
+      "mergeAction": "Объединить…",
+      "useDirectlyLabel": "Использовать напрямую",
+      "mergeDialog": {
+        "title": "Объединить навыки из ~/.agents/skills",
+        "description": "Скопировать {{count}} навыков из {{source}} в {{target}}.",
+        "new": "Новый",
+        "exists": "Уже установлен",
+        "conflictTitle_one": "{{count}} навык уже установлен в Actovia",
+        "conflictTitle_few": "{{count}} навыка уже установлены в Actovia",
+        "conflictTitle_many": "{{count}} навыков уже установлены в Actovia",
+        "conflictTitle_other": "{{count}} навыка уже установлены в Actovia",
+        "skipExisting": "Пропустить существующие",
+        "overwriteExisting": "Перезаписать существующие",
+        "confirm_one": "Объединить {{count}} навык",
+        "confirm_few": "Объединить {{count}} навыка",
+        "confirm_many": "Объединить {{count}} навыков",
+        "confirm_other": "Объединить {{count}} навыка"
+      },
+      "useDirectlyDescription": "Загружать навыки из этой папки без копирования. При совпадении имен приоритет у навыков Actovia."
     }
   },
   "toast": {

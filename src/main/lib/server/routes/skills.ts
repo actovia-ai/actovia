@@ -19,10 +19,13 @@ import {
   SkillsApiError
 } from '../../ai/skills/skills-sh-client'
 import {
+  getAgentsSkillsStatus,
   installSkill,
   listInstalledSkills,
+  mergeAgentsSkills,
   toggleSkillActive,
-  uninstallSkill
+  uninstallSkill,
+  updateAgentsSkillsConfig
 } from '../../ai/skills/skills-store'
 import { logger } from '../../logger'
 import type { Variables } from '../types'
@@ -39,6 +42,20 @@ const VIEWS: SkillsView[] = ['all-time', 'trending', 'hot']
 
 const IdSchema = z.object({ id: z.string().trim().min(1) })
 const ToggleSchema = z.object({ isActive: z.boolean() })
+const AgentsConfigSchema = z
+  .object({
+    useDirectly: z.boolean().optional(),
+    promptDismissed: z.boolean().optional()
+  })
+  .refine(
+    (data) =>
+      data.useDirectly !== undefined || data.promptDismissed !== undefined,
+    { message: 'At least one field is required' }
+  )
+const MergeAgentsSchema = z.object({
+  conflictStrategy: z.enum(['skip', 'overwrite']).default('skip'),
+  slugs: z.array(z.string().trim().min(1)).optional()
+})
 
 /** Upstream failures → typed AppErrors the renderer can translate. */
 function toRegistryError(err: unknown): never {
@@ -131,9 +148,47 @@ skillsRouter.get('/audit', async (c) => {
   }
 })
 
-// GET /installed — the lockfile, as a list
+// GET /installed — the lockfile (plus ~/.agents/skills when enabled), as a list
 skillsRouter.get('/installed', async (c) => {
   return successResponse(c, await listInstalledSkills())
+})
+
+// GET /agents-skills — inspect ~/.agents/skills and current integration mode
+skillsRouter.get('/agents-skills', async (c) => {
+  return successResponse(c, await getAgentsSkillsStatus())
+})
+
+// PATCH /agents-skills/config { useDirectly?, promptDismissed? }
+skillsRouter.patch('/agents-skills/config', async (c) => {
+  const parsed = AgentsConfigSchema.safeParse(
+    await c.req.json().catch(() => ({}))
+  )
+  if (!parsed.success) {
+    throw new ValidationError(ErrorCode.VALIDATION_INVALID_INPUT)
+  }
+  const status = await updateAgentsSkillsConfig(parsed.data)
+  logger.info('skills', 'agents-skills config updated', {
+    useDirectly: status.useDirectly,
+    promptDismissed: status.promptDismissed
+  })
+  return successResponse(c, status)
+})
+
+// POST /agents-skills/merge { conflictStrategy, slugs? }
+skillsRouter.post('/agents-skills/merge', async (c) => {
+  const parsed = MergeAgentsSchema.safeParse(
+    await c.req.json().catch(() => ({}))
+  )
+  if (!parsed.success) {
+    throw new ValidationError(ErrorCode.VALIDATION_INVALID_INPUT)
+  }
+  const result = await mergeAgentsSkills(parsed.data)
+  logger.info('skills', 'merged agents skills', {
+    merged: result.merged.length,
+    skipped: result.skipped.length,
+    failed: result.failed.length
+  })
+  return successResponse(c, result)
 })
 
 // POST /install { id } — fetch the files from the registry and write them

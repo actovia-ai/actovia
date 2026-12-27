@@ -165,7 +165,7 @@ export function Personality({ form }: { form: UseFormReturnType }) {
         <SettingsRow
           label={t('personality.nickname.label')}
           controlId="personality-nickname"
-          layout="inline-input"
+          layout="vertical"
         >
           <Input
             id="personality-nickname"
@@ -180,7 +180,7 @@ export function Personality({ form }: { form: UseFormReturnType }) {
         <SettingsRow
           label={t('personality.occupation.label')}
           controlId="personality-occupation"
-          layout="inline-input"
+          layout="vertical"
         >
           <Input
             id="personality-occupation"

@@ -1125,6 +1125,7 @@ function Messages({
   }, [])
 
   const showOlderSpinner = useDelayed(loadingOlder)
+  const hasToc = (olderQuestions?.length ?? 0) + questions.length >= 2
 
   return (
     <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -1133,6 +1134,10 @@ function Messages({
           // A query container: a comparison takes its width from the chat
           // area (`cqw`), not from the reading column it stands in.
           'no-scrollbar @container flex flex-1 flex-col items-center gap-8 overflow-y-scroll px-6 pt-[calc(1rem+var(--chat-header-inset,0rem))] transition-[padding] duration-200 ease-out [overflow-anchor:none]',
+          // Reserve right gutter on narrow panes (e.g. minimum width with the
+          // right drawer open) so the floating TOC dots never collide with text;
+          // wider panes already center `max-w-(--chat-measure)` with spare margin.
+          hasToc && 'pr-9 @[50rem]:pr-6',
           // Room for the floating composer to clear the last message — but
           // only once it's floating (the landing screen keeps it in flow).
           // The height of the dock in `chat.tsx` (`--composer-dock`: its
@@ -1161,7 +1166,7 @@ function Messages({
             {!discoverHasContent && (
               <>
                 <OdyMark className="mb-5 -ml-1 size-13" />
-                <p className="text-3xl font-semibold tracking-tight text-balance">
+                <p className="text-3xl leading-[1.15] font-semibold tracking-tight text-balance">
                   {t('messageList.greetingTitle')}
                 </p>
                 <p className="text-muted-foreground mt-2 text-base">

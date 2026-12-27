@@ -102,7 +102,7 @@ const TopicSection = memo(function TopicSection({
 }) {
   return (
     <section className="mt-5 first:mt-2">
-      <p className="text-muted-foreground text-2xs mb-1 font-semibold tracking-wide uppercase">
+      <p className="text-muted-foreground text-2xs mb-1 font-semibold tracking-wider uppercase">
         {group.topic}
       </p>
       <div className="flex flex-col">

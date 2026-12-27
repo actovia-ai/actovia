@@ -6,6 +6,8 @@ import { act, createElement, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+const route = vi.hoisted(() => ({ id: 'chat-1' as string | undefined }))
+
 ;(
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true
@@ -38,7 +40,7 @@ vi.mock('border-beam', () => ({
 let resolvedTheme = 'light'
 vi.mock('next-themes', () => ({ useTheme: () => ({ resolvedTheme }) }))
 vi.mock('react-router', () => ({
-  useParams: () => ({ id: 'chat-1' }),
+  useParams: () => route,
   useNavigate: () => vi.fn()
 }))
 vi.mock('@/hooks/use-upload', () => ({
@@ -99,6 +101,8 @@ let store: ReturnType<typeof createStore>
 beforeEach(() => {
   glow = {}
   resolvedTheme = 'light'
+  route.id = 'chat-1'
+  window.localStorage.clear()
   track = { stop: vi.fn() }
   stream = { getTracks: () => [track] } as unknown as MediaStream
   getUserMedia = vi.fn(() => Promise.resolve(stream))
@@ -119,13 +123,13 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-const show = () =>
+const show = (chatId = 'chat-1', sendMessage = vi.fn()) =>
   act(async () =>
     root.render(
       createElement(
         Provider,
         { store },
-        createElement(InputBox, { chatId: 'chat-1', sendMessage: vi.fn() })
+        createElement(InputBox, { chatId, sendMessage })
       )
     )
   )
@@ -233,5 +237,69 @@ describe('the composer voice glow', () => {
     for (const prop of ['motion', 'flow', 'hueDuration', 'paused']) {
       expect(glow[prop]).toBeUndefined()
     }
+  })
+})
+
+describe('the composer draft', () => {
+  it('keeps a prefilled question without carrying it into another chat', async () => {
+    store.set(chatInputAtom, 'explain this quote')
+    await show('chat-1')
+    expect(host.querySelector('textarea')?.value).toBe('explain this quote')
+
+    await act(() => root.unmount())
+    root = createRoot(host)
+    route.id = 'chat-2'
+    await show('chat-2')
+    expect(host.querySelector('textarea')?.value).toBe('')
+    expect(window.localStorage.getItem('actovia:chat-draft:chat-1')).toBe(
+      'explain this quote'
+    )
+  })
+
+  it('restores an unsent draft, saves edits, and clears it on send', async () => {
+    const key = 'actovia:chat-draft:chat-1'
+    const sendMessage = vi.fn()
+    window.localStorage.setItem(key, 'unfinished')
+
+    await show('chat-1', sendMessage)
+    expect(host.querySelector('textarea')?.value).toBe('unfinished')
+
+    await act(() => store.set(chatInputAtom, 'edited draft'))
+    expect(window.localStorage.getItem(key)).toBe('edited draft')
+
+    await press('composer.send')
+    expect(sendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ text: 'edited draft' })
+    )
+    expect(window.localStorage.getItem(key)).toBeNull()
+  })
+
+  it('loads the active chat draft without replacing another chat draft', async () => {
+    window.localStorage.setItem('actovia:chat-draft:chat-1', 'first chat')
+    window.localStorage.setItem('actovia:chat-draft:chat-2', 'second chat')
+
+    await show('chat-1')
+    expect(host.querySelector('textarea')?.value).toBe('first chat')
+
+    route.id = 'chat-2'
+    await show('chat-2')
+    expect(host.querySelector('textarea')?.value).toBe('second chat')
+    expect(window.localStorage.getItem('actovia:chat-draft:chat-1')).toBe(
+      'first chat'
+    )
+  })
+
+  it('keeps the new-chat draft across fresh chat IDs', async () => {
+    const key = 'actovia:chat-draft:new'
+    route.id = undefined
+    window.localStorage.setItem(key, 'new chat draft')
+
+    await show('ephemeral-chat-1')
+    expect(host.querySelector('textarea')?.value).toBe('new chat draft')
+
+    await act(() => root.unmount())
+    root = createRoot(host)
+    await show('ephemeral-chat-2')
+    expect(host.querySelector('textarea')?.value).toBe('new chat draft')
   })
 })

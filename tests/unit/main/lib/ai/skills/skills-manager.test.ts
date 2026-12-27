@@ -6,11 +6,18 @@ import { join } from 'path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 
 const skillsDir = mkdtempSync(join(tmpdir(), 'actovia-skills-manager-'))
+const agentsDir = mkdtempSync(join(tmpdir(), 'actovia-agents-skills-'))
 
 vi.mock('electron', () => ({ app: { getPath: () => '/tmp' } }))
-vi.mock('@main/lib/paths', () => ({ getSkillsDir: () => skillsDir }))
+vi.mock('@main/lib/paths', () => ({
+  getSkillsDir: () => skillsDir,
+  getAgentsSkillsDir: () => agentsDir
+}))
 
-afterAll(() => rmSync(skillsDir, { recursive: true, force: true }))
+afterAll(() => {
+  rmSync(skillsDir, { recursive: true, force: true })
+  rmSync(agentsDir, { recursive: true, force: true })
+})
 
 function seed(slug: string, isActive: boolean, body: string) {
   const dir = join(skillsDir, slug)
@@ -126,5 +133,63 @@ describe('skills-manager (seam)', () => {
     const { getActiveSkillsIndex } =
       await import('@main/lib/ai/skills/skills-manager')
     expect(await getActiveSkillsIndex()).toBe('')
+  })
+
+  it('includes ~/.agents/skills in index and inline content when useDirectly is enabled and parses CRLF', async () => {
+    writeFileSync(
+      join(skillsDir, '.lock.json'),
+      JSON.stringify({
+        skills: {
+          alpha: seed('alpha', true, '---\nname: Alpha\n---\nActovia alpha\n')
+        }
+      })
+    )
+    writeFileSync(
+      join(skillsDir, '.agents-config.json'),
+      JSON.stringify({
+        useDirectly: true,
+        promptDismissed: false,
+        disabledSlugs: ['muted']
+      })
+    )
+    // Duplicate alpha in agentsDir should be shadowed by Actovia's alpha
+    mkdirSync(join(agentsDir, 'alpha'), { recursive: true })
+    writeFileSync(join(agentsDir, 'alpha', 'SKILL.md'), 'Shadowed\n')
+
+    mkdirSync(join(agentsDir, 'gamma'), { recursive: true })
+    writeFileSync(
+      join(agentsDir, 'gamma', 'SKILL.md'),
+      '---\r\nname: Gamma\r\ndescription: CRLF skill\r\n---\r\nRun $SKILL_DIR/run.ps1\r\n'
+    )
+    mkdirSync(join(agentsDir, 'muted'), { recursive: true })
+    writeFileSync(join(agentsDir, 'muted', 'SKILL.md'), 'Muted body\n')
+
+    const {
+      getActiveSkillsContent,
+      getActiveSkillsIndex,
+      getSkillsContentBySlugs
+    } = await import('@main/lib/ai/skills/skills-manager')
+
+    const index = await getActiveSkillsIndex()
+    expect(index).toContain(
+      `- alpha: Actovia alpha — ${join(skillsDir, 'alpha', 'SKILL.md')}`
+    )
+    expect(index).toContain(
+      `- gamma: CRLF skill — ${join(agentsDir, 'gamma', 'SKILL.md')}`
+    )
+    expect(index).not.toContain('muted')
+
+    const activeContent = await getActiveSkillsContent()
+    expect(activeContent).toContain(
+      `<skill name="alpha">\nActovia alpha\n</skill>`
+    )
+    expect(activeContent).toContain(
+      `<skill name="gamma">\nRun ${join(agentsDir, 'gamma')}/run.ps1\n</skill>`
+    )
+    expect(activeContent).not.toContain('Muted body')
+
+    // Explicit slug selection still works for disabled external skills unless activeOnly=true
+    expect(await getSkillsContentBySlugs(['muted'])).toContain('Muted body')
+    expect(await getSkillsContentBySlugs(['muted'], true)).toBe('')
   })
 })

@@ -150,7 +150,9 @@ export function Profile({ form }: { form: UseFormReturnType }) {
           fallback={(nickname ?? you).slice(0, 1).toUpperCase()}
         />
         <div className="flex flex-col items-center gap-1">
-          <h2 className="text-lg font-semibold">{nickname ?? you}</h2>
+          <h2 className="text-lg leading-snug font-semibold tracking-tight">
+            {nickname ?? you}
+          </h2>
           <Badge variant="secondary" className="text-xs font-normal">
             {t('state.runOnLocal')}
           </Badge>

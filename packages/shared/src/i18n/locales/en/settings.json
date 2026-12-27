@@ -954,7 +954,7 @@
       },
       "freshTailSize": {
         "label": "Recent exchanges kept word for word",
-        "description": "How many of your latest messages, each with the whole answer to it, are always sent as they are and never summarized (2–24). Default: 6."
+        "description": "Maximum number of recent exchanges kept word for word (2–24). Long conversations may summarize older exchanges sooner to leave room for the next turn. Default: 6."
       },
       "newMemoryHeading": "New memory",
       "storedMemoriesHeading": "Stored memories",
@@ -1046,8 +1046,34 @@
       "emptyHint": "Open Discover to find one, or run the `actovia` CLI in your terminal.",
       "installedAt": "Installed {{date}}",
       "legacy": "Legacy",
+      "fromAgentsDir": ".agents/skills",
       "uninstallTitle": "Uninstall “{{name}}”?",
       "uninstallDescription": "Its files are removed from the skills folder. You can install it again at any time."
+    },
+    "agentsDir": {
+      "detectedTitle_one": "Found {{count}} skill in ~/.agents/skills",
+      "detectedTitle_other": "Found {{count}} skills in ~/.agents/skills",
+      "detectedDescription": "Merge them into Actovia, or toggle the switch to load directly from {{path}}.",
+      "activeTitle": "Using ~/.agents/skills directly",
+      "activeDescription": "Loading skills directly from {{path}}. Actovia’s own skills take priority on duplicate names.",
+      "skillCount_one": "{{count}} skill",
+      "skillCount_other": "{{count}} skills",
+      "newCount": "{{count}} new",
+      "mergeAction": "Merge…",
+      "useDirectlyLabel": "Use directly",
+      "useDirectlyDescription": "Load skills from this folder without copying. Actovia’s own skills take priority on duplicate names.",
+      "mergeDialog": {
+        "title": "Merge skills from ~/.agents/skills",
+        "description": "Copy {{count}} skills from {{source}} into {{target}}.",
+        "new": "New",
+        "exists": "Already installed",
+        "conflictTitle_one": "{{count}} skill is already installed in Actovia",
+        "conflictTitle_other": "{{count}} skills are already installed in Actovia",
+        "skipExisting": "Skip existing skills",
+        "overwriteExisting": "Overwrite existing skills",
+        "confirm_one": "Merge {{count}} skill",
+        "confirm_other": "Merge {{count}} skills"
+      }
     },
     "cli": {
       "title": "Prefer the terminal? Use <cli>the Actovia CLI</cli>"
@@ -1058,6 +1084,9 @@
       "uninstalledTitle": "“{{name}}” uninstalled",
       "uninstallFailed": "Uninstall failed",
       "updateFailed": "Couldn’t update the skill",
+      "mergedTitle_one": "Merged {{count}} skill into Actovia",
+      "mergedTitle_other": "Merged {{count}} skills into Actovia",
+      "mergeFailed": "Merge failed",
       "copied": "Command copied"
     }
   },

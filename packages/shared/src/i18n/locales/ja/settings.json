@@ -950,7 +950,7 @@
       },
       "freshTailSize": {
         "label": "原文のまま残す最近のやり取り",
-        "description": "最新のメッセージのうち、それぞれへの回答全体を含めて、常にそのまま送信し要約しない数（2〜24）。既定値：6。"
+        "description": "直近のやり取りをそのまま保持する最大回数（2–24）。長い会話では次の応答に余裕を持たせるため、以前のやり取りを早めに要約することがあります。既定値：6。"
       },
       "newMemoryHeading": "新しいメモリー",
       "storedMemoriesHeading": "保存されたメモリー",
@@ -1042,7 +1042,8 @@
       "installedAt": "{{date}} にインストール",
       "legacy": "旧形式",
       "uninstallTitle": "「{{name}}」をアンインストールしますか？",
-      "uninstallDescription": "ファイルはスキルフォルダから削除されます。いつでも再インストールできます。"
+      "uninstallDescription": "ファイルはスキルフォルダから削除されます。いつでも再インストールできます。",
+      "fromAgentsDir": ".agents/skills"
     },
     "cli": {
       "title": "ターミナル派なら <cli>Actovia CLI</cli>"
@@ -1053,7 +1054,35 @@
       "uninstalledTitle": "「{{name}}」をアンインストールしました",
       "uninstallFailed": "アンインストールに失敗しました",
       "updateFailed": "スキルを更新できませんでした",
-      "copied": "コマンドをコピーしました"
+      "copied": "コマンドをコピーしました",
+      "mergedTitle_one": "{{count}} 件のスキルを Actovia にマージしました",
+      "mergedTitle_other": "{{count}} 件のスキルを Actovia にマージしました",
+      "mergeFailed": "マージに失敗しました"
+    },
+    "agentsDir": {
+      "detectedTitle_one": "~/.agents/skills に {{count}} 件のスキルが見つかりました",
+      "detectedTitle_other": "~/.agents/skills に {{count}} 件のスキルが見つかりました",
+      "detectedDescription": "Actovia にマージするか、スイッチを切り替えて {{path}} から直接読み込みます。",
+      "activeTitle": "~/.agents/skills を直接使用中",
+      "activeDescription": "{{path}} からスキルを直接読み込んでいます。重複時は Actovia のスキルが優先されます。",
+      "skillCount_one": "{{count}} 件のスキル",
+      "skillCount_other": "{{count}} 件のスキル",
+      "newCount": "新規 {{count}} 件",
+      "mergeAction": "マージ…",
+      "useDirectlyLabel": "直接使用",
+      "mergeDialog": {
+        "title": "~/.agents/skills からスキルをマージ",
+        "description": "{{count}} 件のスキルを {{source}} から {{target}} にコピーします。",
+        "new": "新規",
+        "exists": "インストール済み",
+        "conflictTitle_one": "{{count}} 件のスキルは既に Actovia にインストールされています",
+        "conflictTitle_other": "{{count}} 件のスキルは既に Actovia にインストールされています",
+        "skipExisting": "既存のスキルをスキップ",
+        "overwriteExisting": "既存のスキルを上書き",
+        "confirm_one": "{{count}} 件をマージ",
+        "confirm_other": "{{count}} 件をマージ"
+      },
+      "useDirectlyDescription": "コピーせずにこのフォルダからスキルを直接読み込みます。重複時は Actovia のスキルが優先されます。"
     }
   },
   "toast": {

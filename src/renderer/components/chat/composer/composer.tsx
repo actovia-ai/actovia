@@ -3,7 +3,7 @@ import { composeQuoted } from '@actovia/shared/utils/quoted-text'
 import { Cancel01Icon, ArrowTurnForwardIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { BorderBeam } from 'border-beam'
-import { useAtom, useAtomValue } from 'jotai'
+import { atom, useAtom, useAtomValue, useStore } from 'jotai'
 import { useTheme } from 'next-themes'
 import {
   ChangeEvent,
@@ -63,6 +63,10 @@ const ROW_GAP = 4
  */
 const PILL_RADIUS = 28
 
+// The input atom outlives a mounted chat. Distinguish the previous chat's
+// saved text from a new prefill handed to the composer before it mounts.
+const lastSavedInputAtom = atom('')
+
 // Props are deliberately few and stable: this is `memo`'d, and `<Chat>`
 // re-renders on every streamed frame. It used to also take `messages`,
 // `setMessages` and `lastUsage` — none of them read — and `messages` alone
@@ -98,6 +102,10 @@ function InputBox({
   const status = mode === 'draft' ? 'idle' : chatStatus
   const stop = useAtomValue(chatStopFnAtom)
   const { id } = useParams()
+  const draftStorageKey =
+    mode === 'chat' ? `actovia:chat-draft:${id ?? 'new'}` : null
+  const [loadedDraftKey, setLoadedDraftKey] = useState<string | null>(null)
+  const store = useStore()
   const navigate = useNavigate()
   const [caret, setCaret] = useState(0)
   const { uploadFile } = useUpload()
@@ -118,6 +126,25 @@ function InputBox({
   const [voiceStream, setVoiceStream] = useState<MediaStream | null>(null)
   const [mcpMentions, setMcpMentions] = useState<McpServerMention[]>([])
   const { data: mcpServers } = useMcpServers({ enabled: mode === 'chat' })
+
+  useLayoutEffect(() => {
+    if (draftStorageKey === null) return
+    const pending = store.get(chatInputAtom)
+    const draft =
+      pending && pending !== store.get(lastSavedInputAtom)
+        ? pending
+        : (window.localStorage.getItem(draftStorageKey) ?? '')
+    setInput(draft)
+    setCaret(draft.length)
+    setLoadedDraftKey(draftStorageKey)
+  }, [draftStorageKey, setInput, store])
+
+  useEffect(() => {
+    if (draftStorageKey === null || loadedDraftKey !== draftStorageKey) return
+    if (input.length > 0) window.localStorage.setItem(draftStorageKey, input)
+    else window.localStorage.removeItem(draftStorageKey)
+    store.set(lastSavedInputAtom, input)
+  }, [draftStorageKey, input, loadedDraftKey, store])
 
   useEffect(() => {
     setMcpMentions([])
@@ -249,6 +276,8 @@ function InputBox({
     // A quote is sent with a question about it, not by itself.
     if (quote !== null && input.trim() === '') return
 
+    if (draftStorageKey !== null)
+      window.localStorage.removeItem(draftStorageKey)
     sendMessage({
       text: quote === null ? input : composeQuoted(quote, input),
       attachments: attachments ?? [],
@@ -270,6 +299,7 @@ function InputBox({
     input,
     mcpMentions,
     quote,
+    draftStorageKey,
     sendMessage,
     setAttachments,
     setMcpMentions,

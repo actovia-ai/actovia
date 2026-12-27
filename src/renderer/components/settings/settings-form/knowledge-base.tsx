@@ -436,7 +436,7 @@ export function KnowledgeBase({ form }: { form: UseFormReturnType }) {
               description={t('knowledgeBase:serverUrl.description')}
               controlId="knowledge-base-url"
               error={fieldState.error}
-              layout="inline-input"
+              layout="vertical"
             >
               <AddressInput
                 id="knowledge-base-url"
@@ -459,7 +459,7 @@ export function KnowledgeBase({ form }: { form: UseFormReturnType }) {
               description={t('knowledgeBase:apiKey.description')}
               controlId="knowledge-base-api-key"
               error={fieldState.error}
-              layout="inline-input"
+              layout="vertical"
             >
               <SecretInput
                 id="knowledge-base-api-key"
@@ -596,7 +596,7 @@ export function KnowledgeBase({ form }: { form: UseFormReturnType }) {
           {/* The label every SettingsSection carries, plus this list's count
               and its actions. */}
           <div className="flex items-center justify-between px-1">
-            <h2 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+            <h2 className="text-muted-foreground text-xs font-medium tracking-wider uppercase">
               {t('knowledgeBase:documents.title')}
               {docs.length > 0 && (
                 <span className="ml-1.5 tabular-nums">{docs.length}</span>

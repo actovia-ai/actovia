@@ -13,7 +13,7 @@ function Progress({
     <ProgressPrimitive.Root
       value={value}
       data-slot="progress"
-      className={cn('flex flex-wrap gap-2', className)}
+      className={cn('flex flex-wrap gap-3', className)}
       {...props}
     >
       {children}
@@ -28,7 +28,7 @@ function ProgressTrack({ className, ...props }: ProgressPrimitive.Track.Props) {
   return (
     <ProgressPrimitive.Track
       className={cn(
-        'relative flex h-1 w-full items-center overflow-x-hidden rounded-full bg-switch-track',
+        'relative flex h-2 w-full items-center overflow-x-hidden rounded-2xl bg-muted',
         className
       )}
       data-slot="progress-track"
@@ -37,7 +37,6 @@ function ProgressTrack({ className, ...props }: ProgressPrimitive.Track.Props) {
   )
 }
 
-// Base UI supplies percentage width; only its fill changes as progress arrives.
 function ProgressIndicator({
   className,
   ...props
@@ -45,10 +44,7 @@ function ProgressIndicator({
   return (
     <ProgressPrimitive.Indicator
       data-slot="progress-indicator"
-      className={cn(
-        'h-full rounded-full bg-primary-ink transition-[width] duration-200 ease-out',
-        className
-      )}
+      className={cn('h-full bg-primary transition-all', className)}
       {...props}
     />
   )

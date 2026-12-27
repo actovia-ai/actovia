@@ -15,7 +15,7 @@ function ProviderFavicon({ site }: { site: string }) {
   return (
     <span
       aria-hidden="true"
-      className="grid size-4 shrink-0 place-items-center overflow-hidden rounded-xs"
+      className="grid size-5 shrink-0 place-items-center overflow-hidden rounded-sm"
     >
       {failed ? (
         <HugeiconsIcon icon={PlugIcon} className="size-full" />

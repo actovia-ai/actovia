@@ -25,7 +25,7 @@ export function S3({ form }: { form: UseFormReturnType }) {
               description={t('tools.s3.endpoint.description')}
               controlId="s3-endpoint-input"
               error={fieldState.error}
-              layout="inline-input"
+              layout="vertical"
             >
               <Input
                 {...field}
@@ -61,7 +61,7 @@ export function S3({ form }: { form: UseFormReturnType }) {
               description={t('tools.s3.region.description')}
               controlId="s3-region-input"
               error={fieldState.error}
-              layout="inline-input"
+              layout="vertical"
             >
               <Input
                 type="text"
@@ -82,7 +82,7 @@ export function S3({ form }: { form: UseFormReturnType }) {
               description={t('tools.s3.bucket.description')}
               controlId="s3-bucket-input"
               error={fieldState.error}
-              layout="inline-input"
+              layout="vertical"
             >
               <Input
                 type="text"
@@ -103,7 +103,7 @@ export function S3({ form }: { form: UseFormReturnType }) {
               description={t('tools.s3.accessKeyId.description')}
               controlId="s3-accessKeyId-input"
               error={fieldState.error}
-              layout="inline-input"
+              layout="vertical"
             >
               <SecretInput
                 id="s3-accessKeyId-input"
@@ -122,7 +122,7 @@ export function S3({ form }: { form: UseFormReturnType }) {
               description={t('tools.s3.secretAccessKey.description')}
               controlId="s3-secretAccessKey-input"
               error={fieldState.error}
-              layout="inline-input"
+              layout="vertical"
             >
               <SecretInput
                 id="s3-secretAccessKey-input"

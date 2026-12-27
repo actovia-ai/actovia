@@ -10,7 +10,8 @@ vi.mock('electron', () => ({ app: { getPath: () => '/tmp' } }))
 vi.mock('@main/lib/db/db', () => ({ db: {}, pglite: {} }))
 vi.mock('@main/lib/ai/context-management/queries', () => ({
   getContextItems: vi.fn(),
-  appendContextItem: vi.fn()
+  appendContextItem: vi.fn(),
+  getMessagesByIds: vi.fn(async () => [])
 }))
 vi.mock('@main/lib/ai/context-management/compaction', () => ({
   runFullCompaction: vi.fn()
@@ -27,6 +28,14 @@ const { getContextItems } =
   await import('@main/lib/ai/context-management/queries')
 
 const fakeModel = { id: 'gpt-4.1-mini' } as unknown as Model<string>
+
+function compactionStarts() {
+  vi.mocked(runFullCompaction).mockImplementation(
+    async (_chat, _model, _key, _runs, budget) => {
+      budget?.onStart?.()
+    }
+  )
+}
 
 function makeItems(count: number, perItemTokens: number) {
   return Array.from({ length: count }, (_, i) => ({
@@ -52,7 +61,7 @@ describe("LcmManager compacts against the model's window", () => {
   ): Promise<boolean> {
     // 100 items × 1 000 = 100 000 tokens; compaction leaves them as they are.
     vi.mocked(getContextItems).mockResolvedValue(makeItems(items, 1_000))
-    vi.mocked(runFullCompaction).mockResolvedValue(undefined)
+    compactionStarts()
     const events: LcmStatusEvent[] = []
     const off = lcmStatusBus.subscribe('chat-test', (e) => events.push(e))
     const lcm = new LcmManager('chat-test', fakeModel, 'k', {
@@ -107,16 +116,21 @@ describe('LcmManager.compactAfterTurn emits status events', () => {
   it('compacts at the default 40% trigger even when the context is below 60%', async () => {
     vi.mocked(getContextItems)
       .mockResolvedValueOnce(makeItems(45, 100))
-      .mockResolvedValueOnce(makeItems(45, 100))
       .mockResolvedValueOnce(makeItems(32, 100))
-      .mockResolvedValueOnce(makeItems(32, 100))
-    vi.mocked(runFullCompaction).mockResolvedValue(undefined)
+    compactionStarts()
     const lcm = new LcmManager('chat-test', fakeModel, 'k', {
       contextWindow: 10_000
     })
     expect(lcm.tokenBudget).toBe(4_000)
     await lcm.compactAfterTurn()
     expect(runFullCompaction).toHaveBeenCalledTimes(1)
+    expect(runFullCompaction).toHaveBeenCalledWith(
+      'chat-test',
+      fakeModel,
+      'k',
+      6,
+      expect.objectContaining({ targetTokens: 2600, freshTailTokens: 2080 })
+    )
   })
 
   it('stops repeating compaction when the protected tail prevents progress', async () => {
@@ -125,19 +139,22 @@ describe('LcmManager.compactAfterTurn emits status events', () => {
     const lcm = new LcmManager('chat-test', fakeModel, 'k', {
       contextWindow: 10_000
     })
+    const events: LcmStatusEvent[] = []
+    const off = lcmStatusBus.subscribe('chat-test', (event) =>
+      events.push(event)
+    )
     await lcm.compactAfterTurn()
+    off()
     expect(runFullCompaction).toHaveBeenCalledTimes(1)
+    expect(events).toEqual([])
   })
 
   it('emits start then complete when over threshold', async () => {
     // First call (before): 100 items × 100 = 10000 tokens, ABOVE 75% of 10_000.
-    // Subsequent calls (loop guard + after): same items but shrink each round.
     vi.mocked(getContextItems)
       .mockResolvedValueOnce(makeItems(100, 100)) // initial threshold check
-      .mockResolvedValueOnce(makeItems(100, 100)) // round 0 guard
-      .mockResolvedValueOnce(makeItems(20, 100)) // round 1 guard — below target
       .mockResolvedValueOnce(makeItems(20, 100)) // final "after" snapshot
-    vi.mocked(runFullCompaction).mockResolvedValue(undefined)
+    compactionStarts()
 
     const events: LcmStatusEvent[] = []
     const off = lcmStatusBus.subscribe('chat-test', (e) => events.push(e))
@@ -168,7 +185,12 @@ describe('LcmManager.compactAfterTurn emits status events', () => {
     vi.mocked(getContextItems)
       .mockResolvedValueOnce(makeItems(100, 100)) // threshold check — over
       .mockResolvedValue(makeItems(100, 100))
-    vi.mocked(runFullCompaction).mockRejectedValue(new Error('boom'))
+    vi.mocked(runFullCompaction).mockImplementation(
+      async (_chat, _model, _key, _runs, budget) => {
+        budget?.onStart?.()
+        throw new Error('boom')
+      }
+    )
 
     const events: LcmStatusEvent[] = []
     const off = lcmStatusBus.subscribe('chat-test', (e) => events.push(e))
