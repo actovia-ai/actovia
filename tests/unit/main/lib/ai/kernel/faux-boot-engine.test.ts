@@ -3,6 +3,7 @@ import {
   FAUX_PROMPT_MARKERS
 } from '@main/lib/ai/kernel/faux-boot'
 import {
+  MEMORY_CORRECTION_MESSAGE,
   MEMORY_CORRECTION_RESULT,
   MEMORY_CORRECTION_SEED
 } from '@main/lib/ai/kernel/faux-memory-fixtures'
@@ -72,5 +73,38 @@ describe('the e2e provider answers the memory engine', () => {
       `Memories:\n- id: ${id} Classical Music\n\nMessage: What music do I like?`
     )
     expect(JSON.parse(answer)).toEqual({ selectedMemoryIds: [id] })
+  })
+
+  it('submits the edit when the engine includes the original chat request and a result tool', async () => {
+    const name = 'submit_memory_operations'
+    const result = await completeSimple(
+      handle.getModel(),
+      {
+        systemPrompt: FAUX_PROMPT_MARKERS.instruction,
+        messages: [
+          {
+            role: 'user',
+            content: `[${id}] (profile) Home OS: Uses macOS\n\nOriginal user message (authoritative):\n${MEMORY_CORRECTION_MESSAGE}`,
+            timestamp: 1
+          }
+        ],
+        tools: [
+          { name, description: 'Submit edits', parameters: { type: 'object' } }
+        ]
+      },
+      { apiKey: 'k', toolChoice: 'auto' }
+    )
+
+    expect(result.content).toMatchObject([
+      {
+        type: 'toolCall',
+        name,
+        arguments: {
+          operations: [
+            { op: 'update', id, summary: MEMORY_CORRECTION_RESULT.summary }
+          ]
+        }
+      }
+    ])
   })
 })

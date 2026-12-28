@@ -3,9 +3,11 @@ import {
   fauxAssistantMessage,
   fauxText,
   fauxToolCall,
+  getCurrentTools,
   type AssistantMessage,
   type FauxProviderHandle,
   type FauxResponseFactory,
+  type JsonObject,
   type Message
 } from '@earendil-works/pi-ai'
 
@@ -95,14 +97,24 @@ function idsIn(text: string): string[] {
 }
 
 /**
- * One-shot engine calls (`completeSimple`, no tools bound): title
+ * One-shot engine calls (`completeSimple`): title
  * generation, the memory read filter, and the `update_memory` tool's own
  * instruction engine. Classified by system prompt, not call order — the
  * three can race each other and the main chat call in flight at once.
  */
-function respondToEngineCall(ctx: Transcript): AssistantMessage {
+function respondToEngineCall(
+  ctx: Transcript,
+  resultTool?: string
+): AssistantMessage {
   const sys = systemText(ctx)
+  const submit = (result: JsonObject) =>
+    resultTool
+      ? fauxAssistantMessage([fauxToolCall(resultTool, result)], {
+          stopReason: 'toolUse'
+        })
+      : fauxAssistantMessage([fauxText(JSON.stringify(result))])
 
+  if (resultTool === 'submit_memory_answers') return submit({ answers: [] })
   if (sys.includes(TITLE_SYSTEM_MARKER)) {
     return fauxAssistantMessage([fauxText('Memory correction')])
   }
@@ -126,12 +138,12 @@ function respondToEngineCall(ctx: Transcript): AssistantMessage {
           }
         ]
       : []
-    return fauxAssistantMessage([fauxText(JSON.stringify({ operations }))])
+    return submit({ operations })
   }
   if (sys.includes(CONSOLIDATE_MARKER)) {
     // Not exercised by the e2e (both memory-edit tests turn autoCapture
     // off), but answered harmlessly in case a future spec leaves it on.
-    return fauxAssistantMessage([fauxText(JSON.stringify({ operations: [] }))])
+    return submit({ operations: [] })
   }
   // An unrecognised one-shot call: empty text, not a tool call — every
   // caller here already falls back to something sensible on that.
@@ -296,14 +308,20 @@ export function bootFauxProviderIfRequested(): FauxProviderHandle | null {
   })
   // One factory answers every request and re-arms itself; which branch
   // applies is read from the request's own content, never from a step count.
-  // pi 1.0 carries the tools in the transcript's system messages, so a chat
-  // call is one whose transcript declares some.
+  // The memory engine can bind one result tool and quote the original user
+  // request. Route that call before matching the quoted text as a new chat.
   const factory: FauxResponseFactory = (ctx) => {
     handle.appendResponses([factory])
-    const hasTools = ctx.messages.some(
-      (m) => m.role === 'system' && (m.toolsAdded?.length ?? 0) > 0
-    )
-    return hasTools ? respondToChatCall(ctx) : respondToEngineCall(ctx)
+    const tools = getCurrentTools(ctx.messages)
+    if (!tools.length) return respondToEngineCall(ctx)
+    const resultTool = tools.length === 1 ? tools[0].name : undefined
+    if (
+      resultTool === 'submit_memory_operations' ||
+      resultTool === 'submit_memory_answers'
+    ) {
+      return respondToEngineCall(ctx, resultTool)
+    }
+    return respondToChatCall(ctx)
   }
   handle.setResponses([factory])
   setFauxHandle(handle)
