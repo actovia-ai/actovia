@@ -1,3 +1,9 @@
+# [2.15.0](https://github.com/actovia-ai/actovia/compare/v2.14.0...v2.15.0) (2026-12-28)
+
+### Features
+
+* support shared agent skills and refine chat appearance and compaction ([4a46bb8](https://github.com/actovia-ai/actovia/commit/4a46bb845d3fee5feb18acbb37b400f572b07965))
+
 # [2.14.0](https://github.com/actovia-ai/actovia/compare/v2.13.0...v2.14.0) (2026-12-24)
 
 ### Features
