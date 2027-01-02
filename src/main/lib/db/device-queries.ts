@@ -6,7 +6,7 @@ import { pairedDevice, type PairedDevice } from './schema'
 export async function insertDevice(row: {
   name: string
   tokenHash: string
-  kind?: 'ios' | 'web'
+  kind?: PairedDevice['kind']
   webCredential?: PairedDevice['webCredential']
 }) {
   const [device] = await db.insert(pairedDevice).values(row).returning()
@@ -44,9 +44,9 @@ export async function updateDeviceName(id: string, name: string) {
   return device ?? null
 }
 
-export async function touchDevice(id: string, at: Date) {
+export async function touchDevice(id: string, at: Date, platform?: 'android') {
   await db
     .update(pairedDevice)
-    .set({ lastSeenAt: at })
+    .set({ lastSeenAt: at, kind: platform })
     .where(eq(pairedDevice.id, id))
 }

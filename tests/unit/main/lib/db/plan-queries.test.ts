@@ -8,8 +8,13 @@ const db = drizzle(pglite)
 vi.mock('@main/lib/db/db', () => ({ db, pglite }))
 
 const { createConversation } = await import('@main/lib/db/conversation-queries')
-const { getPlansForDashboard } = await import('@main/lib/db/plan-queries')
-const { conversationPlan, planStep } = await import('@main/lib/db/schema')
+const {
+  getPlansForDashboard,
+  createPlanWithSteps,
+  updateStep,
+  getPlanWithSteps
+} = await import('@main/lib/db/plan-queries')
+const { conversationPlan, planStep, task } = await import('@main/lib/db/schema')
 
 describe('getPlansForDashboard', () => {
   it('includes active plans, recent history, and ordered steps but omits archived and stale history', async () => {
@@ -82,5 +87,38 @@ describe('getPlansForDashboard', () => {
         .find(({ plan }) => plan.summary === 'Active plan')
         ?.steps.map((step) => step.title)
     ).toEqual(['First step', 'Second step'])
+  })
+})
+
+it('applies a report only while its task owns the plan step', async () => {
+  const group = await createConversation({ title: 'Reassign work' })
+  const { plan, steps } = await createPlanWithSteps({
+    conversationId: group.id,
+    summary: 'Review',
+    steps: [{ title: 'Verify' }]
+  })
+  const [previous, current] = await db
+    .insert(task)
+    .values([{ title: 'First attempt' }, { title: 'Second attempt' }])
+    .returning({ id: task.id })
+  const stepId = steps[0].id
+  await updateStep(stepId, { status: 'running', taskId: previous.id })
+  await updateStep(stepId, { status: 'failed' }, previous.id)
+  await updateStep(stepId, { status: 'running', taskId: current.id })
+  expect(
+    await updateStep(stepId, { output: 'Current report' }, current.id)
+  ).toBeDefined()
+  expect(
+    await updateStep(
+      stepId,
+      { output: 'Late report', status: 'failed' },
+      previous.id
+    )
+  ).toBeUndefined()
+  expect((await getPlanWithSteps(plan.id))?.steps[0]).toMatchObject({
+    taskId: current.id,
+    status: 'running',
+    output: 'Current report',
+    completedAt: null
   })
 })

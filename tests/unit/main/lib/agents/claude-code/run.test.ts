@@ -87,7 +87,8 @@ describe('Claude Code run', () => {
       (e) => e.type === 'background_tasks' && e.taskIds.length === 0
     )
     try {
-      run.send('start work')
+      expect(run.send('start work')).toBe(true)
+      expect(run.send('overlapping work')).toBe(false)
       await drained
       expect(states.filter((s) => s.type === 'turn_end')).toEqual([
         { type: 'turn_end', busy: false, background: 1 },

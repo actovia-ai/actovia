@@ -68,6 +68,12 @@ function DiagramShapes({
           width: boxWidth,
           height: boxHeight
         } = shape.props
+        // A 45px node has room for one title and one detail line. Only
+        // allow wrapping when the entire extra line fits in the SVG box.
+        const showDetail = detail && boxHeight >= 34
+        const inset = boxHeight < 48 ? 4 : 8
+        const lines =
+          boxHeight >= (showDetail ? 70 : 40) ? 'line-clamp-2' : 'truncate'
         return (
           <g key={shape.key ?? index} opacity={opacity}>
             <rect
@@ -97,18 +103,23 @@ function DiagramShapes({
             />
             {text && boxWidth > 16 && boxHeight > 12 && (
               <foreignObject
-                x={x + 8}
-                y={y + 4}
-                width={boxWidth - 16}
-                height={boxHeight - 8}
+                x={x + inset}
+                y={y}
+                width={boxWidth - inset * 2}
+                height={boxHeight}
               >
-                <div className="grid h-full content-center overflow-hidden text-center text-[14px] leading-tight wrap-anywhere">
-                  <div className="line-clamp-2 font-semibold" title={text}>
+                <div className="grid h-full grid-cols-1 content-center overflow-hidden text-center text-[14px] leading-tight wrap-anywhere">
+                  <div
+                    className={`font-semibold ${lines}`}
+                    title={
+                      detail && !showDetail ? [text, detail].join('\n') : text
+                    }
+                  >
                     {text}
                   </div>
-                  {detail && (
+                  {showDetail && (
                     <div
-                      className="text-muted-foreground line-clamp-2 text-[12px]"
+                      className={`text-muted-foreground text-[12px] ${lines}`}
                       title={detail}
                     >
                       {detail}
@@ -168,6 +179,7 @@ function DiagramShapes({
             dominantBaseline="middle"
             fill="currentColor"
             fontSize="14"
+            className={shapeColor[shape.props.tone ?? 'neutral']}
           >
             {shape.props.text}
           </text>

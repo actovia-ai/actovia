@@ -16,7 +16,9 @@ export const ACTOVIA_TWITTER = 'https://x.com/actovia_ai'
 export const ACTOVIA_DOCS = `${ACTOVIA_WEBSITE}/docs`
 export const ACTOVIA_APP_STORE =
   'https://apps.apple.com/app/actovia/id6824829679'
-export const ACTOVIA_IPHONE_DOCS = `${ACTOVIA_DOCS}/iphone`
+export const ACTOVIA_ANDROID_APK =
+  'https://github.com/actovia-ai/android/releases/latest/download/Actovia.apk'
+export const ACTOVIA_MOBILE_DOCS = `${ACTOVIA_DOCS}/installation#mobile-apps`
 export const ACTOVIA_HEALTH_DOCS = `${ACTOVIA_DOCS}/iphone/health`
 export const ACTOVIA_CLI_DOCS = `${ACTOVIA_DOCS}/cli`
 export const ACTOVIA_RELEASES = `${ACTOVIA_REPO}/releases`

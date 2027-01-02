@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="124" height="40" viewBox="0 0 124 40">
+  <title>Download Android APK</title>
+  <rect x=".5" y=".5" width="123" height="39" rx="6" fill="#000" stroke="#a6a6a6"/>
+  <g fill="#a4c639">
+    <path d="M9 19a10 10 0 0 1 20 0z"/>
+    <path d="m12 9 3 4m11-4-3 4" fill="none" stroke="#a4c639" stroke-width="2.1" stroke-linecap="round"/>
+    <circle cx="15" cy="15.8" r="1.1" fill="#000"/>
+    <circle cx="23" cy="15.8" r="1.1" fill="#000"/>
+    <path d="m10.4 27.3 2-5.4h.7l2 5.4m-3.9-1.8h3m3.4 1.8v-5.4H20a1.6 1.6 0 0 1 0 3.2h-2.4m6.5-3.2v5.4m3.9-5.4-3.9 3.4m1.7-1.5 2.4 3.5" fill="none" stroke="#a4c639" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g fill="white" font-family="Arial,Helvetica,sans-serif">
+    <text x="34" y="14.5" font-size="9.6">Download</text>
+    <text x="33.6" y="30" font-size="14.4" letter-spacing="-.32">Android APK</text>
+  </g>
+</svg>

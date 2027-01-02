@@ -94,6 +94,23 @@ describe('paired_device queries', () => {
     expect(after.lastSeenAt?.toISOString()).toBe(at.toISOString())
   })
 
+  it('persists the Android platform once and preserves it on ordinary touches', async () => {
+    const phone = await insertDevice({
+      name: 'My phone',
+      tokenHash: 'd'.repeat(64)
+    })
+    await touchDevice(phone.id, new Date(), 'android')
+    await touchDevice(phone.id, new Date())
+    expect(
+      (await listDeviceRows()).find((row) => row.id === phone.id)
+    ).toMatchObject({
+      name: phone.name,
+      kind: 'android',
+      tokenHash: phone.tokenHash
+    })
+    await deleteDevice(phone.id)
+  })
+
   it('stores and updates a browser credential without changing its device identity', async () => {
     const credential = {
       id: 'passkey',

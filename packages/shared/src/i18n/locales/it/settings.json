@@ -1147,8 +1147,27 @@
     }
   },
   "devices": {
+    "push": {
+      "title": "Notifiche",
+      "enabled": "Consenti notifiche push",
+      "scheduled": "Attività pianificate completate",
+      "chat": "Risposte nelle chat che non stai guardando",
+      "philharmonic": "Risultati e richieste di Philharmonic",
+      "test": "Notifica di prova",
+      "testHint": "Metti Actovia in background sul telefono prima di inviare la prova.",
+      "send": "Invia prova",
+      "result": {
+        "accepted": "Il servizio di notifiche ha accettato la prova. Controlla il Centro Notifiche sul telefono.",
+        "expired": "Disattiva e riattiva le notifiche in Actovia sul telefono.",
+        "rejected": "Il servizio ha rifiutato la notifica. Verifica la configurazione del servizio di inoltro.",
+        "unavailable": "Impossibile confermare la prova. Riprova più tardi."
+      },
+      "registered": "Dispositivo registrato",
+      "waiting": "Apri Actovia sul telefono e vai in Impostazioni → Notifiche per completare la configurazione.",
+      "privacy": "Il servizio di inoltro di Actovia e Apple o Google elaborano token, tipo di evento, indirizzo IP e ora. Le anteprime sono cifrate sul computer e decifrate sul telefono."
+    },
     "heading": "Dispositivi abbinati",
-    "description": "Telefoni, tablet e browser associati a questo Mac. Ognuno è un dispositivo remoto indipendente con un accesso revocabile separatamente.",
+    "description": "Telefoni, tablet e browser associati a questo computer. Ognuno è un dispositivo remoto indipendente con un accesso revocabile separatamente.",
     "empty": "Nessun dispositivo abbinato",
     "emptyHint": "Associa un telefono o un browser per usare Actovia a distanza. Puoi revocare ogni dispositivo separatamente in qualsiasi momento.",
     "pair": "Abbina un dispositivo",
@@ -1204,7 +1223,7 @@
       "unnamed": "Un dispositivo"
     },
     "certificateUnreadable": {
-      "description": "Questo Mac non riesce a leggere il suo certificato di abbinamento: è stato sigillato con un'altra chiave del portachiavi, come succede quando cambia la firma dell'app o i dati vengono copiati da un altro computer. Nessun dispositivo può connettersi finché non reimposti: viene creato un nuovo certificato e ogni dispositivo va abbinato di nuovo."
+      "description": "Questo computer non riesce a leggere il suo certificato di abbinamento: è stato sigillato con un'altra chiave del portachiavi, come succede quando cambia la firma dell'app o i dati vengono copiati da un altro computer. Nessun dispositivo può connettersi finché non reimposti: viene creato un nuovo certificato e ogni dispositivo va abbinato di nuovo."
     }
   },
   "secrets": {
@@ -1239,7 +1258,7 @@
   "webAccess": {
     "heading": "Terminali browser",
     "enabledLabel": "Abilita accesso dal browser",
-    "description": "Associa i browser come dispositivi indipendenti, proprio come i telefoni. Questo Mac resta il punto centrale e deve rimanere acceso.",
+    "description": "Associa i browser come dispositivi indipendenti, proprio come i telefoni. Questo computer resta il punto centrale e deve rimanere acceso.",
     "originLabel": "Indirizzo del browser",
     "originHint": "Inserisci l’origine HTTPS esatta che apri nel browser (ad esempio da Caddy, Nginx o Tailscale Serve). Se la cambi, i browser devono verificarsi di nuovo.",
     "proxyHint": "Inoltra questo indirizzo HTTPS a 127.0.0.1:{{port}} (o host.docker.internal:{{port}} da Docker su Mac) mantenendo l’intestazione Host originale. Senza --https, Tailscale Serve occupa la porta 443 ed entra in conflitto con Nginx o Caddy.",
@@ -1254,22 +1273,22 @@
     "copyFailed": "Impossibile copiare il codice",
     "cancelPairing": "Annulla associazione",
     "connectTitle": "Connettiti ad Actovia",
-    "connectDescription": "In Actovia sul Mac, apri Impostazioni → Dispositivi → Associa un browser. Inserisci qui il codice e crea una passkey per proteggere questo terminale.",
-    "pairedHint": "{{name}} è associato al tuo Mac. Verifica la tua identità con la passkey per continuare.",
+    "connectDescription": "In Actovia sul computer, apri Impostazioni → Dispositivi → Associa un browser. Inserisci qui il codice e crea una passkey per proteggere questo terminale.",
+    "pairedHint": "{{name}} è associato al tuo computer. Verifica la tua identità con la passkey per continuare.",
     "nameLabel": "Nome del dispositivo browser",
     "codeLabel": "Codice di associazione",
     "unlock": "Sblocca questo browser",
     "verifying": "Verifica in corso…",
     "forget": "Dimentica questo browser",
-    "forgetHint": "Rimuove solo questo dispositivo e il suo accesso. Per riconnetterlo, associalo di nuovo dal Mac.",
+    "forgetHint": "Rimuove solo questo dispositivo e il suo accesso. Per riconnetterlo, associalo di nuovo dal computer.",
     "lock": "Blocca questo browser",
     "lockHint": "Termina questa sessione del browser. Gli altri dispositivi restano connessi.",
     "remoteTerminal": "Terminale browser associato",
-    "connectionFailed": "Connessione o verifica non riuscita. Controlla che il Mac sia acceso e raggiungibile. Per l’associazione, richiedi un nuovo codice e riprova.",
-    "cancelled": "Verifica annullata. Riprova; per l’associazione, richiedi un nuovo codice sul Mac.",
+    "connectionFailed": "Connessione o verifica non riuscita. Controlla che il computer sia acceso e raggiungibile. Per l’associazione, richiedi un nuovo codice e riprova.",
+    "cancelled": "Verifica annullata. Riprova; per l’associazione, richiedi un nuovo codice sul computer.",
     "unsupported": "Apri la pagina al suo indirizzo HTTPS in un browser che supporti le passkey. Le connessioni non sicure non consentono l’associazione.",
     "retry": "Riprova connessione",
-    "staticArtifact": "Le anteprime interattive sono disponibili nell’app Mac. Qui puoi leggere e scaricare il codice sorgente.",
+    "staticArtifact": "Le anteprime interattive sono disponibili nell’app computer. Qui puoi leggere e scaricare il codice sorgente.",
     "downloadSource": "Scarica codice sorgente"
   }
 }

@@ -1,6 +1,7 @@
 import { hostname, networkInterfaces } from 'os'
 
 import { LAN_SERVER_PORT } from '@actovia/shared/constants/systems'
+import { pushPreferencesSchema } from '@actovia/shared/schemas/push-preferences'
 import { Hono } from 'hono'
 
 import { isLanRunning, openPairingWindow, pairing, syncLan } from '../../lan'
@@ -21,6 +22,15 @@ import {
   pairingHosts,
   type PairingWindow
 } from '../../lan/pairing'
+import {
+  readPushPreferences,
+  setPushPreferences
+} from '../../lan/push-preferences'
+import {
+  connectedPhones,
+  retireSender,
+  testPhonePush
+} from '../../lan/push-relay'
 import { pendingRevocations } from '../../lan/revoked'
 import type { Variables } from '../types'
 import { getRequiredParam, successResponse, validateSchema } from '../utils'
@@ -45,15 +55,21 @@ async function describeWindow(window: PairingWindow | null) {
 }
 
 devicesRouter.get('/', async (c) => {
+  const connected = connectedPhones()
+  const prefs = readPushPreferences()
   const devices = (await listDevices()).map((d) => ({
     id: d.id,
     name: d.name,
-    kind: d.kind ?? 'ios',
+    kind: d.kind,
+    ...(d.kind === 'ios' || d.kind === 'android'
+      ? { pushConnected: connected.has(d.id) }
+      : {}),
     createdAt: d.createdAt.toISOString(),
     lastSeenAt: d.lastSeenAt?.toISOString() ?? null
   }))
   return successResponse(c, {
     devices,
+    push: prefs,
     pairing: await describeWindow(pairing.current()),
     lanRunning: isLanRunning(),
     // `unreadable`: its key does not decrypt on this Mac (ISSUE-135); the
@@ -100,6 +116,24 @@ devicesRouter.post('/reset', async (c) => {
   await resetCertificate()
   await syncLan()
   return successResponse(c, { ok: true })
+})
+
+devicesRouter.post('/:id/push/test', async (c) => {
+  const id = getRequiredParam(c, 'id')
+  const device = (await listDevices()).find((d) => d.id === id)
+  if (device?.kind !== 'ios' && device?.kind !== 'android') return c.notFound()
+  return successResponse(c, { result: await testPhonePush(id) })
+})
+
+devicesRouter.patch('/push', async (c) => {
+  const prefs = validateSchema(
+    pushPreferencesSchema,
+    await c.req.json().catch(() => null),
+    'Invalid notification preferences'
+  )
+  setPushPreferences(prefs)
+  if (!prefs.enabled) retireSender()
+  return successResponse(c, prefs)
 })
 
 devicesRouter.patch('/:id', async (c) => {

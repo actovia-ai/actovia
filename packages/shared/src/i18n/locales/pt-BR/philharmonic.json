@@ -37,7 +37,13 @@
   "schedule": {
     "tab": {
       "upcomingTrigger": "Próximas",
-      "recurringTrigger": "Recorrentes"
+      "recurringTrigger": "Recorrentes",
+      "archivedTrigger": "Arquivadas"
+    },
+    "archive": {
+      "empty": "As tarefas concluídas e canceladas aparecerão aqui.",
+      "at": "Arquivada em {{time}}",
+      "loadFailed": "Não foi possível carregar as tarefas arquivadas"
     },
     "unknownGroup": "Grupo desconhecido",
     "scheduleTaskButton": "Agendar tarefa",
@@ -47,7 +53,8 @@
     "recurringList": {
       "empty": "Ainda não há tarefas recorrentes.",
       "lastRun": "última {{time}}",
-      "nextRun": "próxima {{time}}"
+      "nextRun": "próxima {{time}}",
+      "endsAt": "termina em {{time}}"
     },
     "taskCard": {
       "status": {
@@ -69,8 +76,10 @@
     "toast": {
       "loadUpcomingFailed": "Não foi possível carregar as próximas tarefas",
       "loadRecurringFailed": "Não foi possível carregar as tarefas recorrentes",
-      "taskCancelled": "Tarefa cancelada",
+      "taskCancelled": "Tarefa cancelada e arquivada",
       "cancelTaskFailed": "Não foi possível cancelar a tarefa",
+      "taskRestored": "Tarefa agendada restaurada",
+      "restoreTaskFailed": "Não foi possível restaurar a tarefa",
       "taskScheduled": "Tarefa agendada",
       "scheduleTaskFailed": "Não foi possível agendar a tarefa"
     },
@@ -101,13 +110,18 @@
     "page": {
       "title": "Agendadas",
       "description": "Tarefas do Chat e Philharmonic em um só lugar. Crie e edite tarefas do Chat por conversa.",
-      "localOnly": "As tarefas são executadas neste computador enquanto o Actovia está aberto, no fuso horário dele."
+      "localOnly": "As tarefas usam a hora local e são executadas enquanto o Actovia estiver aberto e o computador estiver ativo."
     },
     "manage": {
       "originDeleted": "Conversa original excluída",
       "groupReadOnly": "Gerenciada pelo Philharmonic · somente leitura",
       "edit": "Editar no Chat",
-      "delete": "Excluir tarefa",
+      "delete": "Parar e arquivar",
+      "archiveConfirmTitle": "Arquivar esta tarefa agendada?",
+      "archiveConfirmDescription": "“{{title}}” deixará de ser executada e será arquivada. Você poderá restaurá-la depois.",
+      "archiveConfirm": "Arquivar tarefa",
+      "restore": "Restaurar agendamento",
+      "restoreOriginMissing": "O Chat original não existe mais, então não é possível restaurar esta tarefa.",
       "editPrompt": "Ajude-me a editar esta tarefa agendada: {{task}}\nLeia primeiro a tarefa atual, pergunte o que quero alterar e atualize a mesma tarefa após esclarecer os detalhes.",
       "resumeInChat": "Edite em um novo Chat para retomar."
     },
@@ -418,7 +432,7 @@
   "agents": {
     "settings": {
       "intro": "Agentes de programação são funcionários do Philharmonic executados por uma CLI que você instalou e na qual fez login. O Actovia a inicia na pasta de um grupo, mostra o que ela faz e para por você sempre que ela perguntar algo.",
-      "clisTitle": "Neste Mac",
+      "clisTitle": "Neste computador",
       "runTitle": "Como eles rodam",
       "projectsDir": {
         "label": "Pasta de projetos",
@@ -441,7 +455,7 @@
     },
     "cli": {
       "check": "Verificar",
-      "notFound": "Não encontrado neste Mac",
+      "notFound": "Não encontrado neste computador",
       "state": {
         "ready": "Pronto",
         "notInstalled": "Não instalado",

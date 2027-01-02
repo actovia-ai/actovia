@@ -185,7 +185,7 @@ export function Voice({ form }: { form: UseFormReturnType }) {
                   {...field}
                   value={field.value ?? ''}
                   placeholder={t('tools.voice.instructions.placeholder')}
-                  className="min-h-16 resize-y"
+                  rows={6}
                 />
               </SettingsRow>
             )}

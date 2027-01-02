@@ -37,7 +37,13 @@
   "schedule": {
     "tab": {
       "upcomingTrigger": "Upcoming",
-      "recurringTrigger": "Recurring"
+      "recurringTrigger": "Recurring",
+      "archivedTrigger": "Archived"
+    },
+    "archive": {
+      "empty": "Completed and cancelled tasks will appear here.",
+      "at": "Archived {{time}}",
+      "loadFailed": "Could not load archived tasks"
     },
     "unknownGroup": "Unknown group",
     "scheduleTaskButton": "Schedule task",
@@ -47,7 +53,8 @@
     "recurringList": {
       "empty": "No recurring tasks yet.",
       "lastRun": "last {{time}}",
-      "nextRun": "next {{time}}"
+      "nextRun": "next {{time}}",
+      "endsAt": "ends {{time}}"
     },
     "taskCard": {
       "status": {
@@ -69,8 +76,10 @@
     "toast": {
       "loadUpcomingFailed": "Could not load upcoming tasks",
       "loadRecurringFailed": "Could not load recurring tasks",
-      "taskCancelled": "Task cancelled",
+      "taskCancelled": "Task cancelled and archived",
       "cancelTaskFailed": "Could not cancel task",
+      "taskRestored": "Scheduled task restored",
+      "restoreTaskFailed": "Could not restore task",
       "taskScheduled": "Task scheduled",
       "scheduleTaskFailed": "Could not schedule task"
     },
@@ -101,13 +110,18 @@
     "page": {
       "title": "Scheduled",
       "description": "Tasks from Chat and Philharmonic, together in one place. Create and edit Chat tasks through conversation.",
-      "localOnly": "Runs on this computer while Actovia is open. Times use this computer’s time zone."
+      "localOnly": "Tasks use local time and run while Actovia is open and this computer is awake."
     },
     "manage": {
       "originDeleted": "Original conversation deleted",
       "groupReadOnly": "Managed by Philharmonic · read-only",
       "edit": "Edit in Chat",
-      "delete": "Delete task",
+      "delete": "Stop and archive",
+      "archiveConfirmTitle": "Archive this scheduled task?",
+      "archiveConfirmDescription": "“{{title}}” will stop running and move to Archived. You can restore it later.",
+      "archiveConfirm": "Archive task",
+      "restore": "Restore schedule",
+      "restoreOriginMissing": "The original Chat no longer exists, so this task cannot be restored.",
       "editPrompt": "Help me edit this scheduled task: {{task}}\nRead the current task first, ask what I want to change, then update the same task after clarification.",
       "resumeInChat": "Edit in a new Chat to resume."
     },
@@ -418,7 +432,7 @@
   "agents": {
     "settings": {
       "intro": "Coding agents are Philharmonic employees run by a CLI you installed and logged into. Actovia starts it in a group's folder, shows what it does, and stops for you whenever it asks.",
-      "clisTitle": "On this Mac",
+      "clisTitle": "On this computer",
       "runTitle": "Coding agent runs",
       "projectsDir": {
         "label": "Projects folder",
@@ -441,7 +455,7 @@
     },
     "cli": {
       "check": "Check",
-      "notFound": "Not found on this Mac",
+      "notFound": "Not found on this computer",
       "state": {
         "ready": "Ready",
         "notInstalled": "Not installed",

@@ -37,7 +37,13 @@
   "schedule": {
     "tab": {
       "upcomingTrigger": "即将执行",
-      "recurringTrigger": "定期执行"
+      "recurringTrigger": "定期执行",
+      "archivedTrigger": "已归档"
+    },
+    "archive": {
+      "empty": "已完成和已取消的任务会显示在这里。",
+      "at": "归档于 {{time}}",
+      "loadFailed": "无法加载已归档任务"
     },
     "unknownGroup": "未知群组",
     "scheduleTaskButton": "安排任务",
@@ -47,7 +53,8 @@
     "recurringList": {
       "empty": "还没有定期任务。",
       "lastRun": "上次 {{time}}",
-      "nextRun": "下次 {{time}}"
+      "nextRun": "下次 {{time}}",
+      "endsAt": "截止至 {{time}}"
     },
     "taskCard": {
       "status": {
@@ -69,8 +76,10 @@
     "toast": {
       "loadUpcomingFailed": "无法加载即将执行的任务",
       "loadRecurringFailed": "无法加载定期任务",
-      "taskCancelled": "任务已取消",
+      "taskCancelled": "任务已取消并归档",
       "cancelTaskFailed": "无法取消任务",
+      "taskRestored": "已恢复定时任务",
+      "restoreTaskFailed": "无法恢复任务",
       "taskScheduled": "任务已安排",
       "scheduleTaskFailed": "无法安排任务"
     },
@@ -101,13 +110,18 @@
     "page": {
       "title": "定时任务",
       "description": "统一查看 Chat 和 Philharmonic 的定时任务，通过对话创建和修改 Chat 任务。",
-      "localOnly": "任务在 Actovia 打开时于本机运行，时间使用本机时区。"
+      "localOnly": "任务按本机时区运行。请保持 Actovia 打开，电脑进入睡眠时任务会暂停。"
     },
     "manage": {
       "originDeleted": "原会话已删除",
       "groupReadOnly": "由 Philharmonic 管理 · 只读",
       "edit": "在 Chat 中编辑",
-      "delete": "删除任务",
+      "delete": "停止并归档",
+      "archiveConfirmTitle": "归档此定时任务？",
+      "archiveConfirmDescription": "“{{title}}”将停止运行并移入已归档列表，之后可以恢复。",
+      "archiveConfirm": "归档任务",
+      "restore": "恢复定时任务",
+      "restoreOriginMissing": "原 Chat 已不存在，无法恢复此任务。",
       "editPrompt": "帮我修改这个定时任务：{{task}}\n请先读取当前任务，再问我想修改什么；确认后更新同一个任务。",
       "resumeInChat": "在新 Chat 中编辑后恢复执行。"
     },
@@ -415,7 +429,7 @@
   "agents": {
     "settings": {
       "intro": "编程代理是由你安装并已登录的 CLI 运行的 Philharmonic 员工。Actovia 会在群组的文件夹中启动它、显示它在做什么，并在它每次提问时停下来等你回应。",
-      "clisTitle": "在这台 Mac 上",
+      "clisTitle": "在这台电脑上",
       "runTitle": "编码 Agent 运行设置",
       "projectsDir": {
         "label": "项目文件夹",
@@ -438,7 +452,7 @@
     },
     "cli": {
       "check": "检查",
-      "notFound": "在这台 Mac 上未找到",
+      "notFound": "在这台电脑上未找到",
       "state": {
         "ready": "就绪",
         "notInstalled": "未安装",

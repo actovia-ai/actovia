@@ -54,7 +54,9 @@ export function WorkspaceSwitcher({ className }: { className?: string }) {
           className
         )}
       >
-        <span className="text-base font-semibold">{t(active.labelKey)}</span>
+        <span className="text-base font-semibold tracking-tight">
+          {t(active.labelKey)}
+        </span>
         <HugeiconsIcon
           icon={ArrowDown01Icon}
           className="text-muted-foreground size-4"

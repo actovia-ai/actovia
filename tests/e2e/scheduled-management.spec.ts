@@ -35,12 +35,12 @@ test('Scheduled uses multi-turn Chat, edits the original task and recovers delet
     scheduleComposer.getByTestId(TEST_IDS.composer.textarea)
   ).toBeVisible()
   await expect(mainWindow.getByTestId(TEST_IDS.schedule.example)).toHaveCount(3)
+  const archive = mainWindow.getByRole('tab', { name: 'Archived', exact: true })
+  await archive.click()
   await expect(
-    mainWindow.getByRole('tab', { name: 'Upcoming', exact: true })
-  ).toHaveCount(0)
-  await expect(
-    mainWindow.getByRole('tab', { name: 'Recurring', exact: true })
-  ).toHaveCount(0)
+    mainWindow.getByText('Completed and cancelled tasks will appear here.')
+  ).toBeVisible()
+  await mainWindow.getByRole('tab', { name: 'Upcoming', exact: true }).click()
   mkdirSync(captureDir, { recursive: true })
   await mainWindow.setViewportSize({ width: 1280, height: 900 })
   const recommendations = mainWindow.getByRole('group', {
@@ -140,6 +140,9 @@ test('Scheduled uses multi-turn Chat, edits the original task and recovers delet
     'href',
     `#/chat/${original.input.chatId}`
   )
+  await expect(
+    mainWindow.getByTestId(TEST_IDS.chatLayout.scheduledChatIcon)
+  ).toBeVisible()
   mkdirSync(captureDir, { recursive: true })
   await mainWindow.screenshot({
     animations: 'disabled',
@@ -202,17 +205,22 @@ test('Scheduled uses multi-turn Chat, edits the original task and recovers delet
     await dock.evaluate((el) => el.getBoundingClientRect().bottom)
   ).toBeLessThanOrEqual(800)
   await card.getByTestId(TEST_IDS.schedule.cancelButton).click()
+  await expect(
+    mainWindow.getByTestId(TEST_IDS.schedule.archiveDialog)
+  ).toBeVisible()
+  await mainWindow.getByTestId(TEST_IDS.schedule.archiveConfirmButton).click()
   await expect(card).toHaveCount(0)
   expect((await tasks()).data).toHaveLength(0)
   await expect(mainWindow.getByTestId(TEST_IDS.schedule.example)).toHaveCount(3)
+  await archive.click()
+  await expect(card).toContainText(adopted.title)
+  await expect(card).toContainText('Cancelled')
+  await expect(card.getByTestId(TEST_IDS.schedule.originDeleted)).toBeVisible()
+  await expect(card.getByTestId(TEST_IDS.schedule.editButton)).toHaveCount(0)
+  await expect(card.getByTestId(TEST_IDS.schedule.cancelButton)).toHaveCount(0)
+  await recurring()
   await expect(
-    mainWindow.getByRole('tab', { name: 'Upcoming', exact: true })
-  ).toHaveCount(0)
-  await expect(
-    mainWindow.getByRole('tab', { name: 'Recurring', exact: true })
-  ).toHaveCount(0)
-  await expect(
-    mainWindow.getByText('Task cancelled', { exact: true })
+    mainWindow.getByText('Task cancelled and archived', { exact: true })
   ).not.toBeVisible({ timeout: 10_000 })
   await mainWindow.screenshot({
     animations: 'disabled',

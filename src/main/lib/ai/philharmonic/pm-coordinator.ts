@@ -52,7 +52,9 @@ import type { Agent } from '../../db/schema'
 import { getAllTeams } from '../../db/team-queries'
 import { mainT } from '../../i18n'
 import { resolveKnowledgeBase } from '../../knowledge-base/resolve-knowledge-base'
+import { pushEvent } from '../../lan/push-events'
 import { logger } from '../../logger'
+import { maskLogText } from '../../logger/secret-mask'
 import { notifyIfBackground } from '../../philharmonic-notifications'
 import { emitToConversation } from '../../server/routes/philharmonic-sse'
 import { closeAutomationTools } from '../calling-tools/automation-lifecycle'
@@ -76,7 +78,7 @@ import { createEscalateToUserTool } from './agent-tools'
 import { archiveOutput, type ArchiveEntry } from './archive'
 import { isDelegatableTool } from './delegation-scope'
 import type { SseEmitter } from './employee-loop'
-import { runDelegatedTask } from './execution-engine'
+import { runDelegatedTask, type DelegatedOutput } from './execution-engine'
 import { groupBriefTool, initializeGroupBrief } from './group-brief'
 import { askOwner } from './group-questions'
 import { PhilharmonicLcm } from './lcm'
@@ -307,7 +309,7 @@ async function coordinate(args: RunPmArgs): Promise<void> {
         activePlan.steps
           .map(
             (st) =>
-              `- [${st.status}] step ${st.ordinal} (id: ${st.id}): ${st.title} — assigned: ${nameOf(st.assignedAgentId)}${st.note ? ` — note: ${st.note}` : ''}`
+              `- [${st.status}] step ${st.ordinal} (id: ${st.id}): ${st.title} — assigned: ${nameOf(st.assignedAgentId)}${st.taskId ? ` (task ${st.taskId})` : ''}${st.note ? ` — note: ${st.note}` : ''}`
           )
           .join('\n')
       : ''
@@ -603,6 +605,7 @@ async function coordinate(args: RunPmArgs): Promise<void> {
         if (stepId) {
           const ran = await updateStep(stepId, {
             status: 'running',
+            assignedAgentId: employeeId,
             taskId: childTask.id
           }).catch(async (error) => {
             await updateTask(childTask.id, { status: 'failed' })
@@ -616,107 +619,53 @@ async function coordinate(args: RunPmArgs): Promise<void> {
             stepId,
             patch: {
               status: ran.status,
+              assignedAgentId: employeeId,
+              completedAt: null,
               startedAt: ran.startedAt ? ran.startedAt.toISOString() : null
             }
           })
           await mirrorActivePlan()
         }
-        const onFollowUp = async ({ output }: { output: string }) => {
-          if (signal?.aborted) return
+        // A report is evidence for the PM. Keep the native reply intact,
+        // identify the assignment and exclude its already persisted bubble.
+        const wakePm = async (report: DelegatedOutput, followUp = false) => {
+          if (signal?.aborted || report.failure?.status === 'cancelled') return
           await pmRunRegistry.run(conversationId, async (reportSignal) => {
-            // A report may have waited behind another round or group deletion.
             if (signal?.aborted || !(await getConversationById(conversationId)))
               return
-            await updateTask(childTask.id, { output: { result: output } })
-            if (stepId) await updateStep(stepId, { output })
+            const { output, messageId, liveMessageId, failure } = report
+            if (followUp) {
+              await updateTask(childTask.id, {
+                output: { result: output },
+                ...(failure ? { status: failure.status } : {})
+              })
+              if (
+                stepId &&
+                (await updateStep(stepId, { output }, childTask.id))
+              )
+                await mirrorActivePlan()
+            }
+            const label = followUp
+              ? 'Employee follow-up report'
+              : 'Employee report'
             await runPmCoordinator({
               conversationId,
-              userText: `[Employee follow-up report · task ${childTask.id}] ${output}`,
+              userText: `[${label} · task ${childTask.id} · employee ${employeeId}${stepId ? ` · step ${stepId}` : ''}${failure ? ' · failed' : ''}] ${output}`,
+              excludeMessageId: messageId ?? liveMessageId,
               trigger: 'report',
               emit: (event) => emitToConversation(conversationId, event),
               signal: reportSignal
             })
           })
         }
-        if (mode === 'background') {
-          void runDelegatedTask({
-            taskId: childTask.id,
-            agentId: employeeId,
-            conversationId,
-            instructions,
-            scope,
-            emit,
-            signal,
-            onFollowUp
-          })
-            .then(
-              async ({ output, messageId, liveMessageId, blockedQuestion }) => {
-                recordDelegation(!!blockedQuestion)
-                if (!messageId)
-                  await createConversationMessage({
-                    id: liveMessageId,
-                    conversationId,
-                    role: 'employee',
-                    agentId: employeeId,
-                    content: output,
-                    taskId: childTask.id
-                  })
-                if (stepId) {
-                  await updateStep(stepId, {
-                    taskId: childTask.id,
-                    output,
-                    ...(blockedQuestion
-                      ? {
-                          status: 'pending',
-                          note: `Needs PM: ${blockedQuestion}`
-                        }
-                      : {})
-                  })
-                  if (blockedQuestion)
-                    emit({
-                      type: 'plan_step_updated',
-                      conversationId,
-                      stepId,
-                      patch: {
-                        status: 'pending',
-                        note: `Needs PM: ${blockedQuestion}`,
-                        output
-                      }
-                    })
-                  await mirrorActivePlan()
-                }
-                await pmRunRegistry.run(conversationId, (reportSignal) =>
-                  runPmCoordinator({
-                    conversationId,
-                    userText: `[Employee report] ${output}`,
-                    trigger: 'report',
-                    emit,
-                    signal: reportSignal
-                  })
-                )
-              }
-            )
-            .catch(async (err) => {
-              recordDelegation(true)
-              if (stepId) {
-                const failed = await updateStep(stepId, { status: 'failed' })
-                emit({
-                  type: 'plan_step_updated',
-                  conversationId,
-                  stepId,
-                  patch: { status: failed.status }
-                })
-              }
-              logger.error('philharmonic', 'Background delegation failed', {
-                taskId: childTask.id,
-                error: err
-              })
-            })
-          return `Started task ${childTask.id} in the background. Its report will continue the plan when it completes.`
-        }
-        try {
-          const { output, messageId, liveMessageId, blockedQuestion } =
-            await runDelegatedTask({
+
+        // Both turn endings can arrive in one read. Queue the first report
+        // before a follow-up can replace its task output or wake another PM.
+        const firstReport = Promise.withResolvers<void>()
+        const delegate = async (): Promise<DelegatedOutput> => {
+          let report: DelegatedOutput
+          try {
+            report = await runDelegatedTask({
               taskId: childTask.id,
               agentId: employeeId,
               conversationId,
@@ -724,11 +673,33 @@ async function coordinate(args: RunPmArgs): Promise<void> {
               scope,
               emit,
               signal,
-              onFollowUp
+              onFollowUp: async (outcome) => {
+                await firstReport.promise
+                await wakePm(outcome, true)
+              }
             })
-          // Persist the employee's final output as a chat bubble — a coding
-          // agent's step saved its own as it began (its card lives there).
-          if (!messageId)
+          } catch (error) {
+            // Even an early exit or a refused launch must reach the PM.
+            const reason = maskLogText(
+              error instanceof Error ? error.message : String(error)
+            )
+            report = {
+              output: reason,
+              failure: {
+                status:
+                  signal?.aborted ||
+                  (error instanceof Error && error.name === 'AbortError')
+                    ? 'cancelled'
+                    : 'failed',
+                reason
+              }
+            }
+          }
+          const { output, messageId, liveMessageId, blockedQuestion, failure } =
+            report
+          recordDelegation(!!blockedQuestion || !!failure)
+          // A CLI has already persisted its own card, including partial work.
+          if (!messageId && !failure)
             await createConversationMessage({
               id: liveMessageId,
               conversationId,
@@ -738,50 +709,55 @@ async function coordinate(args: RunPmArgs): Promise<void> {
               taskId: childTask.id
             })
           if (stepId) {
-            // Step status moves to "done" only when the PM later calls
-            // updatePlanStep — we don't auto-close, so the PM can choose
-            // "done"/"failed" based on its review. We just attach the taskId.
-            await updateStep(stepId, {
-              taskId: childTask.id,
-              output,
-              ...(blockedQuestion
-                ? { status: 'pending', note: `Needs PM: ${blockedQuestion}` }
-                : {})
-            })
-            if (blockedQuestion)
+            // Success still needs PM review. An explicit stop never requeues work.
+            const patch = failure
+              ? { status: 'failed' as const, note: failure.reason }
+              : blockedQuestion
+                ? {
+                    status: 'pending' as const,
+                    note: `Needs PM: ${blockedQuestion}`
+                  }
+                : {}
+            const updated = await updateStep(
+              stepId,
+              { output, ...patch },
+              childTask.id
+            )
+            if (!updated) return report
+            if (patch.status)
               emit({
                 type: 'plan_step_updated',
                 conversationId,
                 stepId,
                 patch: {
-                  status: 'pending',
-                  note: `Needs PM: ${blockedQuestion}`,
-                  output
+                  ...patch,
+                  output,
+                  ...(updated.completedAt
+                    ? { completedAt: updated.completedAt.toISOString() }
+                    : {})
                 }
               })
             await mirrorActivePlan()
           }
-          recordDelegation(!!blockedQuestion)
-          return blockedQuestion ? { error: output } : output
-        } catch (err) {
-          recordDelegation(true)
-          if (stepId) {
-            const failed = await updateStep(stepId, { status: 'failed' })
-            emit({
-              type: 'plan_step_updated',
-              conversationId,
-              stepId,
-              patch: {
-                status: failed.status,
-                completedAt: failed.completedAt
-                  ? failed.completedAt.toISOString()
-                  : null
-              }
-            })
-            await mirrorActivePlan()
-          }
-          throw err
+          return report
         }
+
+        if (mode === 'background') {
+          void delegate()
+            .then((report) => wakePm(report))
+            .finally(firstReport.resolve)
+            .catch((error) => {
+              logger.error('philharmonic', 'Background report failed', {
+                taskId: childTask.id,
+                error
+              })
+            })
+          return `Started task ${childTask.id} in the background. Its report will continue the plan when it completes.`
+        }
+        const { output, blockedQuestion, failure } = await delegate().finally(
+          firstReport.resolve
+        )
+        return blockedQuestion || failure ? { error: output } : output
       }
     ),
     createRecruitEmployeeTool(
@@ -1073,7 +1049,10 @@ async function coordinate(args: RunPmArgs): Promise<void> {
         .filter((step) => !parked.has(step.id))
         .map(async (step) => {
           const task = step.taskId ? await getTaskById(step.taskId) : null
-          return task?.status === 'pending' || task?.status === 'running'
+          return task?.status === 'pending' ||
+            task?.status === 'running' ||
+            task?.status === 'waiting_for_user' ||
+            task?.status === 'cancelled'
             ? null
             : step
         })
@@ -1330,6 +1309,11 @@ async function coordinate(args: RunPmArgs): Promise<void> {
       ),
       body: message.length > 140 ? `${message.slice(0, 137)}…` : message
     })
+    pushEvent('group-error', {
+      kind: 'group',
+      id: conversationId,
+      title: conversationTitle
+    })
     emit({ type: 'pm_ended', conversationId, reason: 'error' })
     return
   } finally {
@@ -1428,6 +1412,17 @@ async function coordinate(args: RunPmArgs): Promise<void> {
       })
       await mirrorActivePlan()
       notifiedCompletion = true
+      pushEvent(
+        args.trigger === 'scheduled' && !args.wakeTaskId
+          ? 'scheduled'
+          : 'group-complete',
+        {
+          kind: 'group',
+          id: conversationId,
+          title: conversationTitle,
+          body: final.plan.summary
+        }
+      )
       const summary = final.plan.summary
       notifyIfBackground({
         title: mainT(
@@ -1441,6 +1436,12 @@ async function coordinate(args: RunPmArgs): Promise<void> {
   }
 
   if (!notifiedCompletion) {
+    if (args.trigger === 'scheduled' && !args.wakeTaskId)
+      pushEvent('scheduled', {
+        kind: 'group',
+        id: conversationId,
+        title: conversationTitle
+      })
     notifyIfBackground({
       title: mainT(
         'menu:notification.philharmonicRoundFinished',

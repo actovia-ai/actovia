@@ -15,31 +15,55 @@ for (const theme of ['light', 'dark']) {
     await expect(dialog).toBeVisible()
     const cards = dialog.locator('article')
     await expect(cards).toHaveCount(3)
-    const grid = cards.first().locator('..')
-    expect(
-      await grid.evaluate(
-        (el) => getComputedStyle(el).gridTemplateColumns.split(' ').length
+    const checkLayout = async (columns: number) => {
+      const [phone, health, cli] = await cards.evaluateAll((els) =>
+        els.map((el) => el.getBoundingClientRect().toJSON())
       )
-    ).toBe(3)
-    await expect(cards.last()).toBeInViewport()
+      expect(phone.left).toBeCloseTo(health.left)
+      expect(phone.right).toBeCloseTo(cli.right)
+      expect(phone.bottom).toBeLessThan(health.top)
+      if (columns === 2) {
+        expect(health.top).toBeCloseTo(cli.top)
+        expect(health.right).toBeLessThan(cli.left)
+        expect(health.width).toBeCloseTo(cli.width)
+      } else {
+        expect(health.bottom).toBeLessThan(cli.top)
+      }
+    }
+    await checkLayout(2)
+    await expect(cards.last()).toBeInViewport({ ratio: 1 })
+    await expect(dialog).not.toContainText(/\bMac\b/u)
+    await expect(cards.locator('[data-slot="app-illustration"]')).toHaveCount(4)
+    const mobile = cards.filter({ hasText: 'Actovia for iPhone & Android' })
+    await expect(
+      mobile.getByRole('link', { name: 'Android APK' })
+    ).toHaveAttribute(
+      'href',
+      'https://github.com/actovia-ai/android/releases/latest/download/Actovia.apk'
+    )
+    await expect(
+      mobile.getByRole('link', { name: 'Learn more' })
+    ).toHaveAttribute(
+      'href',
+      'https://actovia.yancey.app/docs/installation#mobile-apps'
+    )
+    await expect(
+      mobile.getByRole('button', { name: 'Pair a phone' })
+    ).toBeVisible()
     await expect
       .poll(() =>
-        cards
-          .locator('img[alt=""]')
-          .evaluateAll(
-            (images) =>
-              images.length === 3 &&
-              images.every(
-                (image) =>
-                  image instanceof HTMLImageElement &&
-                  image.complete &&
-                  image.naturalWidth === 960
-              )
+        mobile
+          .locator('img:visible')
+          .evaluateAll((badges: HTMLImageElement[]) =>
+            badges.every((image) => image.complete && image.naturalWidth > 0)
           )
       )
       .toBe(true)
     await expect(
-      dialog.getByRole('link', { name: 'Get the iOS app' })
+      mobile.locator('[data-slot="app-illustration"] img:visible')
+    ).toHaveCount(1)
+    await expect(
+      mobile.getByRole('link', { name: 'Get the iOS app' })
     ).toBeVisible()
     await expect(dialog.getByText('npm i -g @actovia-ai/cli')).toBeVisible()
     await page.screenshot({
@@ -47,16 +71,12 @@ for (const theme of ['light', 'dark']) {
       animations: 'disabled'
     })
     for (const [width, columns] of [
-      [960, 3],
+      [960, 2],
       [700, 2],
       [420, 1]
     ]) {
       await page.setViewportSize({ width, height: 780 })
-      expect(
-        await grid.evaluate(
-          (el) => getComputedStyle(el).gridTemplateColumns.split(' ').length
-        )
-      ).toBe(columns)
+      await checkLayout(columns)
       expect(
         await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)
       ).toBeLessThanOrEqual(1)
@@ -64,7 +84,7 @@ for (const theme of ['light', 'dark']) {
         dialog.getByRole('link', { name: 'Learn more' })
       ).toHaveCount(3)
     }
-    await dialog.getByTestId(TEST_IDS.chatLayout.appsPairIphone).click()
+    await dialog.getByTestId(TEST_IDS.chatLayout.appsPairPhone).click()
     await expect(dialog).toBeHidden()
   })
 }

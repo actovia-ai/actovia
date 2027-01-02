@@ -40,6 +40,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { useDelayed } from '@/hooks/use-delayed'
 import { useDiscoverFeed } from '@/hooks/use-discover-feed'
 import { useOlderHistoryScroll } from '@/hooks/use-older-history-scroll'
+import type { LoadOlder } from '@/hooks/use-older-pages'
 import { useRevealSearchHit } from '@/hooks/use-reveal-search-hit'
 import { useSettings } from '@/hooks/use-settings'
 import { displayFilePath } from '@/lib/display-path'
@@ -74,7 +75,7 @@ type MessagesProps = {
   /** Older history (`useOlderPages`): whether there is more, and loading it. */
   hasOlder?: boolean
   loadingOlder?: boolean
-  loadOlder?: (through?: string) => Promise<void>
+  loadOlder?: LoadOlder
   /** The sources of the runs not loaded, oldest first: citations resolve. */
   olderSources?: WebSearchResult[]
   /** The questions of the runs not loaded, for the outline. */
@@ -877,8 +878,30 @@ function buildCompareSegment(
 
 /** What `buildCitationSources` returned last time, to reuse arrays from. */
 export interface CitationSourcesCache {
+  base?: WebSearchResult[]
   turns: AssistantTurn[]
   sources: WebSearchResult[][]
+}
+
+// An unloaded source has no extract. A compact history row omits that
+// same empty field. Keep the previous citation array only when the two
+// representations agree, including metadata used by cards and images.
+function sameCitation(a: WebSearchResult, b: WebSearchResult) {
+  return (
+    a === b ||
+    (a.rank === b.rank &&
+      a.link === b.link &&
+      a.title === b.title &&
+      (a.content ?? '') === (b.content ?? '') &&
+      (a.snippet ?? '') === (b.snippet ?? '') &&
+      a.siteName === b.siteName &&
+      a.hostname === b.hostname &&
+      a.age === b.age &&
+      a.favicon === b.favicon &&
+      a.thumbnail === b.thumbnail &&
+      a.media === b.media &&
+      a.rich === b.rich)
+  )
 }
 
 /**
@@ -898,19 +921,34 @@ export function buildCitationSources(
   segments: Segment[],
   cache?: CitationSourcesCache,
   // The sources of the runs before the first one loaded (`olderSources`):
-  // every turn can cite them. A new array is a new cache (see `caches`).
+  // every turn can cite them.
   base: WebSearchResult[] = NO_SOURCES
 ): Map<AssistantTurn, WebSearchResult[]> {
   const map = new Map<AssistantTurn, WebSearchResult[]>()
   const turns: AssistantTurn[] = []
   const sources: WebSearchResult[][] = []
   const acc: WebSearchResult[] = base.slice()
-  let prefixUnchanged = cache !== undefined
+  let previousIndex = 0
+  let prefixUnchanged = cache?.base === base
 
   const record = (turn: AssistantTurn, build: () => WebSearchResult[]) => {
-    const i = turns.length
-    prefixUnchanged = prefixUnchanged && cache?.turns[i] === turn
-    const forTurn = prefixUnchanged && cache ? cache.sources[i] : build()
+    const sameTurn = cache?.turns[previousIndex] === turn
+    prefixUnchanged = prefixUnchanged && sameTurn
+    let forTurn =
+      prefixUnchanged && cache ? cache.sources[previousIndex] : build()
+    // Prepending moves the old first turn down. Compare the cumulative
+    // sources once at that seam, then reuse the entire unchanged suffix.
+    if (!prefixUnchanged && previousIndex === 0 && sameTurn && cache) {
+      const old = cache.sources[0]
+      if (
+        old.length === forTurn.length &&
+        old.every((s, i) => sameCitation(s, forTurn[i]))
+      ) {
+        prefixUnchanged = true
+        forTurn = old
+      }
+    }
+    if (sameTurn) previousIndex++
     turns.push(turn)
     sources.push(forTurn)
     map.set(turn, forTurn)
@@ -931,6 +969,7 @@ export function buildCitationSources(
   }
 
   if (cache) {
+    cache.base = base
     cache.turns = turns
     cache.sources = sources
   }
@@ -987,8 +1026,8 @@ function Messages({
       segments: new Map() as SegmentCache,
       citations: { turns: [], sources: [] } as CitationSourcesCache
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `t` and the older sources are the reset keys
-    [t, olderSources]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- turn labels depend on the locale
+    [t]
   )
 
   const segments = useMemo(
@@ -1023,11 +1062,10 @@ function Messages({
     if (!el) return
     followingEnd.current = true
     seekingEnd.current = behavior === 'smooth'
-    programmaticTop.current = seekingEnd.current
-      ? null
-      : Math.max(0, el.scrollHeight - el.clientHeight)
+    const top = Math.max(0, el.scrollHeight - el.clientHeight)
+    programmaticTop.current = seekingEnd.current ? null : top
     lastScrollTop.current = el.scrollTop
-    el.scrollTo({ top: el.scrollHeight, behavior })
+    el.scrollTo({ top, behavior })
     setShowScrollButton(false)
   }, [])
 
@@ -1100,11 +1138,11 @@ function Messages({
       followingEnd.current = false
       seekingEnd.current = false
     }
+    nearTop(el.scrollTop < lastScrollTop.current)
     lastScrollTop.current = el.scrollTop
     setShowScrollButton(
       !followingEnd.current && distance >= AT_BOTTOM_THRESHOLD
     )
-    nearTop()
   }, [nearTop])
 
   // A trackpad scroll away from the end must win even if a card grows in
@@ -1141,7 +1179,7 @@ function Messages({
           // Room for the floating composer to clear the last message — but
           // only once it's floating (the landing screen keeps it in flow).
           // The height of the dock in `chat.tsx` (`--composer-dock`: its
-          // 48px fade, the pill and the 24px under it), never under 10rem.
+          // 48px button space, the pill and the 24px under it), never under 10rem.
           messages.length === 0
             ? 'pb-6'
             : 'pb-[max(10rem,calc(var(--composer-dock,0px)+1rem))]'
@@ -1178,14 +1216,17 @@ function Messages({
           </div>
         )}
 
+        {/* Only in-flow rows should set the scroll range. A positioned child
+            extending past the final row must not create extra screens below
+            it. Clip just that axis: comparisons can still use the gutters. */}
         <div
           ref={transcriptRef}
-          className="w-full max-w-(--chat-measure)"
+          className="w-full max-w-(--chat-measure) shrink-0 overflow-y-clip [overflow-clip-margin:8px]"
           data-chat-transcript=""
         >
           {showOlderSpinner && (
             <div
-              className="text-muted-foreground flex justify-center pb-6"
+              className="text-muted-foreground pointer-events-none flex h-0 items-start justify-center"
               aria-label={t('history.loadingOlder')}
             >
               <Spinner />
@@ -1284,7 +1325,7 @@ function Messages({
                 : 'smooth'
             )
           }
-          className="absolute bottom-[max(5.5rem,calc(var(--composer-dock,0px)-3.375rem))] left-1/2 z-30 -translate-x-1/2 rounded-full border shadow-md"
+          className="bg-popover border-border absolute bottom-[max(5.5rem,calc(var(--composer-dock,0px)-3.375rem))] left-1/2 z-30 -translate-x-1/2 rounded-full shadow-sm"
           aria-label={t('messageList.scrollToBottom')}
         >
           <HugeiconsIcon icon={ArrowDownIcon} />

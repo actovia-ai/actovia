@@ -269,7 +269,20 @@ const setOfMark = [
 ].join('\n')
 
 export function SetOfMarkExample() {
-  return <Markdown src={setOfMark} interactiveUI="settled" />
+  const compact = [
+    '```actovia-ui',
+    '<UI version="7"><Diagram label="Compact labels" width="230" height="50">',
+    '<Rect x="2" y="2" width="102" height="45" text="Google Pixel" detail="Google 官方定制" />',
+    '<Rect x="116" y="2" width="102" height="45" text="Other" detail="An intentionally long label" />',
+    '</Diagram></UI>',
+    '```'
+  ].join('\n')
+  return (
+    <Markdown
+      src={location.search.includes('compact-labels') ? compact : setOfMark}
+      interactiveUI="settled"
+    />
+  )
 }
 
 const roomDrawing = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 236">
@@ -341,6 +354,18 @@ export function InteractiveIconsExample() {
     '<Icon name="GitBranchIcon" label="Branch" />',
     '<Icon name="DoesNotExistIcon" label="Unknown" />',
     '</Row></UI>',
+    '```'
+  ].join('\n')
+  return <Markdown src={source} interactiveUI="settled" />
+}
+
+export function InteractiveUIInvalidExample() {
+  const tone = location.search.includes('interactive-ui-label-tone')
+    ? 'positive'
+    : 'urgent'
+  const source = [
+    '```actovia-ui',
+    `<UI version="9"><Diagram label="Timeline" width="100" height="50"><Label x="50" y="25" text="12:00" tone="${tone}" /></Diagram></UI>`,
     '```'
   ].join('\n')
   return <Markdown src={source} interactiveUI="settled" />

@@ -1147,8 +1147,27 @@
     }
   },
   "devices": {
+    "push": {
+      "title": "Mitteilungen",
+      "enabled": "Push-Mitteilungen erlauben",
+      "scheduled": "Geplante Aufgaben abgeschlossen",
+      "chat": "Antworten in gerade nicht sichtbaren Chats",
+      "philharmonic": "Ergebnisse und Rückfragen von Philharmonic",
+      "test": "Testmitteilung",
+      "testHint": "Lege Actovia auf dem Smartphone in den Hintergrund und sende dann den Test.",
+      "send": "Test senden",
+      "result": {
+        "accepted": "Der Push-Dienst hat den Test angenommen. Prüfe die Mitteilungszentrale auf deinem Smartphone.",
+        "expired": "Schalte die Mitteilungen in Actovia auf dem Smartphone aus und wieder ein.",
+        "rejected": "Der Push-Dienst hat die Mitteilung abgelehnt. Prüfe die Push-Konfiguration.",
+        "unavailable": "Test konnte nicht bestätigt werden. Versuche es später erneut."
+      },
+      "registered": "Registriert",
+      "waiting": "Öffne auf deinem Smartphone in Actovia Einstellungen → Mitteilungen, um die Einrichtung abzuschließen.",
+      "privacy": "Actovias Relay und Apple oder Google verarbeiten Gerätetoken, Ereignistyp, IP-Adresse und Uhrzeit. Die Vorschau wird auf dem Computer verschlüsselt und auf dem Telefon entschlüsselt."
+    },
     "heading": "Gekoppelte Geräte",
-    "description": "Mit diesem Mac gekoppelte Telefone, Tablets und Browser. Jedes ist ein eigenes Remote-Gerät mit separat widerrufbarem Zugriff.",
+    "description": "Mit diesem Computer gekoppelte Telefone, Tablets und Browser. Jedes ist ein eigenes Remote-Gerät mit separat widerrufbarem Zugriff.",
     "empty": "Keine gekoppelten Geräte",
     "emptyHint": "Kopple ein Telefon oder einen Browser, um Actovia aus der Ferne zu nutzen. Du kannst den Zugriff jedes Geräts einzeln widerrufen.",
     "pair": "Gerät koppeln",
@@ -1204,7 +1223,7 @@
       "unnamed": "Ein Gerät"
     },
     "certificateUnreadable": {
-      "description": "Dieser Mac kann sein Kopplungszertifikat nicht lesen – es wurde mit einem anderen Schlüsselbund-Schlüssel versiegelt, etwa nach einer geänderten App-Signatur oder wenn Daten von einem anderen Computer kopiert wurden. Kein Gerät kann sich verbinden, bis du zurücksetzt: Es wird ein neues Zertifikat erstellt und jedes Gerät wird neu gekoppelt."
+      "description": "Dieser Computer kann sein Kopplungszertifikat nicht lesen – es wurde mit einem anderen Schlüsselbund-Schlüssel versiegelt, etwa nach einer geänderten App-Signatur oder wenn Daten von einem anderen Computer kopiert wurden. Kein Gerät kann sich verbinden, bis du zurücksetzt: Es wird ein neues Zertifikat erstellt und jedes Gerät wird neu gekoppelt."
     }
   },
   "secrets": {
@@ -1239,7 +1258,7 @@
   "webAccess": {
     "heading": "Browser-Terminals",
     "enabledLabel": "Browserzugriff aktivieren",
-    "description": "Browser werden wie Telefone als eigene Geräte gekoppelt. Dieser Mac bleibt die Zentrale und muss weiterlaufen.",
+    "description": "Browser werden wie Telefone als eigene Geräte gekoppelt. Dieser Computer bleibt die Zentrale und muss weiterlaufen.",
     "originLabel": "Browseradresse",
     "originHint": "Gib die genaue HTTPS-Adresse ein, die du im Browser öffnest (z. B. über Caddy, Nginx oder Tailscale Serve). Nach einer Änderung müssen Browser sich erneut bestätigen.",
     "proxyHint": "Leite diese HTTPS-Adresse an 127.0.0.1:{{port}} weiter (aus Docker auf dem Mac an host.docker.internal:{{port}}) und behalte den ursprünglichen Host-Header bei. Ohne --https belegt Tailscale Serve Port 443 und kollidiert mit vorhandenen Nginx- oder Caddy-Diensten.",
@@ -1254,22 +1273,22 @@
     "copyFailed": "Code konnte nicht kopiert werden",
     "cancelPairing": "Kopplung abbrechen",
     "connectTitle": "Mit Actovia verbinden",
-    "connectDescription": "Öffne in Actovia auf dem Mac Einstellungen → Geräte → Browser koppeln. Gib hier den Code ein und erstelle einen Passkey zum Schutz dieses Terminals.",
-    "pairedHint": "{{name}} ist mit deinem Mac gekoppelt. Bestätige dich mit deinem Passkey, um fortzufahren.",
+    "connectDescription": "Öffne in Actovia auf dem Computer Einstellungen → Geräte → Browser koppeln. Gib hier den Code ein und erstelle einen Passkey zum Schutz dieses Terminals.",
+    "pairedHint": "{{name}} ist mit deinem Computer gekoppelt. Bestätige dich mit deinem Passkey, um fortzufahren.",
     "nameLabel": "Name des Browsergeräts",
     "codeLabel": "Kopplungscode",
     "unlock": "Diesen Browser entsperren",
     "verifying": "Wird bestätigt…",
     "forget": "Diesen Browser entfernen",
-    "forgetHint": "Entfernt nur den Zugriff dieses Geräts. Kopple es auf dem Mac erneut, um es wieder zu verbinden.",
+    "forgetHint": "Entfernt nur den Zugriff dieses Geräts. Kopple es auf dem Computer erneut, um es wieder zu verbinden.",
     "lock": "Diesen Browser sperren",
     "lockHint": "Beendet diese Browsersitzung. Andere Geräte bleiben verbunden.",
     "remoteTerminal": "Gekoppeltes Browser-Terminal",
-    "connectionFailed": "Verbindung oder Bestätigung fehlgeschlagen. Prüfe, ob dein Mac läuft und erreichbar ist. Fordere beim Koppeln einen neuen Code an und versuche es erneut.",
-    "cancelled": "Bestätigung abgebrochen. Versuche es erneut; fordere beim Koppeln einen neuen Code auf dem Mac an.",
+    "connectionFailed": "Verbindung oder Bestätigung fehlgeschlagen. Prüfe, ob dein Computer läuft und erreichbar ist. Fordere beim Koppeln einen neuen Code an und versuche es erneut.",
+    "cancelled": "Bestätigung abgebrochen. Versuche es erneut; fordere beim Koppeln einen neuen Code auf dem Computer an.",
     "unsupported": "Öffne diese Seite über ihre HTTPS-Adresse in einem Browser mit Passkey-Unterstützung. Unsichere Verbindungen können nicht gekoppelt werden.",
     "retry": "Verbindung erneut versuchen",
-    "staticArtifact": "Interaktive Vorschauen sind in der Mac-App verfügbar. Hier kannst du den Quelltext lesen und herunterladen.",
+    "staticArtifact": "Interaktive Vorschauen sind in der Desktop-App verfügbar. Hier kannst du den Quelltext lesen und herunterladen.",
     "downloadSource": "Quelltext herunterladen"
   }
 }

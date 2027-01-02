@@ -104,11 +104,12 @@
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-/* The compact UI scale, with 14px controls (`text-sm`):
+/* Keep rem-based geometry independent of the compact reading size.
  * 2xs 11 — the floor: badges, counters, keyboard hints, uppercase labels
  * xs  12 — captions and meta under the body
- * ui  13 — dense UI: sidebar rows, code inside prose (the macOS control size)
- * sm  14 — body and controls; base 16 and up for titles.
+ * ui / sm 13 — body, sidebar rows and controls, with 20px lines
+ * Settings and the account menu use 14px.
+ * base 16 and up for titles.
  * Nothing below 11 except the citation chip and a map pin's numeral, which sit
  * inside a 16px pill. A size off this ladder is a size to put back on it. */
 @theme {
@@ -116,15 +117,26 @@
   --text-2xs--line-height: calc(1 / 0.6875);
   --text-ui: 0.8125rem;
   --text-ui--line-height: calc(1.25 / 0.8125);
+  --text-sm: var(--text-ui);
+  --text-sm--line-height: var(--text-ui--line-height);
+}
+
+/* Override the shared control size only inside these navigation surfaces.
+ * The account menu is portalled, so it needs the same scope as its trigger. */
+.navigation-type {
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
 }
 
 @theme inline {
   --text-chat: var(--chat-body-size);
+  --shadow-composer: var(--composer-shadow);
 }
 
 :root {
+  --composer-shadow: 0 2px 6px rgb(0 0 0 / 2%), 0 4px 24px rgb(0 0 0 / 4%);
   --chat-measure: 44rem;
-  --chat-body-size: 0.875rem;
+  --chat-body-size: var(--text-ui);
   --diff-added: oklch(0.46 0.13 155);
   --diff-removed: var(--destructive);
   --diff-added-background: color-mix(
@@ -213,6 +225,7 @@
 }
 
 .dark {
+  --composer-shadow: 0 2px 6px rgb(0 0 0 / 16%), 0 6px 26px rgb(0 0 0 / 20%);
   --diff-added: oklch(0.76 0.16 155);
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
@@ -477,6 +490,36 @@
   color: inherit;
 }
 
+/* Tint rows over the shared sidebar surface, including its native material. */
+[data-slot='sidebar'] {
+  --sidebar-accent: color-mix(
+    in oklab,
+    var(--sidebar-foreground) 5%,
+    transparent
+  );
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-vibrant-sidebar] {
+    background: var(--sidebar);
+  }
+}
+
+/* Fade the conversation under the toolbar without filtering a moving
+   backdrop. Keep the controls opaque and the fade out of hit testing. */
+.workspace-header::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: 0 0 -0.625rem;
+  background: linear-gradient(
+    var(--background) 48%,
+    color-mix(in srgb, var(--background) 70%, transparent) 65%,
+    transparent
+  );
+}
+
 @layer base {
   /* Keep body text regular (ISSUE-294); a global light weight made Chinese
      fallback glyphs look lighter than Semibold text. */
@@ -504,13 +547,13 @@
   body {
     @apply text-foreground bg-transparent;
   }
-  /* The main window is transparent over vibrancy so the boot splash (Ody,
-     in index.html's #root) draws on the material; once React has replaced
-     it the app is opaque. The sub-apps keep their transparent bodies. */
+  /* Only expose the native material behind a mounted workspace. The lock
+     screen and routes without a sidebar keep their opaque canvas. */
   .app-shell body {
-    @apply bg-background;
+    @apply bg-background text-sm;
   }
-  .app-shell body:has(#boot-splash) {
+  .app-shell body:has(#boot-splash),
+  .app-shell body:has([data-vibrant-sidebar]) {
     @apply bg-transparent;
   }
 
@@ -713,6 +756,9 @@
     :scope :where(li > p:last-child) {
       @apply mb-0;
     }
+    :scope :where(li > input[type='checkbox']) {
+      @apply relative top-0.5;
+    }
 
     /* Horizontal rule — a clear section break. */
     :scope :where(hr) {
@@ -728,7 +774,7 @@
     /* Links use the selected color tone without an underline. */
     :scope :where(a) {
       color: var(--primary-ink);
-      @apply wrap-break-word [text-decoration:none];
+      @apply wrap-break-word underline decoration-dotted underline-offset-4;
     }
 
     /* Inline code — soft chip, sized close to the body so it doesn't shrink

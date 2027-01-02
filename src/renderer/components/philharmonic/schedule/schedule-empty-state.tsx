@@ -13,7 +13,7 @@ export function ScheduleEmptyState() {
   const focus = useSetAtom(chatInputFocusAtom)
   const labelId = useId()
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
+    <div className="h-full min-h-0 flex-1 overflow-y-auto">
       <div className="flex min-h-full px-6 py-6">
         <div
           role="group"

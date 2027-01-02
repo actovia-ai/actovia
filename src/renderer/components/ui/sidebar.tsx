@@ -25,6 +25,7 @@ import {
   TooltipTrigger
 } from '@/components/ui/tooltip'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { IS_MAC_DESKTOP } from '@/lib/platform'
 
 const SIDEBAR_COOKIE_NAME = 'sidebar_state'
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
@@ -169,8 +170,10 @@ function Sidebar({
     return (
       <div
         data-slot="sidebar"
+        data-vibrant-sidebar={IS_MAC_DESKTOP ? '' : undefined}
         className={cn(
-          'flex h-full w-(--sidebar-width) flex-col bg-sidebar text-sidebar-foreground',
+          'flex h-full w-(--sidebar-width) flex-col text-sidebar-foreground',
+          IS_MAC_DESKTOP ? 'bg-sidebar/80' : 'bg-sidebar',
           className
         )}
         {...props}

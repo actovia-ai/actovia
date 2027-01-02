@@ -9,8 +9,10 @@ import {
   ipcMain,
   type IpcMainInvokeEvent,
   nativeTheme,
+  powerMonitor,
   shell
 } from 'electron'
+import { z } from 'zod'
 
 import { setupAttachmentIPC } from './attachment-actions'
 import {
@@ -22,7 +24,13 @@ import {
 } from './auto-updater'
 import { db } from './db/db'
 import { getSettings } from './db/queries'
+import {
+  pushEvent,
+  setChatVisibility,
+  shouldNotifyChat
+} from './lan/push-events'
 import { setupLockIPC } from './lock/ipc'
+import { getLockManager } from './lock/lock-manager'
 import { logger } from './logger'
 import { getAnalyticsDir, getArtifactsDir, getLogsDir } from './paths'
 import { getPresenceToken } from './presence'
@@ -73,6 +81,45 @@ function fromMainFrame(event: IpcMainInvokeEvent): boolean {
 
 export function setupIPC() {
   ipcMain.on('ping', () => logger.debug('app', 'pong'))
+  setChatVisibility((id) => {
+    const win = getMainWindow()
+    if (!win || win.isDestroyed() || win.webContents.isDestroyed()) return false
+    const hash = win.webContents.getURL().split('#')[1]?.split('?')[0]
+    return (
+      hash === '/chat/' + id &&
+      !shouldNotifyChat(
+        true,
+        win.isFocused() && win.isVisible() && !win.isMinimized(),
+        getLockManager().isLocked() ||
+          ['locked', 'idle'].includes(powerMonitor.getSystemIdleState(120))
+      )
+    )
+  })
+  // Compatibility for a renderer sending a legacy, request-owned turn.
+  ipcMain.on(
+    'chat-reply-complete',
+    (event, viewingChat: unknown, preview: unknown) => {
+      if (!fromMainFrame(event) || typeof viewingChat !== 'boolean') return
+      const win = getMainWindow()
+      const focused =
+        !!win && win.isFocused() && win.isVisible() && !win.isMinimized()
+      const locked =
+        getLockManager().isLocked() ||
+        ['locked', 'idle'].includes(powerMonitor.getSystemIdleState(120))
+      if (!shouldNotifyChat(viewingChat, focused, locked)) return
+      const detail = z
+        .object({
+          id: z.string().regex(/^[\w-]{1,64}$/),
+          title: z.string().max(240),
+          body: z.string().max(640)
+        })
+        .safeParse(preview)
+      pushEvent(
+        'chat',
+        detail.success ? { kind: 'chat', ...detail.data } : undefined
+      )
+    }
+  )
   setupLockIPC()
   setupAttachmentIPC()
   setupWorkspaceFileIPC()

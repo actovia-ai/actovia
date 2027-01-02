@@ -16,6 +16,7 @@ import { listenerOf } from '../types'
  */
 export const PRESENCE_PATHS = [
   '/api/v1/chat/approval',
+  '/api/v1/chat/stop',
   '/api/v1/devices',
   '/api/v1/web-access',
   // Locking, quitting and restarting the app (host.ts). `GET /host/status`

@@ -15,6 +15,7 @@ vi.mock('@main/lib/i18n', () => ({
 }))
 const runPmCoordinator = vi.fn(async () => {})
 const runScheduledChat = vi.fn(async () => {})
+const archiveExpiredChatSchedules = vi.fn(async () => [{ id: 't' }])
 const getChatById = vi.fn(async () => ({ id: 'chat-1' }))
 vi.mock('@main/lib/db/queries', () => ({ getChatById }))
 vi.mock('@main/lib/ai/philharmonic/scheduled-chat', () => ({
@@ -44,6 +45,7 @@ vi.mock('@main/lib/db/conversation-queries', () => ({
   createConversationMessage
 }))
 vi.mock('@main/lib/db/philharmonic-queries', () => ({
+  archiveExpiredChatSchedules,
   getCronTasks: async () => [],
   getDueOneOffTasks,
   getTaskById,
@@ -71,6 +73,23 @@ const { runScheduledRound, runDueOneOffTasks } =
 
 describe('runScheduledRound', () => {
   beforeEach(() => vi.clearAllMocks())
+
+  it('does not call the model when a cron wakes after its deadline', async () => {
+    getTaskById.mockResolvedValueOnce({
+      id: 't',
+      title: 'Monitor',
+      status: 'pending',
+      cronExpression: '*/15 * * * *',
+      input: {
+        kind: 'chat-schedule',
+        chatId: 'chat-1',
+        endsAt: '2020-01-01T00:00:00.000Z'
+      }
+    } as never)
+    expect(await runScheduledRound('t', vi.fn())).toBe(false)
+    expect(archiveExpiredChatSchedules).toHaveBeenCalledOnce()
+    expect(runScheduledChat).not.toHaveBeenCalled()
+  })
 
   it('executes a normal chat schedule through the chat pipeline, without a PM round', async () => {
     getTaskById.mockResolvedValueOnce({
@@ -134,8 +153,16 @@ describe('runDueOneOffTasks', () => {
     getDueOneOffTasks.mockResolvedValueOnce([{ id: 't1' }, { id: 't2' }])
     await runDueOneOffTasks(vi.fn())
     expect(runPmCoordinator).toHaveBeenCalledTimes(2)
-    expect(updateTask).toHaveBeenCalledWith('t1', { status: 'completed' })
-    expect(updateTask).toHaveBeenCalledWith('t2', { status: 'completed' })
+    expect(updateTask).toHaveBeenCalledWith(
+      't1',
+      { status: 'completed' },
+      'running'
+    )
+    expect(updateTask).toHaveBeenCalledWith(
+      't2',
+      { status: 'completed' },
+      'running'
+    )
   })
 
   it('does nothing when no tasks are due', async () => {
@@ -242,8 +269,16 @@ describe('runDueOneOffTasks', () => {
 
     // This sweep never touched t2's terminal status — whatever outcome the
     // sweep that actually claimed it recorded is left alone, not overwritten.
-    expect(updateTask).not.toHaveBeenCalledWith('t2', { status: 'completed' })
-    expect(updateTask).not.toHaveBeenCalledWith('t2', { status: 'failed' })
+    expect(updateTask).not.toHaveBeenCalledWith(
+      't2',
+      { status: 'completed' },
+      'running'
+    )
+    expect(updateTask).not.toHaveBeenCalledWith(
+      't2',
+      { status: 'failed' },
+      'running'
+    )
   })
 })
 

@@ -4,7 +4,7 @@ import type {
   DiscoverGroup
 } from '@actovia/shared/types/discover'
 import { getHttpErrorMessage, toErrorI18n } from '@actovia/shared/utils/http'
-import { RefreshIcon } from '@hugeicons/core-free-icons'
+import { ReloadIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { formatDistanceToNow } from 'date-fns'
 import { memo, useEffect, useRef, useState } from 'react'
@@ -183,7 +183,7 @@ export function DiscoverFeed() {
           title={t('discover:refreshButton')}
         >
           <HugeiconsIcon
-            icon={RefreshIcon}
+            icon={ReloadIcon}
 
             className={cn('size-4', isBusy && 'animate-spin')}
           />

@@ -87,23 +87,70 @@ test('only the active group animates its Ody avatar and reduced motion uses the 
   await expect(canvas).toHaveAttribute('data-motion', 'working')
 })
 
+test('the account and its menu use 14px while the composer keeps a soft shadow', async ({
+  page
+}) => {
+  await page.goto('/__test/settings?search-and-attachments')
+  const account = page.getByTestId(TEST_IDS.chatLayout.account)
+  await expect(account).toHaveCSS('font-size', '14px')
+  await account.click()
+  await expect(page.getByTestId(TEST_IDS.chatLayout.accountSettings)).toHaveCSS(
+    'font-size',
+    '14px'
+  )
+  await page.keyboard.press('Escape')
+
+  const composer = page.locator('[data-voice-beam]')
+  await expect(composer).not.toHaveCSS('box-shadow', 'none')
+  const shadow = await composer.evaluate((el) => getComputedStyle(el).boxShadow)
+  await composer.locator('textarea').focus()
+  await expect(composer).toHaveCSS('box-shadow', shadow)
+})
+
+test('New group shares the sidebar footer with Workforce and Dashboard', async ({
+  page
+}) => {
+  await page.goto('/__test/settings?search-and-attachments')
+  const actions = page
+    .locator('[data-slot="sidebar-footer"] [data-slot="sidebar-menu"]')
+    .first()
+  await expect(actions.getByRole('button')).toHaveText([
+    'New group',
+    'Workforce',
+    'Dashboard'
+  ])
+  const create = actions.getByTestId(TEST_IDS.philharmonic.newGroup)
+  await expect(create).toHaveCSS('font-size', '13px')
+  await create.click()
+  await expect(page.locator('output')).toHaveText('new-group')
+})
+
 for (const theme of ['light', 'dark'] as const) {
-  test(`sidebar searches show a border only while focused in ${theme} mode`, async ({
+  test(`settings search stays outlined and group search sits beside the workspace title in ${theme} mode`, async ({
     page
   }) => {
     await page.emulateMedia({ colorScheme: theme })
     const transparent = 'rgba(0, 0, 0, 0)'
     await page.goto('/__test/settings?settings-search')
     const input = page.getByTestId(TEST_IDS.settings.search)
+    await expect(input).toHaveCSS('font-size', '14px')
+    await expect(page.getByTestId(TEST_IDS.settings.navItem).first()).toHaveCSS(
+      'font-size',
+      '14px'
+    )
     const group = input.locator('xpath=..')
-    await expect(group).toHaveCSS('border-color', transparent)
+    await expect(group).toHaveCSS('border-width', '1px')
+    await expect(group).not.toHaveCSS('border-color', transparent)
+    const restingBorder = await group.evaluate(
+      (el) => getComputedStyle(el).borderColor
+    )
     await expect(group).not.toHaveCSS('background-color', transparent)
     await input.focus()
     await expect(input).toBeFocused()
-    await expect(group).not.toHaveCSS('border-color', transparent)
+    await expect(group).not.toHaveCSS('border-color', restingBorder)
     await expect(group).toHaveCSS('box-shadow', 'none')
     await input.blur()
-    await expect(group).toHaveCSS('border-color', transparent)
+    await expect(group).toHaveCSS('border-color', restingBorder)
     await input.fill('Cloudflare R2')
     await input.press('Enter')
     await expect(
@@ -115,16 +162,22 @@ for (const theme of ['light', 'dark'] as const) {
       name: /Search groups/,
       includeHidden: true
     })
-    await expect(search).toHaveCSS('border-color', transparent)
-    await search.focus()
-    await expect(search).not.toHaveCSS('border-color', transparent)
-    await search.blur()
-    await expect(search).toHaveCSS('border-color', transparent)
+    await expect(search).toBeVisible()
+    const title = page.getByTestId(TEST_IDS.chatLayout.workspaceSwitcher)
+    const heading = (await title.boundingBox())!
+    const icon = (await search.boundingBox())!
+    expect(icon.x).toBeGreaterThan(heading.x + heading.width)
+    expect(icon.y + icon.height / 2).toBeCloseTo(
+      heading.y + heading.height / 2,
+      0
+    )
+    expect(icon.width).toBe(icon.height)
+    await expect(search).toHaveAttribute('aria-expanded', 'false')
     await search.click()
     await expect(
       page.getByRole('dialog', { name: 'Search groups' })
     ).toBeVisible()
-    await expect(search).not.toHaveCSS('border-color', transparent)
+    await expect(search).toHaveAttribute('aria-expanded', 'true')
   })
 }
 

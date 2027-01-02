@@ -9,8 +9,16 @@ import {
   registerDevice,
   renameDevice
 } from '../../lan/devices'
+import { readPushPreferences } from '../../lan/push-preferences'
+import {
+  acknowledgePhone,
+  connectedPhones,
+  registerAndroid,
+  senderForPhone
+} from '../../lan/push-relay'
 import { logger } from '../../logger'
-import type { Variables } from '../types'
+import { phonePlatform } from '../phone-platform'
+import { listenerOf, type Variables } from '../types'
 import { successResponse, validateSchema } from '../utils'
 
 const pairSchema = z.object({
@@ -50,8 +58,14 @@ pairRouter.post('/', async (c) => {
     )
   }
 
-  const device = await registerDevice(deviceName)
-  logger.info('lan', 'Device paired', { deviceId: device.deviceId, deviceName })
+  const device = await registerDevice(
+    deviceName,
+    phonePlatform(c.req.raw.headers)
+  )
+  logger.info('lan', 'Device paired', {
+    deviceId: device.deviceId,
+    deviceName
+  })
   await syncLan()
   return successResponse(c, device)
 })
@@ -99,6 +113,54 @@ pairRouter.delete('/', async (c) => {
   await leaveDevice(deviceId)
   logger.info('lan', 'Device unpaired itself', { deviceId })
   await syncLan()
+  return successResponse(c, { ok: true })
+})
+
+// A status check must not generate a signing key or contact the relay.
+pairRouter.get('/push', async (c) => {
+  const id = c.get('deviceId')
+  if (!id || listenerOf(c) !== 'lan') return c.notFound()
+  const kind = (await findDevice(id))?.kind
+  if (kind !== 'ios' && kind !== 'android') return c.notFound()
+  c.header('Cache-Control', 'no-store')
+  if (c.req.query('status') === '1')
+    return successResponse(c, {
+      enabled: readPushPreferences().enabled,
+      registered: connectedPhones().has(id)
+    })
+  return successResponse(c, { sender: senderForPhone(id), previewVersion: 1 })
+})
+pairRouter.post('/push', async (c) => {
+  const id = c.get('deviceId')
+  if (!id || listenerOf(c) !== 'lan') return c.notFound()
+  const kind = (await findDevice(id))?.kind
+  if (kind !== 'ios' && kind !== 'android') return c.notFound()
+  const input = z
+    .strictObject({
+      sender: z.string().length(124),
+      registered: z.boolean().optional(),
+      token: z
+        .string()
+        .min(32)
+        .max(4096)
+        .regex(/^[a-zA-Z0-9_:-]+$/u)
+        .optional(),
+      previewKey: z
+        .string()
+        .length(44)
+        .base64()
+        .refine((key) => Buffer.from(key, 'base64').length === 32)
+        .optional()
+    })
+    .safeParse(await c.req.json().catch(() => null))
+  if (!input.success) return c.notFound()
+  const { sender, registered, previewKey, token } = input.data
+  if (kind === 'android' && registered !== false) {
+    if (!token) return c.notFound()
+    if (!(await registerAndroid(id, sender, token, previewKey)))
+      return c.body(null, 503)
+  } else if (token || !acknowledgePhone(id, sender, registered, previewKey))
+    return c.notFound()
   return successResponse(c, { ok: true })
 })
 

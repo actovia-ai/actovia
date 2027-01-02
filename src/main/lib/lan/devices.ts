@@ -55,10 +55,11 @@ export async function hasDevices(): Promise<boolean> {
 
 /** The only time the token exists on this side: it is returned, never stored. */
 export async function registerDevice(
-  name: string
+  name: string,
+  kind: Exclude<PairedDevice['kind'], 'web'> = 'ios'
 ): Promise<{ deviceId: string; token: string }> {
   const token = mintToken()
-  const device = await insertDevice({ name, tokenHash: hashToken(token) })
+  const device = await insertDevice({ name, kind, tokenHash: hashToken(token) })
   invalidateDeviceCache()
   return { deviceId: device.id, token }
 }
@@ -66,7 +67,7 @@ export async function registerDevice(
 /** The id of the device this token belongs to, or null. */
 export async function authenticate(
   token: string,
-  kind: 'ios' | 'web' = 'ios'
+  kind: PairedDevice['kind'] = 'ios'
 ): Promise<string | null> {
   if (!token) return null
   const presented = Buffer.from(hashToken(token), 'hex')
@@ -74,7 +75,10 @@ export async function authenticate(
   // Every row, each compared in constant time: nothing about which device
   // matched — or how nearly — is in the timing.
   for (const device of await rows()) {
-    if ((device.kind ?? 'ios') !== kind) continue
+    // Only mobile tokens can authenticate on the LAN. A client header can
+    // identify the phone platform but never grant access to a Web session.
+    const mobile = device.kind === 'ios' || device.kind === 'android'
+    if (kind === 'web' ? device.kind !== 'web' : !mobile) continue
     if (timingSafeEqual(presented, Buffer.from(device.tokenHash, 'hex'))) {
       match = device
     }
@@ -85,10 +89,23 @@ export async function authenticate(
   // The list shares this cache: reflect this connection immediately even
   // while persistence is throttled, independently for each device.
   match.lastSeenAt = new Date(now)
-  if (now - (lastSeenWrite.get(match.id) ?? 0) >= SEEN_WRITE_INTERVAL_MS) {
+  // Before Android was distinguished, every phone was saved as iOS. Correct
+  // that row on the first authenticated Android request, without re-pairing.
+  const upgrade = kind === 'android' && match.kind === 'ios'
+  if (
+    upgrade ||
+    now - (lastSeenWrite.get(match.id) ?? 0) >= SEEN_WRITE_INTERVAL_MS
+  ) {
     lastSeenWrite.set(match.id, now)
     // Bookkeeping: a failed write must not fail the request it describes.
-    touchDevice(match.id, new Date(now)).catch(() => {})
+    if (upgrade) {
+      match.kind = 'android'
+      touchDevice(match.id, new Date(now), 'android').catch(
+        invalidateDeviceCache
+      )
+    } else {
+      touchDevice(match.id, new Date(now)).catch(() => {})
+    }
   }
   return match.id
 }

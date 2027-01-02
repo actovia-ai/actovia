@@ -27,7 +27,7 @@ export function PhilharmonicContentHeader({
   children?: ReactNode
   className?: string
   empty?: boolean
-  /** New group, beside the toggle while the sidebar is away (as its top row has it). */
+  /** New group, beside the toggle while the sidebar is away. */
   onCreateGroup: () => void
 }) {
   const { open } = useSidebar()
@@ -38,7 +38,7 @@ export function PhilharmonicContentHeader({
       reserveTrafficLights={!open}
       className={cn(
         'absolute inset-x-0 top-0 z-30',
-        !empty && 'bg-card/70 backdrop-blur-xl',
+        !empty && 'workspace-header',
         className
       )}
     >

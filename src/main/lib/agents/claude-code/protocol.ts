@@ -284,14 +284,26 @@ export function parseLine(line: string): ParsedLine {
       }
     }
 
-    case 'result':
+    case 'result': {
+      const ok = e.subtype === 'success' && e.is_error !== true
+      const errors =
+        !ok && Array.isArray(e.errors)
+          ? e.errors.filter(
+              (v): v is string => typeof v === 'string' && !!v.trim()
+            )
+          : []
+      const result = str(e.result) ?? ''
       return {
         events: [
           {
             type: 'turn_end',
-            ok: e.subtype === 'success' && e.is_error !== true,
+            ok,
             interrupted: false,
-            text: str(e.result) ?? '',
+            text: ok
+              ? result
+              : [result, ...errors.filter((error) => error !== result)]
+                  .filter(Boolean)
+                  .join('\n'),
             usage: turnUsage(e.usage),
             denials: Array.isArray(e.permission_denials)
               ? e.permission_denials.length
@@ -299,6 +311,7 @@ export function parseLine(line: string): ParsedLine {
           }
         ]
       }
+    }
 
     case 'rate_limit_event': {
       const info = isObj(e.rate_limit_info) ? e.rate_limit_info : {}

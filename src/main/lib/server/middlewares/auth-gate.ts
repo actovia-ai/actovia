@@ -3,6 +3,7 @@ import type { Context, Next } from 'hono'
 import { syncLan } from '../../lan'
 import { authenticate } from '../../lan/devices'
 import { takeRevoked } from '../../lan/revoked'
+import { phonePlatform } from '../phone-platform'
 import { listenerOf, type Bindings } from '../types'
 
 const PAIR_PATH = '/api/v1/pair'
@@ -41,7 +42,7 @@ export async function authGate(c: Context, next: Next) {
 
   const header = c.req.header('authorization') ?? ''
   const token = header.startsWith('Bearer ') ? header.slice(7).trim() : ''
-  const deviceId = await authenticate(token)
+  const deviceId = await authenticate(token, phonePlatform(c.req.raw.headers))
   if (!deviceId) {
     // A device revoked here: this 401 is how it learns, and unpairs. Its
     // record kept the listener up for this; without it the listener may go.

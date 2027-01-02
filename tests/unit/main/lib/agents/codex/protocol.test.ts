@@ -99,7 +99,7 @@ describe('Codex protocol', () => {
     )
   })
 
-  it('retains the nonzero exit code when the CLI reports it', () => {
+  it('recovers a missing tool start and retains the nonzero exit code', () => {
     const { events } = createCodexParser('n').parse(
       JSON.stringify({
         method: 'item/completed',
@@ -114,8 +114,48 @@ describe('Codex protocol', () => {
       })
     )
     expect(events).toEqual([
+      { type: 'step_start', id: 'command', tool: 'Bash', summary: '' },
       { type: 'step_end', id: 'command', isError: true, exitCode: 1 }
     ])
+  })
+
+  it('reconciles the closing snapshot by item id and ignores late events from the previous turn', () => {
+    const parser = createCodexParser('n')
+    const send = (method: string, params: unknown) =>
+      parser.parse(JSON.stringify({ method, params })).events
+    const progress = { type: 'agentMessage', id: 'a', text: 'Working' }
+    const text = '检查通过 📋\n'.repeat(5000)
+    const turn = {
+      id: 'one',
+      status: 'completed',
+      items: [progress, { type: 'agentMessage', id: 'b', text }]
+    }
+    send('turn/started', { turn: { id: 'one' } })
+    expect(send('item/completed', { item: progress })).toEqual([
+      { type: 'text', text: 'Working' }
+    ])
+    expect(send('item/completed', { item: progress })).toEqual([])
+    expect(send('turn/completed', { turn })).toEqual([
+      { type: 'text', text },
+      { type: 'turn_end', text, ok: true, interrupted: false, denials: 0 }
+    ])
+    send('turn/started', { turn: { id: 'two' } })
+    expect(
+      send('item/agentMessage/delta', { turnId: 'one', delta: 'late' })
+    ).toEqual([])
+    expect(send('turn/completed', { turn })).toEqual([])
+    const late = parser.parse(
+      JSON.stringify({
+        id: 8,
+        method: 'item/commandExecution/requestApproval',
+        params: { turnId: 'one', command: 'npm test' }
+      })
+    )
+    expect(late.pending).toBeUndefined()
+    expect(late.refusal?.result).toEqual({ decision: 'decline' })
+    expect(
+      send('turn/completed', { turn: { id: 'two', status: 'completed' } })
+    ).toMatchObject([{ type: 'turn_end', ok: true, text: '' }])
   })
 
   it('streams deltas that add up to the message', () => {

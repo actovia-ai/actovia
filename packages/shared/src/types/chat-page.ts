@@ -55,6 +55,7 @@ export interface ChatPageQuestion {
 }
 
 export interface ChatPage {
+  activeRunId?: string
   messages: ChatPageRow[]
   sources: ChatPageSource[]
   questions: ChatPageQuestion[]

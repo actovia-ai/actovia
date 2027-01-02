@@ -18,6 +18,20 @@ import {
 import { describe, expect, it } from 'vitest'
 
 describe('Interactive UI markup', () => {
+  it('accepts semantic tones on diagram labels and rejects unknown tones', () => {
+    const source =
+      '<UI version="9"><Diagram label="Timeline" width="100" height="50"><Label x="50" y="25" text="12:00" tone="positive" /></Diagram></UI>'
+    const document = compileMarkupUI(source, true)
+
+    expect(document?.nodes[0].children[0]).toMatchObject({
+      type: 'Label',
+      props: { x: 50, y: 25, text: '12:00', tone: 'positive' }
+    })
+    expect(
+      compileMarkupUI(source.replace('positive', 'urgent'), true)
+    ).toBeNull()
+  })
+
   it('shares a validated binding across content and layered geometry', () => {
     const examples = LAYERS_UI_PROMPT.match(/```actovia-ui\n[\s\S]*?\n```/gu)!
     const example = examples.find((fence) => fence.includes('bind="refs"'))!

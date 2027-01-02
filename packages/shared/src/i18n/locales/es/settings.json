@@ -1147,8 +1147,27 @@
     }
   },
   "devices": {
+    "push": {
+      "title": "Notificaciones",
+      "enabled": "Permitir notificaciones push",
+      "scheduled": "Tareas programadas completadas",
+      "chat": "Respuestas en chats que no estás viendo",
+      "philharmonic": "Resultados y solicitudes de Philharmonic",
+      "test": "Notificación de prueba",
+      "testHint": "Deja Actovia en segundo plano en tu teléfono antes de enviar la prueba.",
+      "send": "Enviar prueba",
+      "result": {
+        "accepted": "El servicio de notificaciones aceptó la prueba. Consulta el centro de notificaciones del teléfono.",
+        "expired": "Desactiva y vuelve a activar las notificaciones en Actovia en tu teléfono.",
+        "rejected": "El servicio rechazó la notificación. Revisa la configuración del servicio de retransmisión.",
+        "unavailable": "No se pudo confirmar la prueba. Inténtalo más tarde."
+      },
+      "registered": "Dispositivo registrado",
+      "waiting": "En el móvil, abre Actovia y ve a Ajustes → Notificaciones para completar la configuración.",
+      "privacy": "El servicio de Actovia y Apple o Google procesan el token, el tipo de evento, la IP y la hora. Las vistas previas se cifran en tu ordenador y se descifran en tu teléfono."
+    },
     "heading": "Dispositivos vinculados",
-    "description": "Teléfonos, tabletas y navegadores emparejados con este Mac. Cada uno es un dispositivo remoto independiente con acceso que se puede revocar por separado.",
+    "description": "Teléfonos, tabletas y navegadores emparejados con este ordenador. Cada uno es un dispositivo remoto independiente con acceso que se puede revocar por separado.",
     "empty": "No hay dispositivos vinculados",
     "emptyHint": "Empareja un teléfono o un navegador para usar Actovia a distancia. Puedes revocar cada dispositivo por separado en cualquier momento.",
     "pair": "Vincular un dispositivo",
@@ -1204,7 +1223,7 @@
       "unnamed": "Un dispositivo"
     },
     "certificateUnreadable": {
-      "description": "Este Mac no puede leer su certificado de vinculación: se selló con otra clave del llavero, como ocurre cuando cambia la firma de la app o se copian datos de otro ordenador. Ningún dispositivo puede conectarse hasta que restablezcas: se crea un certificado nuevo y cada dispositivo se vuelve a vincular."
+      "description": "Este ordenador no puede leer su certificado de vinculación: se selló con otra clave del llavero, como ocurre cuando cambia la firma de la app o se copian datos de otro ordenador. Ningún dispositivo puede conectarse hasta que restablezcas: se crea un certificado nuevo y cada dispositivo se vuelve a vincular."
     }
   },
   "secrets": {
@@ -1239,7 +1258,7 @@
   "webAccess": {
     "heading": "Terminales del navegador",
     "enabledLabel": "Activar acceso desde el navegador",
-    "description": "Empareja los navegadores como dispositivos independientes, igual que los teléfonos. Este Mac sigue siendo el centro y debe permanecer encendido.",
+    "description": "Empareja los navegadores como dispositivos independientes, igual que los teléfonos. Este ordenador sigue siendo el centro y debe permanecer encendido.",
     "originLabel": "Dirección del navegador",
     "originHint": "Introduce el origen HTTPS exacto que abres en el navegador (por ejemplo, con Caddy, Nginx o Tailscale Serve). Si lo cambias, los navegadores tendrán que verificarse de nuevo.",
     "proxyHint": "Reenvía esta dirección HTTPS a 127.0.0.1:{{port}} (o host.docker.internal:{{port}} desde Docker en Mac), conservando la cabecera Host original. Tailscale Serve usa el puerto 443 por defecto y entra en conflicto con Nginx o Caddy salvo que indiques --https.",
@@ -1254,22 +1273,22 @@
     "copyFailed": "No se pudo copiar el código",
     "cancelPairing": "Cancelar emparejamiento",
     "connectTitle": "Conectar con Actovia",
-    "connectDescription": "En Actovia en tu Mac, abre Ajustes → Dispositivos → Emparejar navegador. Introduce aquí el código y crea una clave de acceso para proteger este terminal.",
-    "pairedHint": "{{name}} está emparejado con tu Mac. Verifica tu identidad con tu clave de acceso para continuar.",
+    "connectDescription": "En Actovia en tu ordenador, abre Ajustes → Dispositivos → Emparejar navegador. Introduce aquí el código y crea una clave de acceso para proteger este terminal.",
+    "pairedHint": "{{name}} está emparejado con tu ordenador. Verifica tu identidad con tu clave de acceso para continuar.",
     "nameLabel": "Nombre del dispositivo navegador",
     "codeLabel": "Código de emparejamiento",
     "unlock": "Desbloquear este navegador",
     "verifying": "Verificando…",
     "forget": "Olvidar este navegador",
-    "forgetHint": "Elimina solo este dispositivo y su acceso. Para volver a conectarlo, empareja de nuevo desde tu Mac.",
+    "forgetHint": "Elimina solo este dispositivo y su acceso. Para volver a conectarlo, empareja de nuevo desde tu ordenador.",
     "lock": "Bloquear este navegador",
     "lockHint": "Finaliza esta sesión del navegador. Los demás dispositivos siguen conectados.",
     "remoteTerminal": "Terminal del navegador emparejado",
-    "connectionFailed": "No se pudo conectar o verificar. Comprueba que tu Mac esté encendido y accesible. Para emparejar, solicita un código nuevo y vuelve a intentarlo.",
-    "cancelled": "Verificación cancelada. Vuelve a intentarlo; para emparejar, solicita un código nuevo en tu Mac.",
+    "connectionFailed": "No se pudo conectar o verificar. Comprueba que tu ordenador esté encendido y accesible. Para emparejar, solicita un código nuevo y vuelve a intentarlo.",
+    "cancelled": "Verificación cancelada. Vuelve a intentarlo; para emparejar, solicita un código nuevo en tu ordenador.",
     "unsupported": "Abre esta página mediante su dirección HTTPS en un navegador compatible con claves de acceso. Las conexiones inseguras no permiten emparejar.",
     "retry": "Reintentar conexión",
-    "staticArtifact": "Las vistas previas interactivas están disponibles en la app para Mac. Aquí puedes leer y descargar el código fuente.",
+    "staticArtifact": "Las vistas previas interactivas están disponibles en la app para ordenador. Aquí puedes leer y descargar el código fuente.",
     "downloadSource": "Descargar código fuente"
   }
 }

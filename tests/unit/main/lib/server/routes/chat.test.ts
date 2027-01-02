@@ -6,6 +6,10 @@
 // and chat.faux.test.ts drives this route through the real kernel on pi's
 // faux provider. The route is wrapped in a bare Hono app and driven with
 // app.request(), the pattern of middlewares/trace.test.ts.
+import { once } from 'node:events'
+
+import { serve } from '@hono/node-server'
+import { ChatRun } from '@main/lib/server/routes/chat-runs'
 import { Hono } from 'hono'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -14,6 +18,17 @@ vi.mock('electron', () => ({ app: { getPath: () => '/tmp' } }))
 // open a real PGlite in the file's scratch dir, which is deleted after the
 // file — sometimes while PGlite is still writing to it.
 vi.mock('@main/lib/db/db', () => ({ pglite: {}, db: {} }))
+
+const pushEventMock = vi.fn()
+vi.mock('@main/lib/lan/push-events', () => ({
+  pushEvent: (...args: unknown[]) => pushEventMock(...args)
+}))
+
+const loadChatRunMock = vi.fn()
+vi.mock('@main/lib/chat/history', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@main/lib/chat/history')>()),
+  loadChatRun: (...args: unknown[]) => loadChatRunMock(...args)
+}))
 
 const runAgentMock = vi.fn()
 vi.mock('@main/lib/ai/kernel/run', () => ({
@@ -212,6 +227,178 @@ describe('POST /api/v1/chat', () => {
       apiKey: 'test-key'
     })
     runAgentMock.mockReturnValue(successfulRun())
+  })
+
+  it('keeps a server run alive with no readers and replays the latest answer to a new reader', async () => {
+    const runId = '22222222-2222-4222-8222-222222222222'
+    const ready = Promise.withResolvers<void>()
+    const finish = Promise.withResolvers<void>()
+    const message = assistant({ runId })
+    runAgentMock.mockImplementationOnce(async function* () {
+      yield { type: 'message_end', runId, message }
+      ready.resolve()
+      await finish.promise
+      yield { type: 'run_end', runId, messages: [message], durationMs: 10 }
+    })
+    const input = {
+      serverRun: true,
+      protocol: 2,
+      message: { id: runId, role: 'user', content: 'hi' }
+    }
+    const response = await postChat(input)
+    await ready.promise
+    await response.body!.cancel()
+    const app = buildApp()
+    try {
+      expect(runAgentMock.mock.calls[0][0].signal.aborted).toBe(false)
+      const duplicate = await postChat(input)
+      expect(duplicate.status).toBe(200)
+      await duplicate.body!.cancel()
+      const busy = await postChat({
+        ...input,
+        message: { ...input.message, id: crypto.randomUUID() }
+      })
+      expect(busy.status).toBe(409)
+      const other = await app.request('/' + CHAT_ID + '/runs/' + runId)
+      finish.resolve()
+      expect(sseEvents(await other.text()).map((e) => e.type)).toEqual([
+        'message_update',
+        'message_update',
+        'title',
+        'done'
+      ])
+      expect(savedAssistantRows()).toHaveLength(1)
+      expect(runAgentMock).toHaveBeenCalledTimes(1)
+      expect(pushEventMock).toHaveBeenCalledExactlyOnceWith('chat', {
+        kind: 'chat',
+        id: CHAT_ID,
+        title: 'A title',
+        body: 'partial answer'
+      })
+    } finally {
+      finish.resolve()
+    }
+  })
+
+  it('finishes and notifies once when the last HTTP connection disappears', async () => {
+    const runId = crypto.randomUUID()
+    const release = Promise.withResolvers<void>()
+    const message = assistant({ runId })
+    runAgentMock.mockImplementationOnce(async function* () {
+      yield { type: 'message_end', runId, message }
+      await release.promise
+      yield { type: 'run_end', runId, messages: [message], durationMs: 10 }
+    })
+    const server = serve({
+      fetch: buildApp().fetch,
+      hostname: '127.0.0.1',
+      port: 0
+    })
+    const controller = new AbortController()
+    try {
+      await once(server, 'listening')
+      const address = server.address()
+      if (!address || typeof address === 'string')
+        throw new Error('Expected a TCP server')
+      const first = await fetch('http://127.0.0.1:' + address.port + '/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: CHAT_ID,
+          serverRun: true,
+          protocol: 2,
+          advancedTools: [],
+          message: { id: runId, role: 'user', content: 'hi' }
+        }),
+        signal: controller.signal
+      })
+      expect(first.status).toBe(200)
+      expect((await first.body!.getReader().read()).done).toBe(false)
+      controller.abort()
+      await vi.waitFor(() =>
+        expect(ChatRun.get(CHAT_ID)?.hasReaders).toBe(false)
+      )
+      expect(runAgentMock.mock.calls[0][0].signal.aborted).toBe(false)
+      release.resolve()
+      await vi.waitFor(() => expect(ChatRun.get(CHAT_ID)).toBeUndefined())
+      expect(savedAssistantRows()).toHaveLength(1)
+      expect(pushEventMock).toHaveBeenCalledTimes(1)
+      expect(runAgentMock).toHaveBeenCalledTimes(1)
+    } finally {
+      release.resolve()
+      controller.abort()
+      server.close()
+    }
+  })
+
+  it('reads a finished turn from storage without running the model again', async () => {
+    const runId = crypto.randomUUID()
+    const messages = [
+      { id: runId, role: 'user', content: 'hi', runId },
+      assistant({ runId })
+    ]
+    loadChatRunMock.mockResolvedValueOnce(messages).mockResolvedValueOnce([])
+    const app = buildApp()
+    const response = await app.request('/' + CHAT_ID + '/runs/' + runId)
+    expect(loadChatRunMock).toHaveBeenCalledWith(CHAT_ID, runId)
+    expect(sseEvents(await response.text())).toEqual([
+      { type: 'done', messages, attempts: {} }
+    ])
+    expect(
+      (await app.request('/' + CHAT_ID + '/runs/' + crypto.randomUUID())).status
+    ).toBe(404)
+    expect(runAgentMock).not.toHaveBeenCalled()
+  })
+
+  it('keeps the error frame after a partial result', async () => {
+    const runId = crypto.randomUUID()
+    runAgentMock.mockReturnValueOnce(
+      fakeRun([
+        { type: 'run_end', runId, messages: [], durationMs: 1 },
+        { type: 'error', runId, error: 'boom' }
+      ])
+    )
+    const response = await postChat({
+      serverRun: true,
+      protocol: 2,
+      message: { id: runId, role: 'user', content: 'hi' }
+    })
+    expect(
+      sseEvents(await response.text())
+        .slice(-2)
+        .map((e) => e.type)
+    ).toEqual(['done', 'error'])
+    expect(pushEventMock).not.toHaveBeenCalled()
+  })
+
+  it('stops only the named server run, even after the original device left', async () => {
+    const runId = crypto.randomUUID()
+    runAgentMock.mockImplementationOnce(async function* ({ signal }) {
+      await new Promise<void>((resolve) =>
+        signal.addEventListener('abort', () => resolve(), { once: true })
+      )
+      yield { type: 'run_end', runId, messages: [], durationMs: 10 }
+    })
+    const a = await postChat({
+      serverRun: true,
+      protocol: 2,
+      message: { id: runId, role: 'user', content: 'stop' }
+    })
+    await a.body!.cancel()
+    const app = buildApp()
+    const stop = (target: string) =>
+      app.request('/stop', {
+        method: 'POST',
+        body: JSON.stringify({ id: CHAT_ID, runId: target })
+      })
+    const b = await app.request('/' + CHAT_ID + '/runs/' + runId)
+    expect((await stop(crypto.randomUUID())).status).toBe(404)
+    expect(runAgentMock.mock.calls[0][0].signal.aborted).toBe(false)
+    expect((await stop(runId)).status).toBe(200)
+    await b.text()
+    expect(runAgentMock.mock.calls[0][0].signal.aborted).toBe(true)
+    expect((await stop(runId)).status).toBe(404)
+    expect(pushEventMock).not.toHaveBeenCalled()
   })
 
   it('passes the saved Interactive UI preference with the client capability', async () => {

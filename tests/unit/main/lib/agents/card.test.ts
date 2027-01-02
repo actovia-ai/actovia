@@ -29,6 +29,31 @@ const base = () =>
   })
 
 describe('agent card', () => {
+  it('preserves the result-only reply before background messages and never repeats the final block', () => {
+    const card = events('background-follow-up.jsonl').reduce(
+      (current, event) => applyAgentEvent(current, event),
+      base()
+    )
+    expect(card.blocks).toEqual([
+      'Started in background.',
+      'Background finished.'
+    ])
+  })
+
+  it('reconciles a partial stream with a longer final answer without losing earlier blocks', () => {
+    const card = applyAgentEvent(
+      { ...base(), blocks: ['Checking'], pending: '通过' },
+      {
+        type: 'turn_end',
+        ok: true,
+        interrupted: false,
+        text: '通过 ✅\n第二行',
+        denials: 0
+      }
+    )
+    expect(card.blocks).toEqual(['Checking', '通过 ✅\n第二行'])
+    expect(card.pending).toBe('')
+  })
   it('a quota reading leaves the card as it is', () => {
     const card = base()
     expect(

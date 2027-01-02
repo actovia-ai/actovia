@@ -7,6 +7,39 @@ import {
 } from '@hugeicons/core-free-icons'
 import { expect, test } from '@playwright/test'
 
+test('invalid markup stays behind an expandable unavailable notice', async ({
+  page
+}) => {
+  await page.goto('/__test/settings?interactive-ui-invalid')
+  const fallback = page.getByTestId(TEST_IDS.chat.interactiveUi.fallback)
+  const toggle = page.getByTestId(TEST_IDS.chat.interactiveUi.fallbackToggle)
+
+  await expect(fallback).toBeVisible()
+  await expect(fallback).toContainText('Interactive card unavailable')
+  await expect(toggle).toContainText('Show code')
+  await expect(fallback.locator('pre')).toBeHidden()
+
+  await toggle.click()
+  await expect(toggle).toContainText('Hide code')
+  await expect(fallback.locator('pre')).toContainText('tone="urgent"')
+
+  await toggle.click()
+  await expect(toggle).toContainText('Show code')
+  await expect(fallback.locator('pre')).toBeHidden()
+})
+
+test('diagram label tones render with the semantic color', async ({ page }) => {
+  await page.goto('/__test/settings?interactive-ui-label-tone')
+  const diagram = page.getByRole('img', { name: 'Timeline' })
+  const label = diagram.getByText('12:00')
+
+  await expect(label).toBeVisible()
+  await expect(label).toHaveClass(/text-emerald-700/u)
+  await expect(
+    page.getByTestId(TEST_IDS.chat.interactiveUi.fallback)
+  ).toHaveCount(0)
+})
+
 test('a freely drawn SVG appears inline as a bounded image after its fence closes', async ({
   page
 }, testInfo) => {
@@ -77,6 +110,33 @@ test('Set-of-Mark switches diagram annotations and the legend together', async (
   await page.getByRole('button', { name: 'Reset mockup' }).click()
   await expect(toggle).not.toBeChecked()
   await expect(legend).toHaveCount(0)
+})
+
+test('compact diagram nodes keep the subtitle on a complete line', async ({
+  page
+}) => {
+  await page.goto('/__test/settings?set-of-mark&compact-labels')
+  const diagram = page.getByRole('img', { name: 'Compact labels' })
+  for (const label of ['Google 官方定制', 'An intentionally long label']) {
+    const text = diagram.getByText(label)
+    await expect(text).toBeVisible()
+    await expect(text).toHaveAttribute('title', label)
+    await expect(text).toHaveCSS('text-overflow', 'ellipsis')
+    expect(await text.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
+      label !== 'Google 官方定制'
+    )
+    expect(
+      await text.evaluate((el) => {
+        const node = el.closest('foreignObject')!.getBoundingClientRect()
+        const line = el.getBoundingClientRect()
+        return (
+          line.bottom <= node.bottom &&
+          line.height <= 16 &&
+          el.scrollHeight <= el.clientHeight
+        )
+      })
+    ).toBe(true)
+  }
 })
 
 test('diagrams keep their logical size and semantic palette across app tones', async ({

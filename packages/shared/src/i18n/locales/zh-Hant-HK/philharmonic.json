@@ -37,7 +37,13 @@
   "schedule": {
     "tab": {
       "upcomingTrigger": "即將執行",
-      "recurringTrigger": "定期執行"
+      "recurringTrigger": "定期執行",
+      "archivedTrigger": "已封存"
+    },
+    "archive": {
+      "empty": "已完成和已取消的任務會顯示在這裡。",
+      "at": "封存於 {{time}}",
+      "loadFailed": "無法載入已封存的任務"
     },
     "unknownGroup": "未知群組",
     "scheduleTaskButton": "排程任務",
@@ -47,7 +53,8 @@
     "recurringList": {
       "empty": "尚無定期任務。",
       "lastRun": "上次 {{time}}",
-      "nextRun": "下次 {{time}}"
+      "nextRun": "下次 {{time}}",
+      "endsAt": "截至 {{time}}"
     },
     "taskCard": {
       "status": {
@@ -69,8 +76,10 @@
     "toast": {
       "loadUpcomingFailed": "無法載入即將執行的任務",
       "loadRecurringFailed": "無法載入定期任務",
-      "taskCancelled": "任務已取消",
+      "taskCancelled": "任務已取消並封存",
       "cancelTaskFailed": "無法取消任務",
+      "taskRestored": "已恢復排程任務",
+      "restoreTaskFailed": "無法恢復任務",
       "taskScheduled": "任務已排程",
       "scheduleTaskFailed": "無法排程任務"
     },
@@ -101,13 +110,18 @@
     "page": {
       "title": "定時任務",
       "description": "統一查看 Chat 和 Philharmonic 的定時任務，透過對話建立和修改 Chat 任務。",
-      "localOnly": "任務在 Actovia 開啟時於本機執行，時間使用本機時區。"
+      "localOnly": "任務按本機時區執行。請保持 Actovia 開啟，電腦進入睡眠時任務會暫停。"
     },
     "manage": {
       "originDeleted": "原對話已刪除",
       "groupReadOnly": "由 Philharmonic 管理 · 唯讀",
       "edit": "在 Chat 中編輯",
-      "delete": "刪除任務",
+      "delete": "停止並封存",
+      "archiveConfirmTitle": "封存此排程任務？",
+      "archiveConfirmDescription": "「{{title}}」將停止執行並移至已封存清單，之後可以恢復。",
+      "archiveConfirm": "封存任務",
+      "restore": "恢復排程",
+      "restoreOriginMissing": "原本的 Chat 已不存在，無法恢復此任務。",
       "editPrompt": "幫我修改這個定時任務：{{task}}\n請先讀取目前任務，再問我想修改甚麼；確認後更新同一個任務。",
       "resumeInChat": "在新 Chat 中編輯後恢復執行。"
     },
@@ -415,7 +429,7 @@
   "agents": {
     "settings": {
       "intro": "編碼代理係由你安裝並已登入嘅 CLI 運行嘅 Philharmonic 員工。Actovia 會喺群組嘅資料夾啟動 CLI、顯示佢做緊啲乜，並喺佢每次發問時停低等你回應。",
-      "clisTitle": "喺呢部 Mac 上",
+      "clisTitle": "喺呢部電腦上",
       "runTitle": "運行方式",
       "projectsDir": {
         "label": "專案資料夾",
@@ -438,7 +452,7 @@
     },
     "cli": {
       "check": "檢查",
-      "notFound": "喺呢部 Mac 搵唔到",
+      "notFound": "喺呢部電腦搵唔到",
       "state": {
         "ready": "就緒",
         "notInstalled": "未安裝",

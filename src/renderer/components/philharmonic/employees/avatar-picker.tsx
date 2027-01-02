@@ -2,7 +2,7 @@ import {
   AVATAR_STYLES,
   randomAvatarSeed
 } from '@actovia/shared/constants/avatar'
-import { RefreshIcon } from '@hugeicons/core-free-icons'
+import { ReloadIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -44,7 +44,7 @@ export function AvatarPicker({
           }
         >
           <HugeiconsIcon
-            icon={RefreshIcon}
+            icon={ReloadIcon}
 
             className="h-3.5 w-3.5"
           />

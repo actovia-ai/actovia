@@ -24,8 +24,20 @@ vi.mock('@main/lib/lan/certificate', () => ({
   loadOrCreateCertificate: vi.fn(async () => ({ fingerprint: 'fp' })),
   resetCertificate: () => resetCertificate()
 }))
+const listDevices = vi.fn().mockResolvedValue([])
+const savePush = vi.fn()
+const testPush = vi.fn()
+vi.mock('@main/lib/lan/push-relay', () => ({
+  testPhonePush: (id: string) => testPush(id),
+  connectedPhones: () => new Set(),
+  retireSender: vi.fn()
+}))
+vi.mock('@main/lib/lan/push-preferences', () => ({
+  readPushPreferences: () => ({}),
+  setPushPreferences: (...args: unknown[]) => savePush(...args)
+}))
 vi.mock('@main/lib/lan/devices', () => ({
-  listDevices: vi.fn(async () => []),
+  listDevices: () => listDevices(),
   revokeAllDevices: vi.fn(async () => {}),
   revokeDevice: vi.fn(async () => {})
 }))
@@ -72,5 +84,53 @@ describe('/api/v1/devices and an unreadable certificate', () => {
     expect(resetCertificate).toHaveBeenCalled()
     const res = await app.request('/api/v1/devices/pairing', { method: 'POST' })
     expect(res.status).toBe(200)
+  })
+})
+
+describe('push preferences on the local devices API', () => {
+  const prefs = {
+    enabled: true,
+    scheduled: true,
+    chat: false,
+    philharmonic: true
+  }
+  const request = (path: string) =>
+    app.request('/api/v1/devices/' + path, {
+      method: 'PATCH',
+      body: JSON.stringify(prefs),
+      headers: { 'Content-Type': 'application/json' }
+    })
+  it('saves one preference set, independent of the paired device list', async () => {
+    expect((await request('phone/push')).status).toBe(404)
+    expect((await request('push')).status).toBe(200)
+    expect(savePush).toHaveBeenCalledExactlyOnceWith(prefs)
+  })
+  it('lists Android as a phone without per-device preferences', async () => {
+    const android = {
+      id: 'pixel',
+      name: 'Desk',
+      kind: 'android',
+      createdAt: new Date()
+    }
+    listDevices.mockResolvedValueOnce([android])
+    const result = await app.request('/api/v1/devices')
+    const { devices, push } = await result.json()
+    expect(push).toBeDefined()
+    expect(devices[0].kind).toBe('android')
+    expect(devices[0]).not.toHaveProperty('push')
+    expect(devices[0].pushConnected).toBe(false)
+  })
+  const sendTest = (id: string) =>
+    app.request('/api/v1/devices/' + id + '/push/test', { method: 'POST' })
+  it('targets one paired phone for a fixed notification test', async () => {
+    listDevices.mockResolvedValueOnce([{ id: 'web', kind: 'web' }])
+    expect((await sendTest('web')).status).toBe(404)
+    expect((await sendTest('gone')).status).toBe(404)
+    listDevices.mockResolvedValueOnce([{ id: 'phone', kind: 'ios' }])
+    testPush.mockResolvedValueOnce('accepted')
+    expect(await (await sendTest('phone')).json()).toEqual({
+      result: 'accepted'
+    })
+    expect(testPush).toHaveBeenCalledExactlyOnceWith('phone')
   })
 })

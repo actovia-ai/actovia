@@ -1,9 +1,13 @@
 // tests/unit/main/lib/agents/codex/run-answers.test.ts — the owner’s answers on the wire
 import { readFileSync } from 'fs'
 
+import type { AgentEvent } from '@main/lib/agents/driver'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import { THREAD, blocked, next, prepareFake, rpcIdOf, start } from './fake'
+
+// Extra RPCs are inserted just after turn/started in allow-decline-interrupt.jsonl.
+const FIRST_TURN = '01a1245d-2939-7800-90ca-506faba47294'
 
 beforeAll(prepareFake)
 
@@ -60,13 +64,32 @@ describe('Codex run answers', () => {
     await run.stop()
   })
 
+  it('declines an approval from another turn without blocking the current request', async () => {
+    const { run, recorded } = start('allow-decline-interrupt.jsonl', {
+      FAKE_CODEX_EXTRA_REQUEST: JSON.stringify({
+        id: 904,
+        method: 'item/fileChange/requestApproval',
+        params: { threadId: THREAD, turnId: 'stale', itemId: 'old-edit' }
+      })
+    })
+    run.send('1')
+    const b = await blocked(run)
+    expect(recorded()).toContainEqual({
+      id: 904,
+      result: { decision: 'decline' }
+    })
+    expect(run.respond(b.prompt.requestId, { kind: 'allow' })).toBe(true)
+    await next(run, (e) => e.type === 'turn_end')
+    await run.stop()
+  })
+
   it('answers a question by question id, and never logs a secret answer', async () => {
     const extra = JSON.stringify({
       id: 901,
       method: 'item/tool/requestUserInput',
       params: {
         threadId: THREAD,
-        turnId: 'u',
+        turnId: FIRST_TURN,
         itemId: 'i',
         isBlocking: true,
         questions: [
@@ -107,7 +130,7 @@ describe('Codex run answers', () => {
       method: 'item/tool/requestUserInput',
       params: {
         threadId: THREAD,
-        turnId: 'u',
+        turnId: FIRST_TURN,
         itemId: 'i',
         isBlocking: true,
         questions: [
@@ -146,7 +169,7 @@ describe('Codex run answers', () => {
       method: 'item/permissions/requestApproval',
       params: {
         threadId: THREAD,
-        turnId: 'u',
+        turnId: FIRST_TURN,
         itemId: 'i',
         environmentId: null,
         startedAtMs: 0,

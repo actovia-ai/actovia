@@ -139,6 +139,7 @@ describe('presenceGate', () => {
       ['PUT', '/api/v1/philharmonic/conversations/c1'],
       ['GET', '/api/v1/philharmonic/tasks/upcoming'],
       ['GET', '/api/v1/philharmonic/tasks/recurring'],
+      ['GET', '/api/v1/philharmonic/tasks/archived'],
       ['GET', '/api/v1/philharmonic/teams']
     ])
       expect((await app.request(path, { method })).status, path).toBe(200)

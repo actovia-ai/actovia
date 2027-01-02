@@ -11,6 +11,7 @@
     "./i18n/locales": "./src/i18n/locales.ts",
     "./i18n/namespaces": "./src/i18n/namespaces.ts",
     "./i18n/catalog-audit": "./src/i18n/catalog-audit.ts",
+    "./schemas/push-preferences": "./src/schemas/push-preferences.ts",
     "./schemas/settings-schema": "./src/schemas/settings-schema.ts",
     "./types/agents": "./src/types/agents.ts",
     "./types/library": "./src/types/library.ts",

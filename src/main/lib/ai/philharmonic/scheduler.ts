@@ -6,6 +6,7 @@ import cron, { type ScheduledTask } from 'node-cron'
 
 import { createConversationMessage } from '../../db/conversation-queries'
 import {
+  archiveExpiredChatSchedules,
   claimOneOffTask,
   getCronTasks,
   getDueOneOffTasks,
@@ -45,7 +46,25 @@ export async function runScheduledRound(
       typeof template.input.chatId === 'string'
         ? template.input.chatId
         : null
-    if (template && template.status !== 'cancelled' && chatId) {
+    if (
+      !template ||
+      template.status === 'cancelled' ||
+      template.status === 'completed'
+    ) {
+      unscheduleTask(taskId)
+      return false
+    }
+    if (chatId) {
+      // The cron callback can race the minute sweep on wake or at cutoff.
+      const deadline = template.input?.endsAt
+      if (
+        template.cronExpression &&
+        typeof deadline === 'string' &&
+        Date.parse(deadline) <= Date.now()
+      ) {
+        await expireSchedules()
+        return false
+      }
       if (!(await getChatById({ id: chatId }))) {
         const failed = await updateChatScheduledTask(
           taskId,
@@ -67,11 +86,7 @@ export async function runScheduledRound(
       await updateTask(taskId, { lastRunStatus: 'completed' })
       return true
     }
-    if (
-      !template ||
-      template.status === 'cancelled' ||
-      !template.conversationId
-    ) {
+    if (!template.conversationId) {
       unscheduleTask(taskId)
       return false
     }
@@ -206,20 +221,26 @@ export async function runDueOneOffTasks(emit: SseEmitter): Promise<void> {
             : `${t.description ?? ''}\nWatch file appeared: ${path}.`
         })
       }
+      // A cancellation while the model was running must stay cancelled.
       if (await runScheduledRound(t.id, emit))
-        await updateTask(t.id, { status: 'completed' })
+        await updateTask(t.id, { status: 'completed' }, 'running')
     } catch (err) {
       logger.error('scheduler', 'One-off task failed', {
         taskId: t.id,
         error: err
       })
-      await updateTask(t.id, { status: 'failed' })
+      await updateTask(t.id, { status: 'failed' }, 'running')
     }
   }
 }
 
+async function expireSchedules() {
+  for (const { id } of await archiveExpiredChatSchedules()) unscheduleTask(id)
+}
+
 export async function initScheduler(emit: SseEmitter): Promise<void> {
   setSchedulerEmitter(emit)
+  await expireSchedules()
   const tasks = await getCronTasks()
   let count = 0
   for (const t of tasks) {
@@ -231,6 +252,12 @@ export async function initScheduler(emit: SseEmitter): Promise<void> {
       count++
   }
   cron.schedule('* * * * *', () => {
+    if (scheduledJobs.size > 0)
+      void expireSchedules().catch((error) =>
+        logger.error('scheduler', 'Could not archive expired schedules', {
+          error
+        })
+      )
     runDueOneOffTasks(globalEmit).catch((err) =>
       logger.error('scheduler', 'One-off sweep error', { error: err })
     )

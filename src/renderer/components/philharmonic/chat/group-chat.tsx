@@ -205,8 +205,7 @@ export function GroupChat({
           </Button>
         </PhilharmonicContentHeader>
 
-        {/* As Chat's: the composer floats over the transcript, which scrolls its
-          full height behind it and fades into the pane's colour above it.
+        {/* The composer floats over the full-height transcript.
           The conversation takes the colour tone back from the neutral page
           around it, as Chat's does (globals.css, "Where the tone stops"). */}
         <div
@@ -334,7 +333,7 @@ export function GroupChat({
               </div>
             )}
           </div>
-          <div className="from-card pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-linear-to-t to-transparent pt-8 pb-6 [&>*]:pointer-events-auto">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 pb-6 [&>*]:pointer-events-auto">
             <Composer
               key={conversationId}
               conversationId={conversationId}

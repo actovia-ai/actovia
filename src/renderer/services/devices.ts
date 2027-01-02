@@ -1,9 +1,14 @@
+import type {
+  PushPreferences,
+  PushTestResult
+} from '@actovia/shared/schemas/push-preferences'
 import { fetcher } from '@actovia/shared/utils/http'
 
 import { presenceHeaders } from '@/lib/presence'
 
 export interface PairedDeviceInfo {
-  kind?: 'ios' | 'web'
+  kind?: 'ios' | 'android' | 'web'
+  pushConnected?: boolean
   id: string
   name: string
   createdAt: string
@@ -24,6 +29,7 @@ export interface RevokedDeviceInfo {
 }
 
 export interface DevicesState {
+  push?: PushPreferences
   devices: PairedDeviceInfo[]
   pairing: PairingInfo | null
   lanRunning: boolean
@@ -68,3 +74,14 @@ export const renameDevice = (id: string, name: string) =>
 
 export const resetDevices = () =>
   withPresence(`${DEVICES_URL}/reset`, { method: 'POST' })
+
+export const sendTestPush = (id: string) =>
+  withPresence<{ result: PushTestResult }>(`${DEVICES_URL}/${id}/push/test`, {
+    method: 'POST'
+  })
+
+export const updatePushPreferences = (prefs: PushPreferences) =>
+  withPresence<PushPreferences>(`${DEVICES_URL}/push`, {
+    method: 'PATCH',
+    body: prefs
+  })

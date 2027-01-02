@@ -1,6 +1,10 @@
 // @vitest-environment happy-dom
 import type { ChatMessage, ChatSseEvent } from '@actovia/shared/types/chat'
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { useChat } from '@/hooks/use-chat'
 
 vi.mock('@/lib/i18n', () => ({ i18n: { t: (key: string) => key } }))
 vi.mock('@/components/ui/toast', () => {
@@ -18,8 +22,15 @@ vi.mock('@/components/ui/toast', () => {
   }
 })
 
-const { isStreaming, startStream, stopStream, subscribe } =
-  await import('@/lib/stream-manager')
+const {
+  isStreaming,
+  startStream,
+  stopStream,
+  subscribe,
+  subscribeToStreams,
+  unsubscribe,
+  syncStreamHistory
+} = await import('@/lib/stream-manager')
 
 function sseResponse(events: ChatSseEvent[]) {
   const encoder = new TextEncoder()
@@ -28,10 +39,12 @@ function sseResponse(events: ChatSseEvent[]) {
   )
   let i = 0
   const reader = {
-    read: vi.fn(async () =>
-      i < chunks.length
-        ? { done: false, value: chunks[i++] }
-        : { done: true, value: undefined }
+    read: vi.fn(() =>
+      Promise.resolve(
+        i < chunks.length
+          ? { done: false, value: chunks[i++] }
+          : { done: true, value: undefined }
+      )
     ),
     cancel: vi.fn(async () => {})
   }
@@ -39,7 +52,7 @@ function sseResponse(events: ChatSseEvent[]) {
     ok: true,
     body: { getReader: () => reader },
     headers: { get: () => null },
-    json: async () => ({})
+    json: () => Promise.resolve({})
   } as unknown as Response
 }
 
@@ -89,6 +102,153 @@ async function finish(initial: ChatMessage[], done: ChatSseEvent) {
 // Protocol 2 (spec 2026-10-01 §C2): `done` brings the run and the regenerate
 // states; the conversation the client already holds stays where it is.
 describe('stream-manager: done', () => {
+  it('recovers an interrupted Node stream by reading the same run, without submitting twice', async () => {
+    const question = user('u1')
+    const reply = answer('r1', 'u1')
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        sseResponse([{ type: 'message_update', message: reply }])
+      )
+      .mockResolvedValueOnce(
+        sseResponse([
+          { type: 'done', messages: [question, reply], attempts: {} }
+        ])
+      )
+    vi.stubGlobal('fetch', fetch)
+    const onFinish = vi.fn()
+    startStream({
+      chatId: 'chat-1',
+      chatTitle: 'Chat',
+      api: '/api/v1/chat',
+      body: { serverRun: true, message: question, protocol: 2 },
+      initialMessages: [question],
+      subscriber: {
+        onMessages: vi.fn(),
+        onStatus: vi.fn(),
+        onTitle: vi.fn(),
+        onError: vi.fn(),
+        onFinish
+      }
+    })
+    await vi.waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1), {
+      timeout: 3000
+    })
+    expect(
+      fetch.mock.calls.map(([url, init]) => [url, init.method ?? 'GET'])
+    ).toEqual([
+      ['/api/v1/chat', 'POST'],
+      ['/api/v1/chat/chat-1/runs/u1', 'GET']
+    ])
+    expect(onFinish.mock.calls[0][0]).toEqual([question, reply])
+  })
+
+  it.each(['A', 'B'])(
+    'reports visibility when A completes with chat %s open',
+    async (visible) => {
+      const send = vi.fn()
+      const reply = Promise.withResolvers<Response>()
+      vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+      vi.stubGlobal('electron', { ipcRenderer: { send } })
+      vi.stubGlobal('fetch', vi.fn().mockReturnValue(reply.promise))
+      const root = createRoot(document.createElement('div'))
+      let chat!: ReturnType<typeof useChat>
+      function Page({ id }: { id: string }) {
+        chat = useChat({
+          id,
+          chatTitle: id,
+          api: '/api/v1/chat',
+          messages: []
+        })
+        return null
+      }
+      const open = (id: string) =>
+        act(() => root.render(createElement(Page, { id, key: id })))
+      try {
+        await open('A')
+        await act(() => chat.sendMessage({ text: 'hello' }))
+        await open('B')
+        expect(isStreaming('A')).toBe(true)
+        if (visible === 'A') await open('A')
+        await act(async () => {
+          reply.resolve(
+            sseResponse([
+              { type: 'done', messages: [user('new'), answer('reply', 'new')] }
+            ])
+          )
+          await vi.waitFor(() => expect(isStreaming('A')).toBe(false))
+        })
+        expect(send.mock.calls).toEqual([
+          [
+            'chat-reply-complete',
+            visible === 'A',
+            { id: 'A', title: 'A', body: 'reply' }
+          ]
+        ])
+      } finally {
+        await act(() => root.unmount())
+        stopStream('A')
+      }
+    }
+  )
+
+  it('reports the final answer to the local main process, and clears the indicator', async () => {
+    const send = vi.fn()
+    vi.stubGlobal('electron', { ipcRenderer: { send } })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        sseResponse([
+          { type: 'message_update', message: answer('reply', 'new') },
+          { type: 'done', messages: [user('new'), answer('reply', 'new')] }
+        ])
+      )
+    )
+    const states: boolean[] = []
+    const dispose = subscribeToStreams(() => states.push(isStreaming('chat-1')))
+    try {
+      startStream({
+        chatId: 'chat-1',
+        chatTitle: 'Private',
+        api: '/api/v1/chat',
+        body: {},
+        initialMessages: [user('new')],
+        subscriber: {
+          onMessages: vi.fn(),
+          onStatus: vi.fn(),
+          onTitle: vi.fn(),
+          onError: vi.fn(),
+          onFinish: vi.fn()
+        }
+      })
+      unsubscribe('chat-1')
+      expect(states).toEqual([true])
+      await vi.waitFor(() => expect(states).toEqual([true, false]))
+      expect(send.mock.calls).toEqual([
+        [
+          'chat-reply-complete',
+          false,
+          { id: 'chat-1', title: 'Private', body: 'reply' }
+        ]
+      ])
+    } finally {
+      dispose()
+      stopStream('chat-1')
+    }
+  })
+
+  it('keeps history loaded between stream updates and rejects stale snapshots', async () => {
+    const current = [user('new')]
+    const result = finish(current, {
+      type: 'done',
+      messages: [...current, answer('reply', 'new')],
+      attempts: {}
+    })
+    syncStreamHistory('chat-1', current, [user('older'), ...current])
+    syncStreamHistory('chat-1', current, [user('stale')])
+    expect((await result).map((m) => m.id)).toEqual(['older', 'new', 'reply'])
+  })
+
   it('ignores a stopped stream that resolves after its replacement starts', async () => {
     const oldResponse = Promise.withResolvers<Response>()
     const newResponse = Promise.withResolvers<Response>()

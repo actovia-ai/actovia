@@ -2,7 +2,7 @@ import {
   AlertCircleIcon,
   DownloadIcon,
   Loading03Icon,
-  RefreshIcon,
+  ReloadIcon,
   ZapIcon,
   CheckmarkCircle02Icon
 } from '@hugeicons/core-free-icons'
@@ -31,7 +31,7 @@ export function UpdatePanel({ payload, autoUpdate }: UpdatePanelProps) {
         </span>
         <Button variant="outline" size="sm" onClick={() => updaterCheck()}>
           <HugeiconsIcon
-            icon={RefreshIcon}
+            icon={ReloadIcon}
 
             className="mr-1.5 size-3.5"
             data-icon
@@ -70,7 +70,7 @@ export function UpdatePanel({ payload, autoUpdate }: UpdatePanelProps) {
         </div>
         <Button variant="ghost" size="sm" onClick={() => updaterCheck()}>
           <HugeiconsIcon
-            icon={RefreshIcon}
+            icon={ReloadIcon}
 
             className="mr-1.5 size-3.5"
             data-icon
@@ -207,7 +207,7 @@ export function UpdatePanel({ payload, autoUpdate }: UpdatePanelProps) {
         </div>
         <Button variant="outline" size="sm" onClick={() => updaterCheck()}>
           <HugeiconsIcon
-            icon={RefreshIcon}
+            icon={ReloadIcon}
 
             className="mr-1.5 size-3.5"
             data-icon

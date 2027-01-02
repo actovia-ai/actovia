@@ -42,6 +42,8 @@ import { type AgentRegistry, agentRegistry } from './registry'
 import { agentSettings } from './settings'
 
 export interface DelegatedOutput {
+  /** Set from the CLI's terminal event, never inferred from employee prose. */
+  failure?: { status: 'failed' | 'cancelled'; reason: string }
   /** The employee yielded its task for a PM decision, rather than completing it. */
   blockedQuestion?: string
   output: string
@@ -88,10 +90,13 @@ const THROTTLE_MS = 40
 const stepOwner = new WeakMap<AgentRun, object>()
 
 export function formatAgentOutput(card: AgentCard, sessionId: string): string {
+  const text = cardText(card)
   const lines = [
     `[${CLI_NAMES[card.runtime]} · ${card.state}]`,
-    cardText(card) || '(no reply)'
+    text || card.error || '(no reply)'
   ]
+  if (card.error && text && card.error !== text)
+    lines.push(`Error: ${card.error}`)
   const files = touchedFiles(card)
   if (files.length > 0) lines.push(`Files changed: ${files.join(', ')}`)
   if (card.denials)
@@ -100,6 +105,21 @@ export function formatAgentOutput(card: AgentCard, sessionId: string): string {
     )
   lines.push(`Session: ${sessionId}`)
   return lines.join('\n')
+}
+
+function reportFor(card: AgentCard, messageId: string): DelegatedOutput {
+  const report: DelegatedOutput = {
+    output: formatAgentOutput(card, card.sessionId),
+    messageId
+  }
+  if (card.state === 'error')
+    report.failure = {
+      status: 'failed',
+      reason: card.error || 'CLI turn failed'
+    }
+  if (card.state === 'stopped')
+    report.failure = { status: 'cancelled', reason: 'CLI turn interrupted' }
+  return report
 }
 
 export const agentCardMessageText = (card: AgentCard) => cardText(card)
@@ -243,7 +263,6 @@ export async function runAgentEmployee(
     let stepDone = false
     let followUpActive = false
     let reports = Promise.resolve()
-    let stepUsage: DelegatedOutput['usage']
     /** This step started the process, and its first turn began. */
     let startedHere = false
     let began = false
@@ -333,12 +352,16 @@ export async function runAgentEmployee(
       card = { ...card, queued: false }
       flush()
 
+      // Do not yield between taking over the listener and sending the task.
+      // A background report during this read still belongs to the old step.
+      const brief = await groupBriefPrompt(conversationId)
       let run = await deps.registry.liveFor(key, session.id, cli)
-      if (run?.busy) {
+      while (run?.busy) {
         // Its unprompted turn's end must not answer this step; if it exits, start afresh.
         await turnSettled(run, signal)
         run = deps.registry.live(key)
       }
+      signal?.throwIfAborted()
       if (!run) {
         startedHere = true
         await assertMetaDir(project, 'logs')
@@ -369,7 +392,6 @@ export async function runAgentEmployee(
       const liveRun = run
       const owner = {}
       stepOwner.set(liveRun, owner)
-      const brief = await groupBriefPrompt(conversationId)
       const taskPrompt = agent.systemPrompt?.trim()
         ? `${agent.systemPrompt.trim()}\n\n${instructions}${brief}`
         : `${instructions}${brief}`
@@ -381,19 +403,33 @@ export async function runAgentEmployee(
         RESPONSE_FORMAT_PROMPT
       ].join('\n\n')
 
-      const result = new Promise<void>((resolve, reject) => {
+      const result = new Promise<DelegatedOutput>((resolve, reject) => {
         const off = liveRun.on((e) => {
           // A newer step on this process listens for itself now.
           if (stepOwner.get(liveRun) !== owner) {
             off()
             return
           }
+          // An idle acknowledgement must not turn an earlier error or stop into success.
+          if (
+            stepDone &&
+            !followUpActive &&
+            e.type === 'turn_end' &&
+            e.ok &&
+            !e.interrupted &&
+            !e.text.trim()
+          )
+            return
           if (stepDone && ['text', 'text_delta', 'step_start'].includes(e.type))
             card = { ...card!, state: 'working', error: null }
           card = applyAgentEvent(card!, e)
           if (stepDone) {
             // Quota/snapshot chatter is not a new employee report or a busy turn.
             if (e.type === 'quota' || e.type === 'background_tasks') return
+            if (e.type === 'notice') {
+              throttled()
+              return
+            }
             if (e.type !== 'turn_end' && e.type !== 'exit')
               followUpActive = true
             // An unprompted turn after the step (spec §2.1): keep the persisted card current.
@@ -402,29 +438,33 @@ export async function runAgentEmployee(
             deps.registry.cancelIdleExit(key)
             if (e.type === 'turn_end' || e.type === 'exit') {
               flush()
-              if (e.type === 'turn_end') {
-                deps.registry.scheduleIdleExit(key)
-                if (followUpActive) {
-                  followUpActive = false
-                  const output = formatAgentOutput(card!, session.id)
-                  writer.content(output)
-                  const persisted = writer.settled()
-                  const state = card!.state
-                  reports = reports
-                    .then(async () => {
-                      await persisted
-                      if (stepOwner.get(liveRun) === owner && !liveRun.busy)
-                        await setSession(project, session.id, { state })
-                      if (!e.interrupted && !signal?.aborted)
-                        await onFollowUp?.({ output, messageId })
-                    })
-                    .catch((error) =>
-                      logger.warn('agents', 'follow-up report failed', {
-                        taskId,
-                        error
-                      })
+              if (e.type === 'turn_end') deps.registry.scheduleIdleExit(key)
+              if (
+                followUpActive ||
+                (e.type === 'turn_end' && (!!e.text.trim() || !e.ok))
+              ) {
+                followUpActive = false
+                const report = reportFor(card!, messageId)
+                writer.content(report.output)
+                const persisted = writer.settled()
+                const state = card!.state
+                reports = reports
+                  .then(async () => {
+                    await persisted
+                    if (stepOwner.get(liveRun) === owner && !liveRun.busy)
+                      await setSession(project, session.id, { state })
+                    if (
+                      report.failure?.status !== 'cancelled' &&
+                      !signal?.aborted
                     )
-                }
+                      await onFollowUp?.(report)
+                  })
+                  .catch((error) =>
+                    logger.warn('agents', 'follow-up report failed', {
+                      taskId,
+                      error
+                    })
+                  )
               }
             } else throttled()
             if (e.type === 'exit') off()
@@ -463,44 +503,43 @@ export async function runAgentEmployee(
                 void setSession(project, session.id, { state: 'working' })
               }
               break
-            case 'turn_end':
+            case 'turn_end': {
               flush()
-              if (e.usage)
-                stepUsage = {
-                  inputTokens: e.usage.inputTokens,
-                  outputTokens: e.usage.outputTokens
-                }
+              // Capture before yielding: a single stdout read may also carry
+              // the next turn, which must never replace this step's result.
+              const report = reportFor(card!, messageId)
+              if (e.usage) report.usage = e.usage
+              writer.content(report.output)
               stepDone = true
-              resolve()
+              resolve(report)
               break
+            }
             case 'exit':
               // It never got as far as a turn (a refused resume, a failed
               // start): the next step starts a fresh thread (spec §7).
               if (startedHere && !began && !e.expected) forgetThread = true
               flush()
               off()
-              reject(new Error(card!.error ?? `${name} stopped`))
+              reject(new Error(formatAgentOutput(card!, session.id)))
               break
             default:
               throttled()
           }
         })
+        if (!liveRun.send(prompt)) {
+          off()
+          reject(new Error(`${name} is not running`))
+        }
       })
 
       const onAbort = () => liveRun.interrupt()
       signal?.addEventListener('abort', onAbort, { once: true })
       try {
-        if (!liveRun.send(prompt)) throw new Error(`${name} is not running`)
         // An abort between the slot and the listener above would be missed.
         if (signal?.aborted) onAbort()
-        await result
+        return await result
       } finally {
         signal?.removeEventListener('abort', onAbort)
-      }
-      return {
-        output: formatAgentOutput(card, session.id),
-        messageId,
-        ...(stepUsage ? { usage: stepUsage } : {})
       }
     } finally {
       unclaim()
@@ -511,11 +550,12 @@ export async function runAgentEmployee(
         const unfinished =
           !card || card.state === 'working' || card.state === 'blocked'
         // Stopped by the group (even while queued) is not a failure.
-        const state = unfinished
-          ? signal?.aborted
-            ? 'stopped'
-            : 'error'
-          : card!.state
+        const state =
+          unfinished && !stepDone
+            ? signal?.aborted
+              ? 'stopped'
+              : 'error'
+            : card!.state
         if (card && unfinished && !stepDone) {
           card = { ...card, state, queued: false }
           flush()
@@ -526,7 +566,7 @@ export async function runAgentEmployee(
         })
       }
       // What the PM reads, also in the row its history is built from.
-      if (saved && card && sessionId)
+      if (!stepDone && saved && card && sessionId)
         writer.content(formatAgentOutput(card, sessionId))
       await writer.settled()
       emit({ type: 'message_end', conversationId, messageId })

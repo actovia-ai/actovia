@@ -87,7 +87,7 @@ export function createDelegateTaskTool(
       }),
       stepId: Type.String({
         description:
-          'optional id of the plan step this delegation fulfills; updates step status to running/done',
+          'optional id of the plan step this delegation fulfills; review the report before marking the step done',
         default: ''
       }),
       mode: Type.String({

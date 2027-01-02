@@ -22,12 +22,16 @@ vi.mock('@/lib/i18n', () => ({
     t: (key: string) => (key.startsWith('errors:') ? `localized(${key})` : key)
   }
 }))
+const updatePush = vi.fn()
+const sendTestPush = vi.fn()
 const getDevicesService = vi.fn()
 const openPairingService = vi.fn()
 const cancelPairingService = vi.fn()
 const revokeDeviceService = vi.fn()
 const resetDevicesService = vi.fn()
 vi.mock('@/services/devices', () => ({
+  sendTestPush: (id: string) => sendTestPush(id),
+  updatePushPreferences: (...args: unknown[]) => updatePush(...args),
   getDevices: (...args: unknown[]) => getDevicesService(...args),
   openPairing: (...args: unknown[]) => openPairingService(...args),
   cancelPairing: (...args: unknown[]) => cancelPairingService(...args),
@@ -128,6 +132,7 @@ const pairingInfo = {
   link: 'actovia://pair?h=192.168.1.5&p=63129&c=123456&f=abc&n=Mac'
 }
 const iphone = {
+  kind: 'ios' as const,
   id: 'dev-1',
   name: 'iPhone',
   createdAt: '2026-09-20T10:00:00.000Z',
@@ -142,6 +147,8 @@ afterEach(async () => {
   vi.useRealTimers()
   for (const unmount of mounted.splice(0)) await unmount()
   focusManager.setFocused(undefined)
+  updatePush.mockReset()
+  sendTestPush.mockReset()
   getDevicesService.mockReset()
   openPairingService.mockReset()
   cancelPairingService.mockReset()
@@ -153,6 +160,110 @@ afterEach(async () => {
 })
 
 describe('Devices: what its buttons write', () => {
+  it('offers a one-shot test to a registered phone and reports APNs acceptance', async () => {
+    const push = {
+      enabled: true,
+      scheduled: false,
+      chat: false,
+      philharmonic: false
+    }
+    getDevicesService.mockResolvedValue(
+      stateOf({
+        push,
+        devices: [
+          { ...iphone, pushConnected: true },
+          { ...iphone, id: 'waiting', pushConnected: false }
+        ]
+      })
+    )
+    sendTestPush.mockResolvedValue({ result: 'accepted' })
+    await mount()
+    await flush()
+    const buttons = document.querySelectorAll(
+      `[data-testid="${TEST_IDS.devices.testPushButton}"]`
+    )
+    expect(buttons).toHaveLength(1)
+    await click(buttons[0])
+    await flush()
+    expect(sendTestPush).toHaveBeenCalledExactlyOnceWith(iphone.id)
+    expect(toastSuccess).toHaveBeenCalledWith({
+      title: 'devices.push.result.accepted'
+    })
+    expect(updatePush).not.toHaveBeenCalled()
+  })
+  it('shows the paired platform even with a custom name', async () => {
+    getDevicesService.mockResolvedValue(
+      stateOf({
+        devices: [
+          { ...iphone, name: 'Desk' },
+          { ...iphone, id: 'android', kind: 'android', name: 'iPad' },
+          { ...iphone, id: 'web', kind: 'web', name: 'Phone' }
+        ]
+      })
+    )
+    await mount()
+    await flush()
+    const rows = Array.from(
+      document.querySelectorAll(`[data-testid="${TEST_IDS.devices.deviceRow}"]`)
+    )
+    expect(
+      rows.map((row) =>
+        row.querySelector('[role="img"]')?.getAttribute('aria-label')
+      )
+    ).toEqual(['iOS', 'Android', 'Web'])
+    expect(
+      new Set(
+        rows.map((row) => row.querySelector('[role="img"] svg')?.innerHTML)
+      ).size
+    ).toBe(3)
+  })
+
+  it('shows one shared notification switch with multiple mobile and web clients', async () => {
+    const push = {
+      enabled: false,
+      scheduled: true,
+      chat: true,
+      philharmonic: true
+    }
+    const state = (enabled: boolean) =>
+      stateOf({
+        push: { ...push, enabled },
+        devices: [
+          iphone,
+          { ...iphone, id: 'browser', kind: 'web' },
+          {
+            ...iphone,
+            id: 'phone',
+            kind: 'android',
+            name: 'sdk_gphone64_arm64',
+            pushConnected: true
+          }
+        ]
+      })
+    getDevicesService
+      .mockResolvedValueOnce(state(false))
+      .mockResolvedValue(state(true))
+    updatePush.mockResolvedValue({ ...push, enabled: true })
+    await mount()
+    await flush()
+    const toggle = document.querySelectorAll(
+      '[data-slot="switch"][aria-label="devices.push.enabled"]'
+    )
+    expect(toggle.length).toBe(1)
+    expect(byTestId(TEST_IDS.devices.testPushButton)).toBeNull()
+    expect(
+      document.querySelector('[aria-label="devices.push.chat"]')
+    ).toBeNull()
+    await click(toggle[0])
+    await flush()
+    expect(updatePush.mock.calls[0][0]).toEqual({
+      ...push,
+      enabled: true
+    })
+    expect(
+      document.querySelector('[aria-label="devices.push.chat"]')
+    ).not.toBeNull()
+  })
   it('"Pair a device" opens a pairing window with no arguments, then shows it, with no toast', async () => {
     getDevicesService
       .mockResolvedValueOnce(stateOf())

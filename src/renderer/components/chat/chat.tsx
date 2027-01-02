@@ -100,6 +100,7 @@ export function Chat({
     chatTitle: title,
     api: `${BASE_URL}/api/v1/chat`,
     messages: initialMessages,
+    activeRunId: history?.activeRunId,
     generateId: uuidV4,
     // Only the new question: the server reads the conversation from its own
     // rows, and answers `done` with the run to merge (protocol 2, spec
@@ -109,6 +110,7 @@ export function Chat({
       id,
       message: messages.at(-1),
       protocol: 2,
+      serverRun: true,
       interactiveUI: MEDIA_UI_VERSION,
       interactiveUIIcons: true,
       interactiveUIChartSeries: true,
@@ -138,7 +140,12 @@ export function Chat({
   })
 
   const { choose: chooseAttempt } = useChooseAttempt(id, setMessages)
-  const older = useOlderPages({ chatId: id, initial: history, setMessages })
+  const older = useOlderPages({
+    chatId: id,
+    initial: history,
+    setMessages,
+    replying: status === 'streaming' || status === 'submitted'
+  })
 
   useEffect(() => {
     setChatStatus(status)
@@ -245,19 +252,12 @@ export function Chat({
           // an overlay here would cover the bottom feed row.
           <div className="shrink-0 pb-6">{composer}</div>
         ) : (
-          // Conversation: the composer floats over the message list, which
-          // scrolls its full height behind it and dissolves into a scrim just
-          // above the input (ChatGPT-style). `pointer-events-none` on the dock
-          // lets a wheel over the scrim still scroll the list; its children
-          // opt back in so the pill and status card stay interactive. The
-          // scrim is the chat surface's own colour (`bg-card`, the
-          // SidebarInset), solid behind the pill and fading over the 48px
-          // above it, so a run never reads through the composer; a plain
-          // gradient, no blur. `messages.tsx`'s bottom padding is this
-          // dock's height.
+          // Keep the dock transparent and let the transcript receive input
+          // around the composer. Its measured top padding reserves room for
+          // the scroll-to-bottom button even as the composer grows.
           <div
             ref={measureDock}
-            className="from-card via-card/85 pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-linear-to-t from-45% via-70% to-transparent pt-12 pb-6 [&>*]:pointer-events-auto"
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-12 pb-6 [&>*]:pointer-events-auto"
           >
             {composer}
           </div>

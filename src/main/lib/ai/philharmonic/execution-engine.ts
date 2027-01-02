@@ -75,6 +75,10 @@ export async function runDelegatedTask(
       signal
     )
     return await executeDelegatedTask({ ...args, signal })
+  } catch (error) {
+    if (!release && signal.aborted)
+      await updateTask(args.taskId, { status: 'cancelled' })
+    throw error
   } finally {
     release?.()
     controllers.delete(controller)
@@ -176,12 +180,15 @@ async function executeDelegatedTask(
             signal,
             onFollowUp: args.onFollowUp
           })
-    const output = outcome.output
+    const { output, failure } = outcome
     // Actovia's loop closes its own execution row; a CLI run leaves it to us,
     // counted by its tokens (ISSUE-132).
     if (agent.runtime !== 'actovia')
       await updateTaskExecution(execution.id, {
-        status: 'completed',
+        // The execution table has no cancelled state. Keep cancellation
+        // distinct on the task and record why the execution did not finish.
+        status: failure ? 'failed' : 'completed',
+        ...(failure ? { error: failure.reason } : {}),
         completedAt: new Date(),
         ...(outcome.usage
           ? {
@@ -194,7 +201,7 @@ async function executeDelegatedTask(
       })
 
     await updateTask(taskId, {
-      status: 'completed',
+      status: failure?.status ?? 'completed',
       output: {
         result: output,
         ...(outcome.blockedQuestion
@@ -211,7 +218,9 @@ async function executeDelegatedTask(
       completedAt: new Date(),
       error: message
     })
-    await updateTask(taskId, { status: 'failed' })
+    await updateTask(taskId, {
+      status: signal?.aborted ? 'cancelled' : 'failed'
+    })
     throw err
   }
 }

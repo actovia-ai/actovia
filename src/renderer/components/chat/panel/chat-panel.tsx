@@ -83,6 +83,7 @@ export function ChatPanel() {
       open={panel.open}
       onClose={() => setPanel({ ...panel, open: false })}
       data-testid={TEST_IDS.chat.panel.root}
+      className="border-l-0"
     >
       <WindowDragRegion className="bg-background sticky top-0 z-10 flex h-12 shrink-0 items-center pr-12 pl-3">
         <Tabs

@@ -15,9 +15,9 @@
 
 Actovia is a high-performance, cross-platform AI chat application for desktop that is compatible with a variety of model providers. It runs a full local backend — an embedded Postgres database (PGlite + pgvector), a Hono HTTP server, and a durable job queue — so features like retrieval, memory consolidation, and multi-agent runs happen on your machine.
 
-[Website & docs](https://actovia.yancey.app) · [Desktop downloads](https://github.com/actovia-ai/actovia/releases/latest) · [iPhone & iPad app](https://apps.apple.com/app/actovia/id6824829679) · [CLI](https://github.com/actovia-ai/cli)
+[Website & docs](https://actovia.yancey.app) · [Desktop downloads](https://github.com/actovia-ai/actovia/releases/latest) · [iPhone & iPad app](https://apps.apple.com/app/actovia/id6824829679) · [Android APK](https://github.com/actovia-ai/android/releases/latest/download/Actovia.apk) · [CLI](https://github.com/actovia-ai/cli)
 
-Your chats stay on the computer running Actovia. Bring your own model keys; messages and tool requests are sent to the providers and services you choose. The iOS app pairs with that computer over a certificate-pinned connection; it is a companion, so the computer must be awake and Actovia must be running.
+Your chats stay on the computer running Actovia. Bring your own model keys; messages and tool requests are sent to the providers and services you choose. The iOS and Android apps pair with that computer over a certificate-pinned connection, so the computer must be awake and Actovia must be running.
 
 ## LLM Providers
 
@@ -54,6 +54,10 @@ A PM coordinates employees, teams and plans in isolated Group workspaces. Follow
 
 The global **Scheduled** page shows Chat and Philharmonic tasks together. Use the bottom composer to describe a task and continue in Chat; examples help you get started. Create, edit, pause and delete Chat schedules through conversation. Group schedules remain managed by the PM. Actovia must be running on the computer for schedules to fire, using that computer's time zone.
 
+### Android
+
+[Download Actovia.apk](https://github.com/actovia-ai/android/releases/latest/download/Actovia.apk) for Android 11 or later. Open Settings → Devices on your computer, then scan the pairing code to continue chats, manage groups and approve tools on your phone. See the [Android guide](https://actovia.yancey.app/docs/android) for installation and updates.
+
 ### iPhone, iPad and Health
 
 Get the [native companion](https://apps.apple.com/app/actovia/id6824829679), then pair it from Settings → Devices. Continue the same chats, control Philharmonic and read reports. The Health workspace uses Apple Health on the phone, with permission, and attaches selected summaries when you ask the assistant; those summaries go to your computer and configured model provider. Wide windows keep the sidebar beside a readable chat column, including the iPhone Duo layout.
@@ -84,16 +88,16 @@ An optional home-screen feed of topics drawn from your memory, refreshed from [B
 
 ### Built-in Calling Tools
 
-| Tool                                                | Notes                                                                        |
-| --------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Web Search / Weather / Google Maps routing & places | via [Serper](https://serper.dev/) — needs a Serper API key in settings       |
-| Web Fetch                                           | fetch and read a URL as clean text                                           |
-| Knowledge Base search                               | queries the LightRAG index (see above)                                       |
-| File tools                                          | read / write / edit / grep / find / list-directory within a scoped workspace |
-| Terminal                                            | run a shell command                                                          |
-| Computer Use                                        | drive an allowlisted macOS app window (see above)                            |
-| Image Generation                                    | OpenAI only                                                                  |
-| Create Artifact                                     | render code / a document / a web page into the side panel                    |
+| Tool                                                | Notes                                                                                    |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Web Search / Weather / Google Maps routing & places | via [Brave Search](https://brave.com/search/) — needs a Brave Search API key in settings |
+| Web Fetch                                           | fetch and read a URL as clean text                                                       |
+| Knowledge Base search                               | queries the LightRAG index (see above)                                                   |
+| File tools                                          | read / write / edit / grep / find / list-directory within a scoped workspace             |
+| Terminal                                            | run a shell command                                                                      |
+| Computer Use                                        | drive an allowlisted macOS app window (see above)                                        |
+| Image Generation                                    | OpenAI only                                                                              |
+| Create Artifact                                     | render code / a document / a web page into the side panel                                |
 
 ### Audio and Speech
 
@@ -167,10 +171,7 @@ If you have any questions or feedback about Actovia, please visit our [official 
 ## Acknowledgements
 
 - The deep research feature is adapted from Dzhng's [deep-research](https://github.com/dzhng/deep-research).
-- The fundamental chat SDK is based on the public template from Vercel's [ai-chatbot](https://github.com/vercel/ai-chatbot).
 
 ## License
 
 Actovia is licensed under the terms of the [MIT License](https://opensource.org/licenses/MIT).
-
-Brand sources, demo captures, App Store media and production scripts are maintained in [actovia-ai/assets](https://github.com/actovia-ai/assets). App builds use the generated images committed here; only icon regeneration needs the assets checkout.

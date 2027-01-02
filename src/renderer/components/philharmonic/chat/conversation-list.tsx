@@ -1,8 +1,8 @@
 import { TEST_IDS } from '@actovia/shared/constants/test-ids'
 import {
-  SearchIcon,
   Delete02Icon,
   EditIcon,
+  QuillWrite02Icon,
   SmileIcon,
   Copy01Icon,
   DashboardSquare01Icon,
@@ -16,7 +16,7 @@ import { Trans, useTranslation } from 'react-i18next'
 
 import { ConversationSearchDialog } from '@/components/app/conversation-search-dialog'
 import { WindowToolbar } from '@/components/app/window-drag-region'
-import { WorkspaceSwitcher } from '@/components/app/workspace-switcher'
+import { WorkspaceHeading } from '@/components/app/workspace-heading'
 import { PhilharmonicEmptyState } from '@/components/philharmonic/empty-state'
 import {
   AlertDialog,
@@ -28,7 +28,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from '@/components/ui/alert-dialog'
-import { Button } from '@/components/ui/button'
 import { CommandItem, CommandShortcut } from '@/components/ui/command'
 import {
   ContextMenu,
@@ -44,7 +43,6 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Kbd } from '@/components/ui/kbd'
 import {
   Sidebar,
   SidebarContent,
@@ -57,7 +55,6 @@ import {
 } from '@/components/ui/sidebar'
 import { toast } from '@/components/ui/toast'
 import { useClipboard } from '@/hooks/use-clipboard'
-import { MOD_KEY } from '@/hooks/use-keyboard-shortcuts'
 import { useSettings } from '@/hooks/use-settings'
 import { NavFooter } from '@/layouts/chat-layout/nav-footer'
 import { makeFormatters } from '@/lib/format'
@@ -67,7 +64,6 @@ import { cn } from '@/lib/utils'
 import type { AgentData, ConversationData } from '@/stores/philharmonic'
 
 import { GroupEmojiPicker } from './group-emoji-picker'
-import { NewGroupButton } from './new-group-button'
 import { PmAvatar } from './pm-avatar'
 
 export type ConfigPage = 'workforce' | 'dashboard'
@@ -218,22 +214,12 @@ export function ConversationList({
       <SidebarHeader className="pt-0">
         <WindowToolbar reserveTrafficLights className="-mx-2">
           <SidebarTrigger />
-          <NewGroupButton onCreate={onCreate} />
         </WindowToolbar>
-        <div className="flex items-center px-1">
-          <WorkspaceSwitcher />
-        </div>
-        <Button
-          variant="outline"
-          className="text-muted-foreground bg-foreground/5 hover:bg-foreground/10 focus-visible:border-input aria-expanded:border-input dark:bg-input/30 dark:focus-visible:border-input dark:aria-expanded:border-input w-full justify-start border-transparent font-normal focus-visible:ring-0 dark:border-transparent"
-          aria-haspopup="dialog"
-          aria-expanded={searchOpen}
-          onClick={() => changeSearchOpen(true)}
-        >
-          <HugeiconsIcon icon={SearchIcon} />
-          {searchTitle}
-          {searchShortcut && <Kbd className="ms-auto">{MOD_KEY}⇧F</Kbd>}
-        </Button>
+        <WorkspaceHeading
+          searchLabel={searchTitle}
+          searchOpen={searchOpen}
+          onSearch={() => changeSearchOpen(true)}
+        />
       </SidebarHeader>
 
       <SidebarContent>
@@ -361,6 +347,15 @@ export function ConversationList({
 
       <SidebarFooter>
         <SidebarMenu className="gap-0.5">
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              data-testid={TEST_IDS.philharmonic.newGroup}
+              onClick={onCreate}
+            >
+              <HugeiconsIcon icon={QuillWrite02Icon} />
+              {t('philharmonic:chat.conversationList.newGroupMenuItem')}
+            </SidebarMenuButton>
+          </SidebarMenuItem>
           {configNav.map((item) => {
             const Icon = item.icon
             return (

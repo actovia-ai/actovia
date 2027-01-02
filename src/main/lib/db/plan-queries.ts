@@ -102,15 +102,29 @@ export interface UpdateStepPatch {
   assignedAgentId?: string | null
 }
 
-export async function updateStep(
+/** A late report still belongs to its task, even if another task now owns the step. */
+export function updateStep(
+  stepId: string,
+  patch: UpdateStepPatch,
+  expectedTaskId: string
+): Promise<PlanStep | undefined>
+export function updateStep(
   stepId: string,
   patch: UpdateStepPatch
-): Promise<PlanStep> {
+): Promise<PlanStep>
+export function updateStep(
+  stepId: string,
+  patch: UpdateStepPatch,
+  expectedTaskId?: string
+): Promise<PlanStep | undefined> {
   const now = new Date()
   // Status transitions drive started/completed timestamps so the markdown
   // mirror can render elapsed time without an event table.
   const timestampPatch: { startedAt?: Date; completedAt?: Date | null } = {}
-  if (patch.status === 'running') timestampPatch.startedAt = now
+  if (patch.status === 'running') {
+    timestampPatch.startedAt = now
+    timestampPatch.completedAt = null
+  }
   if (
     patch.status === 'done' ||
     patch.status === 'failed' ||
@@ -122,8 +136,19 @@ export async function updateStep(
     const [row] = await tx
       .update(planStep)
       .set({ ...patch, ...timestampPatch, updatedAt: now })
-      .where(eq(planStep.id, stepId))
+      .where(
+        and(
+          eq(planStep.id, stepId),
+          expectedTaskId === undefined
+            ? undefined
+            : eq(planStep.taskId, expectedTaskId)
+        )
+      )
       .returning()
+    if (!row) {
+      if (expectedTaskId !== undefined) return
+      throw new Error('Plan step not found')
+    }
     await tx
       .update(conversationPlan)
       .set({ updatedAt: now })

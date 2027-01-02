@@ -37,7 +37,13 @@
   "schedule": {
     "tab": {
       "upcomingTrigger": "예정된 작업",
-      "recurringTrigger": "반복 작업"
+      "recurringTrigger": "반복 작업",
+      "archivedTrigger": "보관함"
+    },
+    "archive": {
+      "empty": "완료되거나 취소된 작업이 여기에 표시됩니다.",
+      "at": "{{time}}에 보관됨",
+      "loadFailed": "보관된 작업을 불러오지 못했습니다"
     },
     "unknownGroup": "알 수 없는 그룹",
     "scheduleTaskButton": "작업 예약",
@@ -47,7 +53,8 @@
     "recurringList": {
       "empty": "아직 반복 작업이 없습니다.",
       "lastRun": "지난 실행: {{time}}",
-      "nextRun": "다음 실행: {{time}}"
+      "nextRun": "다음 실행: {{time}}",
+      "endsAt": "{{time}}에 종료"
     },
     "taskCard": {
       "status": {
@@ -69,8 +76,10 @@
     "toast": {
       "loadUpcomingFailed": "예정된 작업을 불러올 수 없습니다",
       "loadRecurringFailed": "반복 작업을 불러올 수 없습니다",
-      "taskCancelled": "작업이 취소되었습니다",
+      "taskCancelled": "작업을 취소하고 보관했습니다",
       "cancelTaskFailed": "작업을 취소할 수 없습니다",
+      "taskRestored": "예약 작업을 복원했습니다",
+      "restoreTaskFailed": "작업을 복원할 수 없습니다",
       "taskScheduled": "작업이 예약되었습니다",
       "scheduleTaskFailed": "작업을 예약할 수 없습니다"
     },
@@ -101,13 +110,18 @@
     "page": {
       "title": "예약된 작업",
       "description": "Chat과 Philharmonic의 예약 작업을 한곳에서 확인합니다. Chat 작업은 대화로 만들고 편집하세요.",
-      "localOnly": "Actovia가 열려 있는 동안 이 컴퓨터에서 실행됩니다. 시간은 컴퓨터의 시간대를 따릅니다."
+      "localOnly": "작업은 현지 시간을 따르며 Actovia가 열려 있고 컴퓨터가 깨어 있을 때 실행됩니다."
     },
     "manage": {
       "originDeleted": "원래 대화가 삭제됨",
       "groupReadOnly": "Philharmonic 관리 · 읽기 전용",
       "edit": "Chat에서 편집",
-      "delete": "작업 삭제",
+      "delete": "중지하고 보관",
+      "archiveConfirmTitle": "이 예약 작업을 보관할까요?",
+      "archiveConfirmDescription": "‘{{title}}’ 실행을 중지하고 보관합니다. 나중에 복원할 수 있습니다.",
+      "archiveConfirm": "작업 보관",
+      "restore": "예약 복원",
+      "restoreOriginMissing": "원래 Chat이 없어 이 작업을 복원할 수 없습니다.",
       "editPrompt": "이 예약 작업을 수정해 주세요: {{task}}\n현재 작업을 먼저 읽고 무엇을 바꿀지 물어본 후 같은 작업을 업데이트해 주세요.",
       "resumeInChat": "새 Chat에서 편집하면 다시 실행됩니다."
     },
@@ -415,7 +429,7 @@
   "agents": {
     "settings": {
       "intro": "코딩 에이전트는 직접 설치하고 로그인한 CLI가 실행하는 Philharmonic 직원입니다. Actovia는 그룹의 폴더에서 CLI를 시작하고, 하는 일을 보여 주며, 질문할 때마다 멈추고 당신의 답을 기다립니다.",
-      "clisTitle": "이 Mac",
+      "clisTitle": "이 컴퓨터",
       "runTitle": "실행 방식",
       "projectsDir": {
         "label": "프로젝트 폴더",
@@ -438,7 +452,7 @@
     },
     "cli": {
       "check": "확인",
-      "notFound": "이 Mac에서 찾을 수 없음",
+      "notFound": "이 컴퓨터에서 찾을 수 없음",
       "state": {
         "ready": "준비됨",
         "notInstalled": "설치되지 않음",

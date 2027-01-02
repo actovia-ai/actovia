@@ -2,7 +2,7 @@ import { faviconUrl } from '@actovia/shared/constants/external-urls'
 import { TEST_IDS } from '@actovia/shared/constants/test-ids'
 import type { WebSearchResult } from '@actovia/shared/types/web-search'
 import { withBlockText } from '@actovia/shared/utils/interactive-plain-text'
-import { Tick02Icon, Copy01Icon, RefreshIcon } from '@hugeicons/core-free-icons'
+import { Tick02Icon, Copy01Icon, ReloadIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useSetAtom } from 'jotai'
 import { memo, useCallback, useMemo } from 'react'
@@ -148,7 +148,7 @@ export const MessageAction = memo(function MessageAction({
               label={t('messageAction.regenerate')}
               testId={TEST_IDS.chat.regenerate}
             >
-              <HugeiconsIcon icon={RefreshIcon} />
+              <HugeiconsIcon icon={ReloadIcon} />
             </IconWrapper>
           </MessageActionItem>
         )}

@@ -50,6 +50,7 @@ export const chooseAttemptSchema = z.object({
 export const chatPageQuerySchema = z.object({
   runs: z.coerce.number().int().min(1).max(50).default(10),
   before: z.uuid().optional(),
+  metadata: z.literal('omit').optional(),
   through: z.uuid().optional()
 })
 
@@ -147,7 +148,9 @@ export const postRequestBodySchema = z
     followUps: z.boolean().optional(),
     // 2: `done` carries the run and the attempt states, for the client to
     // merge, instead of the whole conversation.
-    protocol: z.literal(2).optional()
+    protocol: z.literal(2).optional(),
+    // Clients that can issue an explicit Stop may disconnect without cancelling.
+    serverRun: z.boolean().optional()
   })
   .refine((b) => b.message !== undefined || (b.messages?.length ?? 0) > 0, {
     message: 'A send carries the new message'

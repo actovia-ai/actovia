@@ -5,12 +5,16 @@ import { Hono } from 'hono'
 import cron from 'node-cron'
 import { z } from 'zod'
 
-import { deleteChatSchedule } from '../../ai/chat-schedules'
+import {
+  deleteChatSchedule,
+  restoreChatSchedule
+} from '../../ai/chat-schedules'
 import { scheduleTask } from '../../ai/philharmonic/scheduler'
 import { getConversationById } from '../../db/conversation-queries'
 import {
   createTask,
   getActiveCronTasks,
+  getArchivedSchedules,
   getUpcomingOneOffTasks,
   getTaskById
 } from '../../db/philharmonic-queries'
@@ -34,6 +38,7 @@ export const scheduleTaskSchema = z
     chatId: z.string().uuid().optional(),
     priority: z.enum(['low', 'medium', 'high', 'urgent']).optional(),
     cronExpression: z.string().min(1).optional().nullable(),
+    endsAt: z.string().datetime({ offset: true }).nullish(),
     runAt: z.string().datetime().optional().nullable()
   })
   .refine((d) => Boolean(d.conversationId) !== Boolean(d.chatId), {
@@ -42,8 +47,19 @@ export const scheduleTaskSchema = z
   .refine((d) => Boolean(d.cronExpression) !== Boolean(d.runAt), {
     message: 'Exactly one of cronExpression or runAt must be set'
   })
+  .refine(
+    (d) =>
+      !d.endsAt ||
+      (d.chatId && d.cronExpression && Date.parse(d.endsAt) > Date.now()),
+    {
+      message: 'Choose a future deadline for a recurring Chat task'
+    }
+  )
 
-const cancelTaskSchema = z.object({ status: z.literal('cancelled') })
+const updateTaskSchema = z.union([
+  z.object({ status: z.literal('cancelled') }),
+  z.object({ status: z.literal('pending') })
+])
 
 // ─── Scheduled tasks ────────────────────────────────────────────────────────
 
@@ -63,6 +79,16 @@ philharmonicTasks.get('/tasks/recurring', async (c) =>
     await handleDatabaseOperation(
       () => getActiveCronTasks(),
       'Failed to list recurring tasks'
+    )
+  )
+)
+
+philharmonicTasks.get('/tasks/archived', async (c) =>
+  successResponse(
+    c,
+    await handleDatabaseOperation(
+      getArchivedSchedules,
+      'Failed to list archived schedules'
     )
   )
 )
@@ -99,7 +125,13 @@ philharmonicTasks.post('/tasks', async (c) => {
         description: data.description,
         conversationId: data.conversationId,
         input: data.chatId
-          ? { kind: 'chat-schedule', chatId: data.chatId }
+          ? {
+              kind: 'chat-schedule',
+              chatId: data.chatId,
+              ...(data.endsAt
+                ? { endsAt: new Date(data.endsAt).toISOString() }
+                : {})
+            }
           : null,
         priority: data.priority,
         cronExpression: data.cronExpression ?? null,
@@ -113,12 +145,24 @@ philharmonicTasks.post('/tasks', async (c) => {
 
 philharmonicTasks.patch('/tasks/:id', async (c) => {
   const id = getRequiredParam(c, 'id')
-  validateSchema(cancelTaskSchema, await c.req.json(), 'Invalid task update')
+  const data = validateSchema(
+    updateTaskSchema,
+    await c.req.json(),
+    'Invalid task update'
+  )
   const task = await getTaskById(id)
   if (!task || task.input?.kind !== 'chat-schedule' || task.conversationId)
     throw new ValidationError(
       ErrorCode.VALIDATION_FAILED,
       'Philharmonic tasks are read-only here'
+    )
+  if (data.status === 'pending')
+    return successResponse(
+      c,
+      await handleDatabaseOperation(
+        () => restoreChatSchedule(id),
+        'Failed to restore task'
+      )
     )
   return successResponse(
     c,

@@ -37,7 +37,13 @@
   "schedule": {
     "tab": {
       "upcomingTrigger": "予定",
-      "recurringTrigger": "定期実行"
+      "recurringTrigger": "定期実行",
+      "archivedTrigger": "アーカイブ"
+    },
+    "archive": {
+      "empty": "完了またはキャンセルしたタスクがここに表示されます。",
+      "at": "{{time}} にアーカイブ",
+      "loadFailed": "アーカイブしたタスクを読み込めませんでした"
     },
     "unknownGroup": "不明なグループ",
     "scheduleTaskButton": "タスクをスケジュール",
@@ -47,7 +53,8 @@
     "recurringList": {
       "empty": "定期実行のタスクはまだありません。",
       "lastRun": "前回 {{time}}",
-      "nextRun": "次回 {{time}}"
+      "nextRun": "次回 {{time}}",
+      "endsAt": "{{time}} に終了"
     },
     "taskCard": {
       "status": {
@@ -69,8 +76,10 @@
     "toast": {
       "loadUpcomingFailed": "予定タスクを読み込めませんでした",
       "loadRecurringFailed": "定期タスクを読み込めませんでした",
-      "taskCancelled": "タスクをキャンセルしました",
+      "taskCancelled": "タスクをキャンセルしてアーカイブしました",
       "cancelTaskFailed": "タスクをキャンセルできませんでした",
+      "taskRestored": "スケジュール済みタスクを復元しました",
+      "restoreTaskFailed": "タスクを復元できませんでした",
       "taskScheduled": "タスクをスケジュールしました",
       "scheduleTaskFailed": "タスクをスケジュールできませんでした"
     },
@@ -101,13 +110,18 @@
     "page": {
       "title": "スケジュール",
       "description": "Chat と Philharmonic のタスクをまとめて表示。Chat のタスクは会話で作成・編集できます。",
-      "localOnly": "Actovia を開いている間、このコンピュータで実行します。時刻はこのコンピュータのタイムゾーンを使用します。"
+      "localOnly": "タスクはこのコンピュータの現地時間に従い、Actovia が開いていてスリープしていない間に実行されます。"
     },
     "manage": {
       "originDeleted": "元の会話は削除されました",
       "groupReadOnly": "Philharmonic が管理 · 読み取り専用",
       "edit": "Chat で編集",
-      "delete": "タスクを削除",
+      "delete": "停止してアーカイブ",
+      "archiveConfirmTitle": "このスケジュール済みタスクをアーカイブしますか？",
+      "archiveConfirmDescription": "「{{title}}」の実行を停止してアーカイブします。後で復元できます。",
+      "archiveConfirm": "タスクをアーカイブ",
+      "restore": "スケジュールを復元",
+      "restoreOriginMissing": "元の Chat が存在しないため、このタスクは復元できません。",
       "editPrompt": "この定期タスクを編集したいです：{{task}}\nまず現在のタスクを読み、変更したい内容を質問してください。確認後、同じタスクを更新してください。",
       "resumeInChat": "新しい Chat で編集すると再開します。"
     },
@@ -415,7 +429,7 @@
   "agents": {
     "settings": {
       "intro": "コーディングエージェントは、あなたがインストールしてログイン済みの CLI が動かす Philharmonic の従業員です。Actovia はグループのフォルダで CLI を起動し、その動作を表示し、確認が必要になるたびに止まってあなたの返答を待ちます。",
-      "clisTitle": "この Mac 上",
+      "clisTitle": "このコンピュータ上",
       "runTitle": "実行方法",
       "projectsDir": {
         "label": "プロジェクトフォルダ",
@@ -438,7 +452,7 @@
     },
     "cli": {
       "check": "確認",
-      "notFound": "この Mac には見つかりません",
+      "notFound": "このコンピュータには見つかりません",
       "state": {
         "ready": "利用可能",
         "notInstalled": "未インストール",

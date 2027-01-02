@@ -17,7 +17,7 @@ import { taskOriginId } from './task-origin'
  * and when it runs next, in the user's locale.
  */
 export function describeSchedule(
-  task: Pick<TaskData, 'cronExpression' | 'lastRunAt'>,
+  task: Pick<TaskData, 'cronExpression' | 'lastRunAt' | 'input'>,
   t: TFunction<'philharmonic'>,
   dateTime: (d: Date, o?: Intl.DateTimeFormatOptions) => string,
   paused = false
@@ -31,6 +31,8 @@ export function describeSchedule(
       minute: '2-digit'
     })
   const preset = cronPresetKey(task.cronExpression)
+  const end =
+    typeof task.input?.endsAt === 'string' ? new Date(task.input.endsAt) : null
   const parts = [
     task.lastRunAt
       ? t('schedule.recurringList.lastRun', {
@@ -41,11 +43,12 @@ export function describeSchedule(
   ]
   try {
     const next = CronExpressionParser.parse(task.cronExpression).next().toDate()
-    if (!paused)
+    if (!paused && (!end || next < end))
       parts.push(t('schedule.recurringList.nextRun', { time: when(next) }))
   } catch {
     // an unparsable line still shows as written
   }
+  if (end) parts.push(t('schedule.recurringList.endsAt', { time: when(end) }))
   return parts.filter(Boolean).join(' · ')
 }
 

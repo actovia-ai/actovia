@@ -4,7 +4,7 @@ import {
   FileExportIcon,
   MoreHorizontalIcon,
   Pdf01Icon,
-  PencilEdit02Icon,
+  QuillWrite02Icon,
   StarIcon
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
@@ -115,7 +115,7 @@ export function ChatMenu({ chat }: { chat: Chat | undefined }) {
           }
         >
           <HugeiconsIcon
-            icon={PencilEdit02Icon}
+            icon={QuillWrite02Icon}
             className="text-muted-foreground"
           />
           <span>{t('chat:sidebar.history.rename')}</span>

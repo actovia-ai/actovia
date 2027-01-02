@@ -20,6 +20,19 @@ const PROBE =
   '{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","resetsAt":1792450800,"rateLimitType":"seven_day","utilization":0.85,"overageStatus":"rejected","overageDisabledReason":"org_level_disabled","isUsingOverage":false,"surpassedThreshold":0.75,"unifiedWindows":{"five_hour":{"utilization":0.05,"resetsAt":1792159800},"seven_day":{"utilization":0.85,"resetsAt":1792450800}},"overageEnabled":false},"uuid":"u","session_id":"s"}'
 
 describe('Claude Code protocol', () => {
+  it('retains the reasons when a failed result has only an errors array', () => {
+    const { events } = parseLine(
+      JSON.stringify({
+        type: 'result',
+        subtype: 'error_during_execution',
+        is_error: true,
+        errors: ['Build failed', 'Missing dependency']
+      })
+    )
+    expect(events).toMatchObject([
+      { type: 'turn_end', ok: false, text: 'Build failed\nMissing dependency' }
+    ])
+  })
   it('reads complete background task snapshots, excluding ambient watchers', () => {
     expect(
       parseLine(

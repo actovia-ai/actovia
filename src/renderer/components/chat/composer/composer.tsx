@@ -2,7 +2,6 @@ import { TEST_IDS } from '@actovia/shared/constants/test-ids'
 import { composeQuoted } from '@actovia/shared/utils/quoted-text'
 import { Cancel01Icon, ArrowTurnForwardIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { BorderBeam } from 'border-beam'
 import { atom, useAtom, useAtomValue, useStore } from 'jotai'
 import { useTheme } from 'next-themes'
 import {
@@ -28,7 +27,6 @@ import {
   pasteKeepsText,
   pasteUploadsImages
 } from '@/lib/clipboard-paste'
-import { useReducedMotion } from '@/lib/reduced-motion'
 import { cn } from '@/lib/utils'
 import { attachmentAtom, attachmentUploadsAtom } from '@/stores/chat'
 import {
@@ -49,6 +47,7 @@ import {
   type McpServerMention,
   useComposerMcpMentions
 } from './composer-mcp-mentions'
+import { composerStyles } from './composer-styles'
 import { ActiveToolPills, ComposerToolsButton } from './composer-tools'
 import { ComposerTurnButton } from './composer-turn-button'
 import { FilePreview } from './file-preview'
@@ -56,11 +55,7 @@ import { FilePreview } from './file-preview'
 /** `gap-x-1` on the row, in pixels: what the field's compact width is measured with. */
 const ROW_GAP = 4
 
-/**
- * The pill's `rounded-[28px]`, given to both glows around it: each reads the
- * radius off its first child, and the border beam's first child is now the
- * voice glow's stylesheet.
- */
+// Match the recording glow to the composer's rounded-[28px] clip.
 const PILL_RADIUS = 28
 
 // The input atom outlives a mounted chat. Distinguish the previous chat's
@@ -117,7 +112,6 @@ function InputBox({
   // avoids the unnecessary re-render that useState would cause on each keystroke.
   const isTypingRef = useRef(false)
   const { resolvedTheme } = useTheme()
-  const reduce = useReducedMotion()
   // As ChatGPT's: one line and the field sits between `+` and the round
   // button; more and it takes the top on its own, the buttons a row under it
   // (see composer-layout.ts).
@@ -345,179 +339,163 @@ function InputBox({
         testId={TEST_IDS.composer.mcpMentionMenu}
         optionTestId={TEST_IDS.composer.mcpMentionOption}
       />
-      <BorderBeam
-        size={resolvedTheme === 'light' ? 'pulse-outside' : 'pulse-inner'}
+      {/* Keep the same field mounted while the recording glow fades in and out.
+          The shadow sits on the wrapper so its rounded clip only clips the glow. */}
+      <VoiceBeam
+        stream={voiceStream}
+        active={voiceStream !== null}
+        theme={resolvedTheme === 'light' ? 'light' : 'dark'}
         borderRadius={PILL_RADIUS}
-        // Steps aside while recording: the voice glow wears the same colours,
-        // and only the change from the idle beam to one that moves with the
-        // voice says Actovia is listening.
-        active={voiceStream === null && !reduce}
-        className="relative flex w-full flex-col"
+        sensitivity={4.5}
+        strength={1}
+        className={cn(composerStyles.shadow, 'relative flex w-full flex-col')}
       >
-        {/*
-        Lit only while recording, from the recorder's own stream, and faded
-        out when it stops. Always mounted, so the field inside keeps its focus.
-        Its wrapper clips to the pill (left visible, its bloom showed as a
-        square band under it in light), so the pill's shadow is the wrapper's:
-        a box's own shadow is not cut by its overflow. A little more gain and
-        full strength than the defaults: the microphone is the browser's,
-        with echo cancellation and auto gain, quieter than the library's demo.
-        Reduced motion is the library's: no breathing, flow or hue drift, only
-        the level.
-      */}
-        <VoiceBeam
-          stream={voiceStream}
-          active={voiceStream !== null}
-          theme={resolvedTheme === 'light' ? 'light' : 'dark'}
-          borderRadius={PILL_RADIUS}
-          sensitivity={4.5}
-          strength={1}
-          className="rounded-[28px] shadow-[0_2px_6px_rgb(0_0_0/0.04),0_10px_28px_rgb(0_0_0/0.06)]"
+        <div
+          className={cn(
+            composerStyles.surface,
+            'bg-background z-1 flex flex-col gap-1.5'
+          )}
         >
-          <div className="border-border/60 focus-within:border-border/90 z-1 flex flex-col gap-1.5 rounded-[28px] border bg-transparent px-2.5 py-2 backdrop-blur-md transition-colors">
-            {quote !== null && (
-              <div
-                data-testid={TEST_IDS.composer.quote}
-                className="bg-muted/60 text-muted-foreground flex items-start gap-2 rounded-[20px] py-2 pr-1.5 pl-3 text-sm"
-              >
-                <HugeiconsIcon
-                  icon={ArrowTurnForwardIcon}
+          {quote !== null && (
+            <div
+              data-testid={TEST_IDS.composer.quote}
+              className="bg-muted/60 text-muted-foreground flex items-start gap-2 rounded-[20px] py-2 pr-1.5 pl-3 text-sm"
+            >
+              <HugeiconsIcon
+                icon={ArrowTurnForwardIcon}
 
-                  className="mt-0.5 size-4 shrink-0"
-                />
-                <p
-                  title={quote}
-                  className="line-clamp-2 min-w-0 flex-1 wrap-break-word whitespace-pre-wrap"
+                className="mt-0.5 size-4 shrink-0"
+              />
+              <p
+                title={quote}
+                className="line-clamp-2 min-w-0 flex-1 wrap-break-word whitespace-pre-wrap"
+              >
+                {quote}
+              </p>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="size-6 shrink-0 rounded-full [&_svg]:size-3.5"
+                aria-label={t('ask.remove')}
+                data-testid={TEST_IDS.composer.quoteRemove}
+                onClick={() => setQuote(null)}
+              >
+                <HugeiconsIcon icon={Cancel01Icon} />
+              </Button>
+            </div>
+          )}
+          <FilePreview />
+          {mcpMentions.length > 0 && (
+            <div className="flex flex-wrap gap-1 px-1 pb-1">
+              {mcpMentions.map((mention) => (
+                <button
+                  type="button"
+                  key={mention.id}
+                  data-testid={TEST_IDS.composer.mcpMention}
+                  aria-label={t('philharmonic:controls.removeMention', {
+                    name: mention.name
+                  })}
+                  onClick={() =>
+                    setMcpMentions((previous) =>
+                      previous.filter((item) => item.id !== mention.id)
+                    )
+                  }
+                  className="bg-primary/10 text-primary-ink rounded-full px-2.5 py-1 text-xs"
                 >
-                  {quote}
-                </p>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="size-6 shrink-0 rounded-full [&_svg]:size-3.5"
-                  aria-label={t('ask.remove')}
-                  data-testid={TEST_IDS.composer.quoteRemove}
-                  onClick={() => setQuote(null)}
-                >
-                  <HugeiconsIcon icon={Cancel01Icon} />
-                </Button>
-              </div>
-            )}
-            <FilePreview />
-            {mcpMentions.length > 0 && (
-              <div className="flex flex-wrap gap-1 px-1 pb-1">
-                {mcpMentions.map((mention) => (
-                  <button
-                    type="button"
-                    key={mention.id}
-                    data-testid={TEST_IDS.composer.mcpMention}
-                    aria-label={t('philharmonic:controls.removeMention', {
-                      name: mention.name
-                    })}
-                    onClick={() =>
-                      setMcpMentions((previous) =>
-                        previous.filter((item) => item.id !== mention.id)
-                      )
-                    }
-                    className="bg-primary/10 text-primary-ink rounded-full px-2.5 py-1 text-xs"
-                  >
-                    @{mention.name} <span aria-hidden>×</span>
-                  </button>
-                ))}
-              </div>
-            )}
-            <ActiveToolPills allowDeepResearch={mode !== 'draft'} />
-            {/*
+                  @{mention.name} <span aria-hidden>×</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <ActiveToolPills allowDeepResearch={mode !== 'draft'} />
+          {/*
           Two named rows: the field alone on the first, `+`, the middle and
           the round button on the second. Compact, the field takes the middle
           and the first row, empty, is no height; expanded, it takes the first
           row and the middle is left to the buttons' spacing. The same three
           children either way, so the field keeps its focus across the change.
         */}
-            <div
-              ref={rowRef}
-              data-expanded={expanded || undefined}
-              className="grid grid-cols-[auto_1fr_auto] items-end gap-x-1 [grid-template-areas:'field_field_field'_'leading_middle_trailing']"
-            >
-              <div ref={leadingRef} className="flex [grid-area:leading]">
-                <ComposerToolsButton
-                  allowDeepResearch={mode !== 'draft'}
-                  imagesOnly={mode === 'draft'}
-                />
-              </div>
-              {/*
+          <div
+            ref={rowRef}
+            data-expanded={expanded || undefined}
+            className="grid grid-cols-[auto_1fr_auto] items-end gap-x-1 [grid-template-areas:'field_field_field'_'leading_middle_trailing']"
+          >
+            <div ref={leadingRef} className="flex [grid-area:leading]">
+              <ComposerToolsButton
+                allowDeepResearch={mode !== 'draft'}
+                imagesOnly={mode === 'draft'}
+              />
+            </div>
+            {/*
             Match the chat body on a 24px line, so one line is the 32px row.
             Override the base Textarea size on both sides of its md breakpoint.
           */}
-              <Textarea
-                ref={textareaRef}
-                data-testid={TEST_IDS.composer.textarea}
-                placeholder={
-                  voiceStream === null
-                    ? (placeholder ?? t('composer.placeholder'))
-                    : t('composer.listening')
-                }
-                value={input}
-                {...(mode === 'chat' ? activeMenu.inputProps : {})}
-                onSelect={(event) =>
-                  setCaret(event.currentTarget.selectionStart)
-                }
-                onChange={handleInput}
-                className={cn(
-                  'text-chat max-h-[45dvh] min-h-8 w-full min-w-0 resize-none rounded-none border-none bg-transparent! px-1 py-1 leading-6 shadow-none focus-visible:ring-0 md:text-chat',
-                  expanded ? 'mb-1 [grid-area:field]' : '[grid-area:middle]'
-                )}
-                rows={1}
-                autoFocus
-                onKeyDown={(event) => {
-                  if (isTypingRef.current || event.nativeEvent.isComposing)
+            <Textarea
+              ref={textareaRef}
+              data-testid={TEST_IDS.composer.textarea}
+              placeholder={
+                voiceStream === null
+                  ? (placeholder ?? t('composer.placeholder'))
+                  : t('composer.listening')
+              }
+              value={input}
+              {...(mode === 'chat' ? activeMenu.inputProps : {})}
+              onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
+              onChange={handleInput}
+              className={cn(
+                composerStyles.field,
+                'max-h-[45dvh]',
+                expanded ? 'mb-1 [grid-area:field]' : '[grid-area:middle]'
+              )}
+              rows={1}
+              autoFocus
+              onKeyDown={(event) => {
+                if (isTypingRef.current || event.nativeEvent.isComposing) return
+                if (activeMenu.onKeyDown(event)) return
+                if (event.key === 'Enter' && !event.shiftKey) {
+                  event.preventDefault()
+
+                  if (isTypingRef.current) {
                     return
-                  if (activeMenu.onKeyDown(event)) return
-                  if (event.key === 'Enter' && !event.shiftKey) {
-                    event.preventDefault()
-
-                    if (isTypingRef.current) {
-                      return
-                    }
-
-                    if (status === 'streaming') {
-                      toast.add({
-                        type: 'warning',
-                        title: t('composer.pleaseWaitTitle'),
-                        description: t('composer.pleaseWaitDescription')
-                      })
-                    } else {
-                      submitForm()
-                    }
                   }
-                }}
-                onCompositionStart={() => {
-                  isTypingRef.current = true
-                }}
-                onCompositionEnd={() => {
-                  isTypingRef.current = false
-                }}
-                onPaste={handlePaste}
+
+                  if (status === 'streaming') {
+                    toast.add({
+                      type: 'warning',
+                      title: t('composer.pleaseWaitTitle'),
+                      description: t('composer.pleaseWaitDescription')
+                    })
+                  } else {
+                    submitForm()
+                  }
+                }
+              }}
+              onCompositionStart={() => {
+                isTypingRef.current = true
+              }}
+              onCompositionEnd={() => {
+                isTypingRef.current = false
+              }}
+              onPaste={handlePaste}
+            />
+            <div
+              ref={trailingRef}
+              className="flex justify-end [grid-area:trailing]"
+            >
+              <ComposerTurnButton
+                status={status}
+                input={input}
+                setInput={setInput}
+                stop={stop}
+                submit={submitForm}
+                hasAttachments={Boolean(attachments?.length)}
+                preparingAttachments={preparingAttachments}
+                onRecordingStream={setVoiceStream}
               />
-              <div
-                ref={trailingRef}
-                className="flex justify-end [grid-area:trailing]"
-              >
-                <ComposerTurnButton
-                  status={status}
-                  input={input}
-                  setInput={setInput}
-                  stop={stop}
-                  submit={submitForm}
-                  hasAttachments={Boolean(attachments?.length)}
-                  preparingAttachments={preparingAttachments}
-                  onRecordingStream={setVoiceStream}
-                />
-              </div>
             </div>
           </div>
-        </VoiceBeam>
-      </BorderBeam>
+        </div>
+      </VoiceBeam>
     </div>
   )
 }

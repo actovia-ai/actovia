@@ -5,6 +5,35 @@ import { TEST_IDS } from '../../packages/shared/src/constants/test-ids'
 import { electronTest as test, expect } from '../fixtures/electron'
 
 test.describe('Sidebar', () => {
+  test('only the Mac desktop sidebar exposes the native window material', async ({
+    mainWindow
+  }) => {
+    const sidebar = mainWindow.locator('#chat-sidebar [data-slot="sidebar"]')
+    const transparent = 'rgba(0, 0, 0, 0)'
+    await expect(sidebar).toBeVisible()
+    const reduce = await mainWindow.evaluate(
+      () => matchMedia('(prefers-reduced-transparency: reduce)').matches
+    )
+    const alpha = await sidebar.evaluate((element) => {
+      const ctx = document.createElement('canvas').getContext('2d')!
+      ctx.fillStyle = getComputedStyle(element).backgroundColor
+      ctx.fillRect(0, 0, 1, 1)
+      return ctx.getImageData(0, 0, 1, 1).data[3] / 255
+    })
+    if (process.platform === 'darwin' && !reduce) {
+      expect(alpha).toBeCloseTo(0.8)
+      await expect(mainWindow.locator('body')).toHaveCSS(
+        'background-color',
+        transparent
+      )
+    } else {
+      expect(alpha).toBe(1)
+    }
+    await expect(
+      mainWindow.locator('#chat-content [data-slot="sidebar-inset"]')
+    ).not.toHaveCSS('background-color', transparent)
+  })
+
   test('the macOS drag region follows the toolbar and leaves its controls interactive', async ({
     mainWindow
   }) => {
@@ -140,7 +169,7 @@ test.describe('Sidebar', () => {
       .toContain('settings')
   })
 
-  test('account menu opens Actovia everywhere, which pairs an iPhone', async ({
+  test('account menu opens Actovia everywhere, which pairs a phone', async ({
     mainWindow
   }) => {
     const account = mainWindow.getByTestId(TEST_IDS.chatLayout.account)
@@ -180,7 +209,7 @@ test.describe('Sidebar', () => {
       animations: 'disabled'
     })
 
-    await mainWindow.getByTestId(TEST_IDS.chatLayout.appsPairIphone).click()
+    await mainWindow.getByTestId(TEST_IDS.chatLayout.appsPairPhone).click()
     await expect(dialog).toBeHidden()
     await expect
       .poll(() => mainWindow.evaluate(() => window.location.hash), {

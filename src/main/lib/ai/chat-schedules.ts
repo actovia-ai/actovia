@@ -4,6 +4,7 @@ import { z } from 'zod'
 import {
   createTask,
   getTaskById,
+  restoreChatScheduledTask,
   updateChatScheduledTask
 } from '../db/philharmonic-queries'
 import { getChatById } from '../db/queries'
@@ -14,6 +15,7 @@ export const chatScheduleSchema = z
     title: z.string().trim().min(1).max(500),
     description: z.string().trim().min(1).max(20_000),
     cronExpression: z.string().nullable(),
+    endsAt: z.string().datetime({ offset: true }).nullish(),
     runAt: z.string().datetime({ offset: true }).nullable()
   })
   .refine((d) => Boolean(d.cronExpression) !== Boolean(d.runAt), {
@@ -71,10 +73,25 @@ export async function saveChatSchedule(
     )
       throw new Error('This task cannot be edited in its current state')
   }
+  const { endsAt, ...schedule } = data
+  const savedEnd = existing?.input?.endsAt
+  const deadline =
+    endsAt === undefined && data.cronExpression && typeof savedEnd === 'string'
+      ? savedEnd
+      : endsAt
+  if (
+    deadline &&
+    (!data.cronExpression || !(Date.parse(deadline) > Date.now()))
+  )
+    throw new Error('Choose a future deadline for a recurring task')
   const values = {
-    ...data,
+    ...schedule,
     runAt: data.runAt ? new Date(data.runAt) : null,
-    input: { kind: 'chat-schedule', chatId },
+    input: {
+      kind: 'chat-schedule',
+      chatId,
+      ...(deadline ? { endsAt: new Date(deadline).toISOString() } : {})
+    },
     status: 'pending' as const,
     lastRunStatus: null
   }
@@ -117,5 +134,28 @@ export async function deleteChatSchedule(
   if (!row) throw new Error('Task changed while deleting; refresh and retry')
   const { unscheduleTask } = await import('./philharmonic/scheduler')
   unscheduleTask(id)
+  return row
+}
+
+export async function restoreChatSchedule(id: string) {
+  const task = await requireChatSchedule(id)
+  const owner = chatScheduleOwner(task)!
+  if (task.status !== 'cancelled')
+    throw new Error('Only cancelled tasks can be restored')
+  if (!(await getChatById({ id: owner })))
+    throw new Error('The original Chat no longer exists')
+  if (task.cronExpression) {
+    if (!cron.validate(task.cronExpression))
+      throw new Error('Invalid cron expression')
+    const endsAt = task.input?.endsAt
+    if (typeof endsAt === 'string' && Date.parse(endsAt) <= Date.now())
+      throw new Error('This recurring schedule has expired')
+  } else if (!task.runAt || task.runAt.getTime() <= Date.now()) {
+    throw new Error('The scheduled time has passed')
+  }
+  const row = await restoreChatScheduledTask(id, owner)
+  if (!row) throw new Error('Task changed while restoring; refresh and retry')
+  const { scheduleTask } = await import('./philharmonic/scheduler')
+  if (row.cronExpression) scheduleTask(row.id, row.cronExpression)
   return row
 }

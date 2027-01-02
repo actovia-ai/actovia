@@ -59,12 +59,13 @@ const replyTo = (id) => {
 
 async function playTurn() {
   const turn = turns[played++] ?? []
-  const mine = played
   playing = true
   const turnId = turn[0]?.params?.turn?.id ?? `turn-${played}`
   for (const m of turn) {
     if (interrupted) break
     out(m)
+    // Release this turn before the client can start and interrupt the next one.
+    if (m.method === 'turn/completed') break
     if (m.method === 'turn/started' && process.env.FAKE_CODEX_EXTRA_NOTIFY)
       out(JSON.parse(process.env.FAKE_CODEX_EXTRA_NOTIFY))
     if (m.method === 'turn/started' && process.env.FAKE_CODEX_EXTRA_REQUEST) {
@@ -85,8 +86,7 @@ async function playTurn() {
     })
     interrupted = false
   }
-  // A turn started right after this one ended is still playing.
-  if (played === mine) playing = false
+  playing = false
 }
 
 const isPlaying = () => playing

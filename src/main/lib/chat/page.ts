@@ -7,7 +7,8 @@ import type {
   ChatPageRow,
   ChatPageSource
 } from '@actovia/shared/types/chat-page'
-import { and, eq } from 'drizzle-orm'
+import { orderMessagesByRun } from '@actovia/shared/utils/run-order'
+import { and, asc, eq, inArray } from 'drizzle-orm'
 
 import { db } from '../db/db'
 import { getMessagesByChatId } from '../db/queries'
@@ -32,6 +33,8 @@ export interface PageQuery {
   before?: string
   /** A run id: the page reaches back at least to its group (the outline). */
   through?: string
+  /** The client already holds the chat-wide outline and source index. */
+  metadata?: 'omit'
 }
 
 const QUESTION_CHARS = 200
@@ -187,7 +190,9 @@ function compactSource(s: ChatSource): ChatPageSource {
 }
 
 /** Runs grouped as they are drawn: a regenerate group is one unit. */
-function unitsOf(rows: DBMessage[]): { key: string; runIds: string[] }[] {
+type RunRow = Pick<DBMessage, 'id' | 'runId' | 'role' | 'alternateOf'>
+
+function unitsOf(rows: RunRow[]): { key: string; runIds: string[] }[] {
   const units: { key: string; runIds: string[] }[] = []
   const byKey = new Map<string, { key: string; runIds: string[] }>()
   const seen = new Set<string>()
@@ -216,15 +221,7 @@ function notFound(): NotFoundError {
   )
 }
 
-export async function loadChatPage(
-  chatId: string,
-  query: PageQuery
-): Promise<ChatPage> {
-  const [rows, sources] = await Promise.all([
-    getMessagesByChatId({ id: chatId }),
-    listChatSources(chatId)
-  ])
-  const units = unitsOf(rows)
+function pageWindow(units: ReturnType<typeof unitsOf>, query: PageQuery) {
   const unitOf = (runId: string) => {
     const i = units.findIndex((u) => u.runIds.includes(runId))
     if (i < 0) throw notFound()
@@ -240,10 +237,57 @@ export async function loadChatPage(
   }
   if (query.through) start = Math.min(start, unitOf(query.through))
 
-  const included = new Set(units.slice(start, end).flatMap((u) => u.runIds))
+  return {
+    runIds: units.slice(start, end).flatMap((u) => u.runIds),
+    hasOlder: start > 0,
+    olderCursor: start > 0 ? units[start].runIds[0] : null
+  }
+}
+
+export async function loadChatPage(
+  chatId: string,
+  query: PageQuery
+): Promise<ChatPage> {
+  if (query.metadata === 'omit') {
+    // Keep the same run ordering (including orphans and alternate answers)
+    // without reading every image, tool payload and source on each scroll.
+    const index = await db
+      .select({
+        id: message.id,
+        runId: message.runId,
+        role: message.role,
+        alternateOf: message.alternateOf
+      })
+      .from(message)
+      .where(eq(message.chatId, chatId))
+      .orderBy(asc(message.createdAt))
+    const { runIds, ...cursor } = pageWindow(
+      unitsOf(orderMessagesByRun(index)),
+      query
+    )
+    const rows = await db
+      .select()
+      .from(message)
+      .where(and(eq(message.chatId, chatId), inArray(message.runId, runIds)))
+      .orderBy(asc(message.createdAt))
+    return {
+      ...cursor,
+      messages: orderMessagesByRun(rows).map((r) => limitRow(compactRow(r))),
+      sources: [],
+      questions: []
+    }
+  }
+  const [rows, sources] = await Promise.all([
+    getMessagesByChatId({ id: chatId }),
+    listChatSources(chatId)
+  ])
+  const units = unitsOf(rows)
+  const { runIds, ...cursor } = pageWindow(units, query)
+  const included = new Set(runIds)
+  const byId = new Map(rows.map((row) => [row.id, row]))
   const questions: ChatPageQuestion[] = []
   for (const unit of units) {
-    const head = rows.find((r) => r.id === unit.runIds[0])
+    const head = byId.get(unit.runIds[0])
     if (!head || head.role !== 'user') continue
     questions.push({
       runId: head.id,
@@ -252,14 +296,12 @@ export async function loadChatPage(
     })
   }
 
-  const hasOlder = start > 0
   return {
     messages: rows
       .filter((r) => included.has(r.runId))
       .map((r) => limitRow(compactRow(r))),
     sources: sources.map((s) => compactSource(s)),
     questions,
-    hasOlder,
-    olderCursor: hasOlder ? units[start].runIds[0] : null
+    ...cursor
   }
 }

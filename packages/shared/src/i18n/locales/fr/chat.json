@@ -63,6 +63,13 @@
   "toolFailedToast": {
     "title": "Échec de l'outil : {{tool}}"
   },
+  "interactiveUi": {
+    "fallback": {
+      "unavailable": "Carte interactive indisponible",
+      "showCode": "Afficher le code",
+      "hideCode": "Masquer le code"
+    }
+  },
   "messageAction": {
     "copy": "Copier",
     "regenerate": "Régénérer",
@@ -278,7 +285,8 @@
       "free": "Espace libre",
       "estimated": "Estimé",
       "asOf": "Au {{time}}.",
-      "compactsAt": "Compacté quand les messages atteignent {{percent}} %.",
+      "compaction": "Compression",
+      "compactsAt": "Après chaque tour, compression si les messages et les résumés dépassent {{percent}} % de la fenêtre.",
       "compactionOff": "La compaction est désactivée.",
       "empty": "Envoyez un message pour voir ce qui remplit le contexte de cette conversation."
     },
@@ -292,6 +300,7 @@
       "favoriteAction": "Ajouter aux favoris",
       "unfavorite": "Retirer des favoris",
       "favoritesGroup": "Favoris",
+      "hasScheduledTask": "A des tâches planifiées",
       "chats": "Conversations",
       "more": "Plus",
       "rename": "Renommer",
@@ -559,21 +568,22 @@
   },
   "apps": {
     "title": "Actovia partout",
-    "description": "Ce Mac est le centre. Accédez-y depuis votre téléphone ou votre terminal — vos discussions, clés et souvenirs restent ici.",
+    "description": "Connectez-vous depuis votre téléphone ou le terminal. Vos discussions, clés et souvenirs restent sur cet ordinateur.",
     "learnMore": "En savoir plus",
-    "iphone": {
-      "title": "Actovia pour iPhone",
-      "body": "Discutez et pilotez vos Groupes depuis votre téléphone, chez vous ou ailleurs. Il s'associe à ce Mac par QR code.",
-      "pair": "Associer un iPhone",
-      "download": "Obtenir l’app iOS"
+    "mobile": {
+      "title": "Actovia pour iPhone et Android",
+      "body": "Associez votre téléphone par code QR pour poursuivre vos discussions et gérer vos groupes.",
+      "pair": "Associer un téléphone",
+      "download": "Obtenir l’app iOS",
+      "apk": "Android APK"
     },
     "health": {
       "title": "Santé",
-      "body": "Dans l'app iPhone, posez des questions sur votre sommeil, votre activité et votre cœur depuis Apple Santé. Les chiffres du jour accompagnent la question ; rien d'autre ne quitte le téléphone."
+      "body": "Sur iPhone, posez des questions sur votre sommeil, votre activité et votre cœur. Seules les données utiles d’Apple Santé sont partagées."
     },
     "cli": {
       "title": "Actovia CLI",
-      "body": "Installez des skills, associez des appareils, verrouillez ou redémarrez l'app — depuis votre terminal."
+      "body": "Installez des compétences, jumelez des appareils et gérez Actovia depuis le terminal."
     }
   }
 }

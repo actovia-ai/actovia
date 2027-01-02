@@ -22,7 +22,9 @@ export interface SseWriter {
 }
 
 export function createSseWriter(
-  controller: ReadableStreamDefaultController<Uint8Array>
+  controller:
+    | ReadableStreamDefaultController<Uint8Array>
+    | { publish(event: ChatSseEvent): void; close(): void }
 ): SseWriter {
   const encoder = new TextEncoder()
   const ui = createInteractiveUISnapshots()
@@ -44,6 +46,7 @@ export function createSseWriter(
       // prevent delivery of the underlying assistant text.
     }
     try {
+      if ('publish' in controller) return controller.publish(event)
       controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`))
     } catch {
       // The client hung up (Stop, a closed window): the stream is cancelled

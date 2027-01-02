@@ -24,7 +24,7 @@ import type {
 import { isChatFilePart } from '@actovia/shared/types/chat'
 import { runAttemptInfos, runsForContext } from '@actovia/shared/utils/attempts'
 import type { Message } from '@earendil-works/pi-ai'
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import { z } from 'zod'
 
 import { mcpDirectory } from '../../ai/calling-tools/mcp-toolbox'
@@ -69,7 +69,7 @@ import {
 } from '../../chat/attempts'
 import { settingsForChat } from '../../chat/chat-model'
 import { measureContext } from '../../chat/context-snapshot'
-import { loadChatHistory } from '../../chat/history'
+import { loadChatHistory, loadChatRun } from '../../chat/history'
 import { loadChatPage, loadChatRow } from '../../chat/page'
 import { highestSourceRank } from '../../chat/sources'
 import type { MemoryRow } from '../../db/memory-queries'
@@ -85,6 +85,7 @@ import {
   updateChat,
   updateChatTitleById
 } from '../../db/queries'
+import { pushEvent } from '../../lan/push-events'
 import { logger } from '../../logger'
 import { stackFramesOf } from '../../logger/record'
 import { bindTraceAttributes } from '../../logger/trace-context'
@@ -94,10 +95,11 @@ import {
   approvalDecisionSchema,
   chatPageQuerySchema,
   chooseAttemptSchema,
+  type PostRequestBody,
   postRequestBodySchema,
   updateChatSchema
 } from '../schemas/chat'
-import { Variables } from '../types'
+import { listenerOf, type Variables } from '../types'
 import {
   deletionSuccessResponse,
   getRequiredParam,
@@ -108,7 +110,8 @@ import {
 } from '../utils'
 import { toFriendlyChatError } from './chat-errors'
 import { stripId, toDbRow, withRunId } from './chat-persistence'
-import { createSseWriter } from './chat-sse'
+import { ChatRun } from './chat-runs'
+import { createSseWriter, type SseWriter } from './chat-sse'
 
 const chat = new Hono<{ Variables: Variables }>()
 
@@ -203,7 +206,9 @@ chat.get('/:id/page', async (c) => {
     c.req.query(),
     'Invalid page query'
   )
-  return successResponse(c, await loadChatPage(id, query))
+  const activeRunId = !query.before && ChatRun.get(id)?.id
+  const page = await loadChatPage(id, query)
+  return successResponse(c, activeRunId ? { ...page, activeRunId } : page)
 })
 
 /** One row whole — what a page's `truncated` row stands for. */
@@ -257,7 +262,78 @@ chat.get('/:id', async (c) => {
   return successResponse(c, messages)
 })
 
+const runAddress = z.object({ id: z.uuid(), runId: z.uuid() })
+
+// A read can only subscribe or fetch a stored answer. It never starts provider work.
+chat.get('/:id/runs/:runId', async (c) => {
+  const { id, runId } = validateSchema(runAddress, c.req.param(), 'Invalid run')
+  const run = ChatRun.get(id)
+  if (run?.id === runId) return run.subscribe(c.req.raw.signal)
+  const messages = await loadChatRun(id, runId)
+  if (!messages.some((m) => m.role === 'assistant')) return c.notFound()
+  const attempts = await getChatAttempts(id)
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const sse = createSseWriter(controller)
+      sse.send({ type: 'done', messages, attempts })
+      sse.close()
+    }
+  })
+  return new Response(stream, {
+    headers: {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-store'
+    }
+  })
+})
+
+chat.post('/stop', async (c) => {
+  const { id, runId } = validateSchema(
+    runAddress,
+    await c.req.json(),
+    'Invalid run'
+  )
+  const run = ChatRun.get(id)
+  if (run?.id !== runId) return c.notFound()
+  run.controller.abort()
+  return c.json({ success: true })
+})
+
 chat.post('/', async (c) => {
+  const body = validateSchema(
+    postRequestBodySchema,
+    await c.req.json(),
+    'Invalid request body'
+  )
+  const { id, message } = body
+  // Older clients still express Stop by closing the connection. The scheduler
+  // has its own lifetime and cancellation signal.
+  const managed =
+    body.serverRun && body.protocol === 2 && message && !c.get('scheduled')
+  const current = ChatRun.get(id)
+  if (current) {
+    if (managed && message.id === current.id)
+      return current.subscribe(c.req.raw.signal)
+    return c.json(
+      { message: 'This chat already has a reply in progress.' },
+      409
+    )
+  }
+  const run = managed ? ChatRun.begin(id, message.id) : undefined
+  try {
+    return await startChat(c, body, run)
+  } catch (error) {
+    run?.close()
+    throw error
+  }
+})
+
+async function startChat(
+  c: Context<{ Variables: Variables }>,
+  body: PostRequestBody,
+  run?: ChatRun
+) {
+  const signal = run?.controller.signal ?? c.req.raw.signal
   const requestStarted = performance.now()
   const {
     id,
@@ -277,11 +353,7 @@ chat.post('/', async (c) => {
     interactiveUIFunctions,
     interactiveUIIllustrations,
     followUps
-  } = validateSchema(
-    postRequestBodySchema,
-    await c.req.json(),
-    'Invalid request body'
-  )
+  } = body
   bindTraceAttributes({ chatId: id })
   // The chat answers with its own model (`chat.provider` / `chat.model`);
   // one older than those columns, or a new one, with the default.
@@ -323,8 +395,9 @@ chat.post('/', async (c) => {
     prompt.content,
     files ?? [],
     setting,
-    c.req.raw.signal
+    signal
   )
+  signal.throwIfAborted()
   // Resolved to the group's first run (404 before anything is written).
   const regenerateOf = requestedGroup
     ? await resolveRegenerateGroup(id, requestedGroup)
@@ -611,209 +684,244 @@ chat.post('/', async (c) => {
 
   // The run streams as SSE: every kernel event maps onto one wire event
   // (shapes unchanged; every message carries `runId`).
-  const stream = new ReadableStream({
-    async start(controller) {
-      const sse = createSseWriter(controller)
-      // Sent once, before any kernel event, and only when the read filter
-      // actually selected something — a chat with memory off or nothing
-      // relevant sends no event at all.
-      if (memoryRows.length > 0) {
-        sse.send({
-          type: 'memories_used',
-          runId: userMessage.id,
-          memories: memoryRows.map(({ id, key, section }) => ({
-            id,
-            key,
-            section
-          }))
-        })
-      }
-      try {
-        let firstTextLogged = false
-        const events = runAgent({
-          chatId: id,
-          // The kernel's copy carries this run's memory; the row saved and the
-          // history echoed in `done` are the question alone.
-          userMessage: promptWithMemory,
-          systemPrompt: systemContent,
-          contextMessages,
-          tools,
-          model,
-          apiKey,
-          reasoning: effectiveReasoning,
-          signal: c.req.raw.signal,
-          approvalTimeoutMs: c.get('scheduled') ? 0 : undefined,
-          disabledTools,
-          workspaceDir: getChatWorkspaceDir(id),
-          historyQuery: getTextFromMessage(userMessage),
-          historyReferences: memoryRows.flatMap((row) => row.references ?? [])
-        })
-        for await (const event of events) {
-          recorder.observe(event)
-          if (
-            !firstTextLogged &&
-            (event.type === 'message_update' || event.type === 'message_end') &&
-            event.message.content.some(
-              (part) => part.type === 'text' && part.text.trim()
-            )
-          ) {
-            firstTextLogged = true
-            logger.info('chat', 'First response text', {
-              runId: event.runId,
-              model: event.message.model,
-              durationMs: Math.round(performance.now() - requestStarted)
-            })
-          }
-          switch (event.type) {
-            case 'message_update':
-              // Coalesced, not sent per delta — see STREAM_FLUSH_INTERVAL_MS.
-              sse.queueUpdate(event.message)
-              break
-            case 'message_end':
-              // Providers can finalize parts (or supply the entire step) here.
-              // Publish that snapshot before any tool from the step appears.
-              sse.queueUpdate(event.message)
-              sse.flush()
-              break
-            case 'tool_start':
-              sse.send({
-                type: 'tool_call_start',
-                toolCallId: event.toolCallId,
-                toolName: event.toolName
-              })
-              break
-            case 'tool_update':
-              sse.send({ type: 'message_update', message: event.message })
-              break
-            case 'tool_end': {
-              sse.send({ type: 'message_update', message: event.message })
-              // A non-fatal tool notice (e.g. an expired API key that only
-              // degraded enrichment — the tool still succeeded), so the
-              // renderer can toast it. Tools opt in via `details.notice`.
-              const notice = noticeOf(event.message.details)
-              if (notice) {
-                sse.send({
-                  type: 'notice',
-                  level: notice.level === 'info' ? 'info' : 'warning',
-                  message: notice.message
-                })
-              }
-              sse.send({
-                type: 'tool_call_end',
-                toolCallId: event.message.toolCallId,
-                toolName: event.message.toolName,
-                isError: event.message.isError
-              })
-              break
-            }
-            case 'run_end':
-              if (
-                interactiveUICapability === MARKUP_UI_VERSION ||
-                interactiveUICapability === MEDIA_UI_VERSION ||
-                interactiveUICapability === ICON_UI_VERSION ||
-                interactiveUICapability === SERIES_UI_VERSION ||
-                interactiveUICapability === COMPOSE_UI_VERSION ||
-                interactiveUICapability === LAYERS_UI_VERSION ||
-                interactiveUICapability === DATA_UI_VERSION ||
-                interactiveUICapability === FUNCTIONS_UI_VERSION
-              ) {
-                const { valid, invalid } = countInteractiveUIOutput(
-                  event.messages
-                )
-                logger.info('chat', 'Interactive UI output', {
-                  runId: userMessage.id,
-                  intensity: interactiveUIIntensity,
-                  valid,
-                  invalid
-                })
-              }
-              if (titlePromise) {
-                const title = await titlePromise
-                sse.send({ type: 'title', title })
-                updateChatTitleById({ id, title }).catch((err) => {
-                  logger.error('chat', 'Failed to persist chat title', {
-                    chatId: id,
-                    error: err
-                  })
-                })
-              }
-              // Protocol 2: the run (its question as stored, then its
-              // answer) and every regenerate group's state, which the client
-              // merges. Otherwise the whole conversation, as before.
-              sse.send(
-                protocol === 2
-                  ? {
-                      type: 'done',
-                      messages: [userMessage, ...event.messages],
-                      attempts: await getChatAttempts(id)
-                    }
-                  : {
-                      type: 'done',
-                      messages: [...history, ...event.messages]
-                    }
-              )
-              break
-            case 'approval_required':
-              // The path or command only — never contents. The run waits;
-              // any client may answer (the window, or a paired phone).
-              sse.send({
-                type: 'approval_required',
-                runId: event.runId,
-                toolCallId: event.toolCallId,
-                toolName: event.toolName,
-                summary: event.summary,
-                ...(event.truncated
-                  ? { truncated: true, hiddenChars: event.hiddenChars }
-                  : {}),
-                expiresAt: event.expiresAt
-              })
-              break
-            case 'approval_resolved':
-              sse.send({
-                type: 'approval_resolved',
-                runId: event.runId,
-                toolCallId: event.toolCallId,
-                outcome: event.outcome
-              })
-              break
-            case 'error':
-              logger.error('chat', 'Chat stream error', { error: event.error })
-              sse.send({
-                type: 'error',
-                error: toFriendlyChatError(event.error)
-              })
-              break
-          }
-        }
-      } catch (err) {
-        const raw = err instanceof Error ? err.message : String(err)
-        // The Error itself: its stack is what says which line threw.
-        logger.error('chat', 'Chat stream error', { error: err })
-        sse.send({ type: 'error', error: toFriendlyChatError(raw) })
-      } finally {
-        // Runs however the run ended — done, a provider error midway, or Stop
-        // (the client hung up, and the next write threw): the steps that
-        // completed are saved. The stream stays open until the rows are
-        // written.
-        await recorder.persist().catch((error) => {
-          logger.error('chat', 'Failed to persist chat run', {
-            chatId: id,
-            errorName: error instanceof Error ? error.name : typeof error,
-            'exception.stacktrace': stackFramesOf(error)
-          })
-        })
-        sse.close()
-      }
+  const produce = async (sse: SseWriter) => {
+    let reply: { title?: string; body: string } | undefined
+    let chatTitle = existingChat?.title
+    // Sent once, before any kernel event, and only when the read filter
+    // actually selected something — a chat with memory off or nothing
+    // relevant sends no event at all.
+    if (memoryRows.length > 0) {
+      sse.send({
+        type: 'memories_used',
+        runId: userMessage.id,
+        memories: memoryRows.map(({ id, key, section }) => ({
+          id,
+          key,
+          section
+        }))
+      })
     }
+    try {
+      let firstTextLogged = false
+      const events = runAgent({
+        chatId: id,
+        // The kernel's copy carries this run's memory; the row saved and the
+        // history echoed in `done` are the question alone.
+        userMessage: promptWithMemory,
+        systemPrompt: systemContent,
+        contextMessages,
+        tools,
+        model,
+        apiKey,
+        reasoning: effectiveReasoning,
+        signal,
+        approvalTimeoutMs: c.get('scheduled') ? 0 : undefined,
+        disabledTools,
+        workspaceDir: getChatWorkspaceDir(id),
+        historyQuery: getTextFromMessage(userMessage),
+        historyReferences: memoryRows.flatMap((row) => row.references ?? [])
+      })
+      for await (const event of events) {
+        recorder.observe(event)
+        if (
+          !firstTextLogged &&
+          (event.type === 'message_update' || event.type === 'message_end') &&
+          event.message.content.some(
+            (part) => part.type === 'text' && part.text.trim()
+          )
+        ) {
+          firstTextLogged = true
+          logger.info('chat', 'First response text', {
+            runId: event.runId,
+            model: event.message.model,
+            durationMs: Math.round(performance.now() - requestStarted)
+          })
+        }
+        switch (event.type) {
+          case 'message_update':
+            // Coalesced, not sent per delta — see STREAM_FLUSH_INTERVAL_MS.
+            sse.queueUpdate(event.message)
+            break
+          case 'message_end':
+            // Providers can finalize parts (or supply the entire step) here.
+            // Publish that snapshot before any tool from the step appears.
+            sse.queueUpdate(event.message)
+            sse.flush()
+            break
+          case 'tool_start':
+            sse.send({
+              type: 'tool_call_start',
+              toolCallId: event.toolCallId,
+              toolName: event.toolName
+            })
+            break
+          case 'tool_update':
+            sse.send({ type: 'message_update', message: event.message })
+            break
+          case 'tool_end': {
+            sse.send({ type: 'message_update', message: event.message })
+            // A non-fatal tool notice (e.g. an expired API key that only
+            // degraded enrichment — the tool still succeeded), so the
+            // renderer can toast it. Tools opt in via `details.notice`.
+            const notice = noticeOf(event.message.details)
+            if (notice) {
+              sse.send({
+                type: 'notice',
+                level: notice.level === 'info' ? 'info' : 'warning',
+                message: notice.message
+              })
+            }
+            sse.send({
+              type: 'tool_call_end',
+              toolCallId: event.message.toolCallId,
+              toolName: event.message.toolName,
+              isError: event.message.isError
+            })
+            break
+          }
+          case 'run_end': {
+            if (
+              interactiveUICapability === MARKUP_UI_VERSION ||
+              interactiveUICapability === MEDIA_UI_VERSION ||
+              interactiveUICapability === ICON_UI_VERSION ||
+              interactiveUICapability === SERIES_UI_VERSION ||
+              interactiveUICapability === COMPOSE_UI_VERSION ||
+              interactiveUICapability === LAYERS_UI_VERSION ||
+              interactiveUICapability === DATA_UI_VERSION ||
+              interactiveUICapability === FUNCTIONS_UI_VERSION
+            ) {
+              const { valid, invalid } = countInteractiveUIOutput(
+                event.messages
+              )
+              logger.info('chat', 'Interactive UI output', {
+                runId: userMessage.id,
+                intensity: interactiveUIIntensity,
+                valid,
+                invalid
+              })
+            }
+            if (titlePromise) {
+              const title = await titlePromise
+              chatTitle = title
+              sse.send({ type: 'title', title })
+              updateChatTitleById({ id, title }).catch((err) => {
+                logger.error('chat', 'Failed to persist chat title', {
+                  chatId: id,
+                  error: err
+                })
+              })
+            }
+            const finalMessage = event.messages.at(-1)
+            if (
+              run &&
+              finalMessage?.role === 'assistant' &&
+              (finalMessage.stopReason === 'stop' ||
+                finalMessage.stopReason === 'length')
+            ) {
+              // Exclude reasoning, tool inputs and intermediate steps.
+              reply = {
+                title: chatTitle?.slice(0, 240),
+                body: finalMessage.content
+                  .flatMap((part) => (part.type === 'text' ? [part.text] : []))
+                  .join(' ')
+                  .slice(0, 640)
+              }
+            }
+            // Protocol 2: the run (its question as stored, then its
+            // answer) and every regenerate group's state, which the client
+            // merges. Otherwise the whole conversation, as before.
+            sse.send(
+              protocol === 2
+                ? {
+                    type: 'done',
+                    messages: [userMessage, ...event.messages],
+                    attempts: await getChatAttempts(id)
+                  }
+                : {
+                    type: 'done',
+                    messages: [...history, ...event.messages]
+                  }
+            )
+            break
+          }
+          case 'approval_required':
+            // The path or command only — never contents. The run waits;
+            // any client may answer (the window, or a paired phone).
+            sse.send({
+              type: 'approval_required',
+              runId: event.runId,
+              toolCallId: event.toolCallId,
+              toolName: event.toolName,
+              summary: event.summary,
+              ...(event.truncated
+                ? { truncated: true, hiddenChars: event.hiddenChars }
+                : {}),
+              expiresAt: event.expiresAt
+            })
+            break
+          case 'approval_resolved':
+            sse.send({
+              type: 'approval_resolved',
+              runId: event.runId,
+              toolCallId: event.toolCallId,
+              outcome: event.outcome
+            })
+            break
+          case 'error':
+            reply = undefined
+            logger.error('chat', 'Chat stream error', { error: event.error })
+            sse.send({
+              type: 'error',
+              error: toFriendlyChatError(event.error)
+            })
+            break
+        }
+      }
+    } catch (err) {
+      reply = undefined
+      const raw = err instanceof Error ? err.message : String(err)
+      // The Error itself: its stack is what says which line threw.
+      logger.error('chat', 'Chat stream error', { error: err })
+      sse.send({ type: 'error', error: toFriendlyChatError(raw) })
+    } finally {
+      // Persist completed steps on success, provider failure and explicit Stop.
+      await recorder.persist().catch((error) => {
+        reply = undefined
+        logger.error('chat', 'Failed to persist chat run', {
+          chatId: id,
+          errorName: error instanceof Error ? error.name : typeof error,
+          'exception.stacktrace': stackFramesOf(error)
+        })
+      })
+      // Connected phones and browsers are already receiving the reply. For the desktop
+      // the notification layer checks which chat is visible, even when its original socket died.
+      const notify =
+        run &&
+        !signal.aborted &&
+        (listenerOf(c) === 'loopback' || !run.hasReaders)
+      sse.close()
+      if (notify && reply) pushEvent('chat', { kind: 'chat', id, ...reply })
+    }
+  }
+  if (run) {
+    const response = run.subscribe(c.req.raw.signal)
+    run.publish({ type: 'message_update', message: userMessage })
+    void produce(createSseWriter(run)).catch((error) => {
+      run.close()
+      logger.error('chat', 'Chat run failed', { error })
+    })
+    return response
+  }
+  const stream = new ReadableStream<Uint8Array>({
+    start: (controller) => produce(createSseWriter(controller))
   })
-
   return new Response(stream, {
     headers: {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache'
     }
   })
-})
+}
 
 chat.get('/:id/linked-memories', async (c) => {
   const id = validateSchema(
@@ -830,6 +938,7 @@ chat.get('/:id/linked-memories', async (c) => {
 
 chat.delete('/:id', async (c) => {
   const id = getRequiredParam(c, 'id')
+  ChatRun.get(id)?.controller.abort()
   const deleteMemories = c.req.query('deleteMemories') === 'true'
 
   await handleDatabaseOperation(

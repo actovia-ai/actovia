@@ -50,11 +50,12 @@ export const chooseAttempt = (chatId: string, runId: string) =>
  */
 export const fetchChatPage = (
   chatId: string,
-  query: { before?: string; through?: string } = {}
+  query: { before?: string; through?: string; metadata?: 'omit' } = {}
 ) => {
   const params = new URLSearchParams()
   if (query.before) params.set('before', query.before)
   if (query.through) params.set('through', query.through)
+  if (query.metadata) params.set('metadata', query.metadata)
   const qs = params.size > 0 ? `?${params}` : ''
   return fetcher<ChatPage>(`/api/v1/chat/${chatId}/page${qs}`)
 }

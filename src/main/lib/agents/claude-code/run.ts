@@ -99,6 +99,9 @@ export function startClaudeCode(input: StartInput): AgentRun {
       return () => listeners.delete(listener)
     },
     send(text) {
+      // The shared scheduler owns the queue. A second prompt must not
+      // consume the result of a turn that is already in flight.
+      if (busy || !proc.alive) return false
       const ok = proc.write({
         type: 'user',
         message: { role: 'user', content: text }

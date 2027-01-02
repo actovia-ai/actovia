@@ -9,10 +9,11 @@ import {
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useSetAtom } from 'jotai'
-import { memo, useCallback, useMemo } from 'react'
+import { memo, useCallback, useMemo, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 
+import scheduleIcon from '@/assets/images/schedule.png'
 import {
   Collapsible,
   CollapsibleContent,
@@ -36,10 +37,13 @@ import {
   useSidebar
 } from '@/components/ui/sidebar'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
 import { toast } from '@/components/ui/toast'
 import { useChatHistory, useUpdateChat } from '@/hooks/use-chat-history'
 import { useClipboard } from '@/hooks/use-clipboard'
+import { useScheduledChatIds } from '@/hooks/use-scheduled-chat-ids'
 import { compactRelativeTime } from '@/lib/relative-time'
+import { isStreaming, subscribeToStreams } from '@/lib/stream-manager'
 import { cn } from '@/lib/utils'
 import { renamedChatTitleAtom, toBeDeletedChatAtom } from '@/stores/chat'
 import type { Chat } from '@/types/db'
@@ -62,14 +66,19 @@ export function NavHistorySkeleton() {
 export const NavItems = memo(function NavItems({
   chat,
   className,
+  hasScheduledTask,
   onToggleFavorite
 }: {
   chat: Chat
   className?: string
+  hasScheduledTask: boolean
   onToggleFavorite: (chat: Chat) => void
 }) {
   const { t } = useTranslation(['common', 'chat'])
   const { id } = useParams<{ id: string }>()
+  const running = useSyncExternalStore(subscribeToStreams, () =>
+    isStreaming(chat.id)
+  )
   const { isMobile } = useSidebar()
   const setRenamedChatTitle = useSetAtom(renamedChatTitleAtom)
   const setToBeDeletedChat = useSetAtom(toBeDeletedChatAtom)
@@ -89,6 +98,20 @@ export const NavItems = memo(function NavItems({
         isActive={chat.id === id}
         render={<Link to={`/chat/${chat.id}`} />}
       >
+        {hasScheduledTask && (
+          <>
+            <img
+              data-testid={TEST_IDS.chatLayout.scheduledChatIcon}
+              src={scheduleIcon}
+              alt=""
+              aria-hidden="true"
+              className="size-3.5 shrink-0 object-contain"
+            />
+            <span className="sr-only">
+              {t('chat:sidebar.history.hasScheduledTask')}
+            </span>
+          </>
+        )}
         {/* pr-3 on top of the button's pr-8: room for the age ("11mo")
             that sits over the row's right edge. */}
         <span className="min-w-0 flex-1 truncate pr-3">{chat.title}</span>
@@ -97,7 +120,14 @@ export const NavItems = memo(function NavItems({
           place on hover and while its menu is open (owner, 2026-10-08): the
           title keeps the width, and the right edge is never an empty band. */}
       <span className="text-muted-foreground pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-xs tabular-nums transition-opacity group-focus-within/menu-item:opacity-0 group-hover/menu-item:opacity-0 group-has-[[aria-expanded=true]]/menu-item:opacity-0">
-        {compactRelativeTime(new Date(chat.createdAt))}
+        {running && chat.id !== id ? (
+          <Spinner
+            aria-label={t('common:state.loading')}
+            className="mr-0.5 size-3.5 motion-reduce:animate-none"
+          />
+        ) : (
+          compactRelativeTime(new Date(chat.createdAt))
+        )}
       </span>
       <DropdownMenu>
         <DropdownMenuTrigger
@@ -178,6 +208,7 @@ export function NavHistories() {
   const { t } = useTranslation('chat')
   const { data: history, isLoading } = useChatHistory()
   const { mutate: updateChat } = useUpdateChat()
+  const scheduledChatIds = useScheduledChatIds(Boolean(history?.length))
   // `mutate` is stable, so the memoized rows do not re-render on this.
   const toggleFavorite = useCallback(
     (chat: Chat) => updateChat({ id: chat.id, favorite: !chat.favorite }),
@@ -233,11 +264,12 @@ export function NavHistories() {
               />
             </SidebarGroupLabel>
             <CollapsibleContent>
-              <SidebarMenu className="gap-0.5">
+              <SidebarMenu>
                 {favorite.map((chat) => (
                   <NavItems
                     chat={chat}
                     key={chat.id}
+                    hasScheduledTask={scheduledChatIds.has(chat.id)}
                     onToggleFavorite={toggleFavorite}
                   />
                 ))}
@@ -250,11 +282,12 @@ export function NavHistories() {
       {chats.length > 0 && (
         <SidebarGroup className="group-data-[collapsible=icon]:hidden">
           <SidebarGroupLabel>{t('sidebar.history.chats')}</SidebarGroupLabel>
-          <SidebarMenu className="gap-0.5">
+          <SidebarMenu>
             {chats.map((chat) => (
               <NavItems
                 chat={chat}
                 key={chat.id}
+                hasScheduledTask={scheduledChatIds.has(chat.id)}
                 onToggleFavorite={toggleFavorite}
               />
             ))}

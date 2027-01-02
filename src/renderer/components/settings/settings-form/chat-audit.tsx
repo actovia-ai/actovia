@@ -6,7 +6,7 @@ import {
   DownloadIcon,
   FolderOpenIcon,
   Loading03Icon,
-  RefreshIcon,
+  ReloadIcon,
   Alert02Icon,
   DatabaseIcon,
   PlayIcon
@@ -235,7 +235,7 @@ export function ChatAudit() {
                     className="animate-spin"
                   />
                 ) : snapshot ? (
-                  <HugeiconsIcon icon={RefreshIcon} />
+                  <HugeiconsIcon icon={ReloadIcon} />
                 ) : (
                   <HugeiconsIcon icon={DatabaseIcon} />
                 )}

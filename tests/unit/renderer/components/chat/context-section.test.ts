@@ -109,7 +109,8 @@ describe('<ContextView>', () => {
       expect(text).toContain(label)
     }
     expect(text).toContain('25% used')
-    expect(text).toContain('Compacts when messages reach 75%.')
+    expect(text).toContain('Compaction40K / 150K')
+    expect(text).toContain('messages and summaries exceed 75% of the window')
     expect(text).not.toContain('Estimated')
   })
 

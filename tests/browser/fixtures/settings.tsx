@@ -26,6 +26,7 @@ import { ConversationList } from '@/components/philharmonic/chat/conversation-li
 import { GroupEmojiPicker } from '@/components/philharmonic/chat/group-emoji-picker'
 import { GroupMessageBubble } from '@/components/philharmonic/chat/group-message-bubble'
 import { MonitorCharts } from '@/components/philharmonic/dashboard/monitor-charts'
+import { ScheduleTab } from '@/components/philharmonic/schedule/schedule-tab'
 import { SettingsForm } from '@/components/settings/settings-form'
 import { ComputerUse } from '@/components/settings/settings-form/computer-use'
 import { General } from '@/components/settings/settings-form/generals'
@@ -51,6 +52,7 @@ import {
   InlineIllustrationExample,
   InteractiveCompositionExample,
   InteractiveDataExample,
+  InteractiveUIInvalidExample,
   InteractiveUIExample,
   InteractiveIconsExample,
   SetOfMarkExample
@@ -159,7 +161,7 @@ function SearchAndAttachmentsExample() {
             'working-ody'
           )}
           onSelect={setActive}
-          onCreate={() => {}}
+          onCreate={() => setActive('new-group')}
           onDelete={() => {}}
           onRename={() => {}}
           onChangeIcon={async () => {}}
@@ -420,6 +422,15 @@ void i18nReady.then(() =>
             <BrowserRouter>
               <SettingsLayout />
             </BrowserRouter>
+          ) : new URLSearchParams(location.search).has('scheduled') ? (
+            <MemoryRouter>
+              <div className="h-screen">
+                <ScheduleTab
+                  conversations={[]}
+                  chats={[{ id: 'origin', title: 'Research' }]}
+                />
+              </div>
+            </MemoryRouter>
           ) : new URLSearchParams(location.search).has('apps-dialog') ? (
             <MemoryRouter>
               <AppsDialogExample />
@@ -442,6 +453,9 @@ void i18nReady.then(() =>
                   <ImageTranscriptExample />
                 ) : location.search.includes('reading') ? (
                   <ReadingExample />
+                ) : location.search.includes('interactive-ui-invalid') ||
+                  location.search.includes('interactive-ui-label-tone') ? (
+                  <InteractiveUIInvalidExample />
                 ) : location.search.includes('interactive-ui') ? (
                   <InteractiveUIExample />
                 ) : location.search.includes('interactive-icons') ? (

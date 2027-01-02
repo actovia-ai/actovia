@@ -1,7 +1,8 @@
 import { TEST_IDS } from '@actovia/shared/constants/test-ids'
 import {
+  ArrowTurnBackwardIcon,
   Loading03Icon,
-  Delete02Icon,
+  Archive02Icon,
   Edit02Icon
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
@@ -20,7 +21,9 @@ export function TaskCard({
   originExists = false,
   onEdit,
   onCancel,
-  cancelling
+  cancelling,
+  onRestore,
+  restoring
 }: {
   task: TaskData
   groupTitle: string
@@ -28,8 +31,10 @@ export function TaskCard({
   subtitle: string
   originExists?: boolean
   onEdit?: (task: TaskData) => void
-  onCancel: (id: string) => void
-  cancelling: boolean
+  onCancel?: (id: string) => void
+  cancelling?: boolean
+  onRestore?: (id: string) => void
+  restoring?: boolean
 }) {
   const { t } = useTranslation('philharmonic')
   const statusLabel: Record<TaskData['status'], string> = useMemo(
@@ -62,6 +67,7 @@ export function TaskCard({
     Boolean(chatId) && ['pending', 'failed'].includes(task.status)
   const cancellable =
     Boolean(chatId) && ['pending', 'failed', 'running'].includes(task.status)
+  const restorable = task.status === 'cancelled' && Boolean(chatId)
   return (
     <div
       data-testid={TEST_IDS.schedule.taskCard}
@@ -106,14 +112,19 @@ export function TaskCard({
           )}
           <span>{subtitle}</span>
         </div>
-        {chatId && !originExists && (
+        {editable && !originExists && (
           <p className="text-muted-foreground mt-1 text-xs">
             {t('schedule.manage.resumeInChat')}
           </p>
         )}
-        {!chatId && (
+        {!chatId && onCancel && (
           <p className="text-muted-foreground mt-1 text-xs">
             {t('schedule.manage.groupReadOnly')}
+          </p>
+        )}
+        {restorable && !originExists && (
+          <p className="text-muted-foreground mt-1 text-xs">
+            {t('schedule.manage.restoreOriginMissing')}
           </p>
         )}
         {task.description && (
@@ -135,7 +146,7 @@ export function TaskCard({
             <HugeiconsIcon icon={Edit02Icon} className="size-4" />
           </Button>
         )}
-        {cancellable && (
+        {cancellable && onCancel && (
           <Button
             data-testid={TEST_IDS.schedule.cancelButton}
             type="button"
@@ -155,9 +166,34 @@ export function TaskCard({
               />
             ) : (
               <HugeiconsIcon
-                icon={Delete02Icon}
+                icon={Archive02Icon}
 
                 className="h-3.5 w-3.5"
+              />
+            )}
+          </Button>
+        )}
+        {restorable && originExists && onRestore && (
+          <Button
+            data-testid={TEST_IDS.schedule.restoreButton}
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="text-muted-foreground h-7 w-7 shrink-0"
+            disabled={restoring}
+            onClick={() => onRestore(task.id)}
+            aria-label={t('schedule.manage.restore')}
+            title={t('schedule.manage.restore')}
+          >
+            {restoring ? (
+              <HugeiconsIcon
+                icon={Loading03Icon}
+                className="size-3.5 animate-spin"
+              />
+            ) : (
+              <HugeiconsIcon
+                icon={ArrowTurnBackwardIcon}
+                className="size-3.5"
               />
             )}
           </Button>

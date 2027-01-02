@@ -29,6 +29,7 @@ import { getSettings } from './lib/db/queries'
 import { setDevDockIcon } from './lib/dock-icon'
 import { initMainI18n } from './lib/i18n'
 import { setupIPC } from './lib/ipc'
+import { setupPushRelay } from './lib/lan/push-relay'
 import { IdleWatcher, setLockIdleWatcher } from './lib/lock/idle-watcher'
 import { readConfig as readLockConfig } from './lib/lock/lock-config'
 import { getLockManager } from './lib/lock/lock-manager'
@@ -211,6 +212,7 @@ app.on('ready', async () => {
   // Before the first window exists, so no webContents is ever unguarded.
   hardenRenderers(MAIN_WINDOW_VITE_DEV_SERVER_URL)
 
+  setupPushRelay()
   setupIPC()
   createWindow()
   // Launching Actovia while it is running lands here (the lock itself is taken

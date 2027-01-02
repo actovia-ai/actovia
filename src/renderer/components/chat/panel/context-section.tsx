@@ -41,7 +41,7 @@ export function ContextSection({ chatId }: { chatId: string }) {
 }
 
 /**
- * The share used, one stacked bar with LCM's mark on it, a row per part and
+ * The share used, one total usage bar, a row per part and
  * the free space, then how fresh it is and where compaction starts.
  */
 export function ContextView({
@@ -83,13 +83,6 @@ export function ContextView({
             ) : null
           )}
         </div>
-        {meter.compactPercent !== null && (
-          <span
-            className="bg-foreground/60 absolute inset-y-0 w-px"
-            style={{ left: `${meter.compactPercent}%` }}
-            aria-hidden
-          />
-        )}
       </div>
 
       <ul className="flex flex-col">
@@ -114,6 +107,31 @@ export function ContextView({
         )}
       </ul>
 
+      {meter.compactPercent !== null &&
+        meter.compactTokens !== null &&
+        snapshot.compactAt !== null && (
+          <div className="flex flex-col gap-2 text-xs tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-1 font-medium">
+              <span>{t('panel.context.compaction')}</span>
+              <span
+                title={`${format.number(meter.compactTokens)} / ${format.number(snapshot.compactAt)}`}
+              >
+                {tokens(meter.compactTokens)} / {tokens(snapshot.compactAt)}
+              </span>
+            </div>
+            <div
+              className="bg-muted h-1 overflow-hidden rounded-full"
+              aria-hidden
+            >
+              <div
+                className="bg-context-messages h-full rounded-full"
+                style={{
+                  width: `${Math.min(100, (100 * meter.compactTokens) / Math.max(1, snapshot.compactAt))}%`
+                }}
+              />
+            </div>
+          </div>
+        )}
       <p className="text-muted-foreground text-xs">
         {t('panel.context.asOf', {
           time: format.relativeTime(new Date(snapshot.takenAt))

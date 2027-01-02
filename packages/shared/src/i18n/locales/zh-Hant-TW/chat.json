@@ -59,6 +59,13 @@
   "toolFailedToast": {
     "title": "工具失敗：{{tool}}"
   },
+  "interactiveUi": {
+    "fallback": {
+      "unavailable": "暫時無法顯示這張互動卡片",
+      "showCode": "查看程式碼",
+      "hideCode": "收起程式碼"
+    }
+  },
   "messageAction": {
     "copy": "複製",
     "regenerate": "重新生成",
@@ -266,7 +273,8 @@
       "free": "剩餘空間",
       "estimated": "估算",
       "asOf": "截至 {{time}}。",
-      "compactsAt": "訊息達到 {{percent}}% 時壓縮。",
+      "compaction": "壓縮進度",
+      "compactsAt": "每輪結束後，訊息和摘要超過上下文視窗的 {{percent}}% 時壓縮。",
       "compactionOff": "壓縮已關閉。",
       "empty": "傳送一則訊息，看看這個對話的上下文由什麼組成。"
     },
@@ -280,6 +288,7 @@
       "favoriteAction": "加入最愛",
       "unfavorite": "取消最愛",
       "favoritesGroup": "最愛",
+      "hasScheduledTask": "有排程任務",
       "chats": "聊天",
       "more": "更多",
       "rename": "重新命名",
@@ -541,21 +550,22 @@
   },
   "apps": {
     "title": "隨處使用 Actovia",
-    "description": "這台 Mac 是中樞。從手機或終端機連上它——你的對話、金鑰和記憶都留在這裡。",
+    "description": "從手機或終端機連線到 Actovia。對話、金鑰和記憶都儲存在這台電腦上。",
     "learnMore": "了解更多",
-    "iphone": {
-      "title": "Actovia iPhone 版",
-      "body": "在家或在外，都能用手機聊天、調度你的群組。掃 QR Code 即可與這台 Mac 配對。",
-      "pair": "配對 iPhone",
-      "download": "下載 iOS App"
+    "mobile": {
+      "title": "Actovia 手機版",
+      "body": "掃描 QR 碼配對 iPhone 或 Android 手機，隨時繼續對話、管理群組。",
+      "pair": "配對手機",
+      "download": "下載 iOS App",
+      "apk": "Android APK"
     },
     "health": {
       "title": "健康",
-      "body": "在 iPhone App 裡，就 Apple 健康中的睡眠、活動和心臟數據提問。隨問題送出的只有當天的數據，其餘都不會離開手機。"
+      "body": "在 iPhone 上詢問睡眠、活動和心臟健康狀況。只會分享與問題相關的 Apple 健康資料。"
     },
     "cli": {
       "title": "Actovia CLI",
-      "body": "在終端機裡安裝技能、配對裝置、鎖定或重新啟動 App。"
+      "body": "在終端機安裝技能、配對裝置及管理 Actovia。"
     }
   }
 }

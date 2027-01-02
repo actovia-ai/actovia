@@ -166,13 +166,13 @@ let quickChatView: BrowserWindow | null = null
 // The find bar is a view of its own, not React inside the main page:
 // `webContents.findInPage` searches the page it is called on, so a bar
 // rendered there would match its own input and its own match counter.
-// The view is a strip just under the 48px header, sized to the bar plus room
+// The view is docked over the trailing toolbar, sized to the bar plus room
 // for its shadow; it is created on first use and then only shown/hidden, so
 // Cmd+F is instant and no renderer process is left behind per open.
-const SEARCH_BAR_WIDTH = 416
-const SEARCH_BAR_HEIGHT = 74
-const SEARCH_BAR_TOP = 44
-const SEARCH_BAR_RIGHT_GAP = 4
+const SEARCH_BAR_WIDTH = 376
+const SEARCH_BAR_HEIGHT = 68
+const SEARCH_BAR_TOP = 0
+const SEARCH_BAR_RIGHT_GAP = 0
 
 let searchBarOpen = false
 

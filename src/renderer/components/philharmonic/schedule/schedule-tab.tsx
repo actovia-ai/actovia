@@ -14,7 +14,8 @@ import { toast } from '@/components/ui/toast'
 import {
   cancelScheduledTask,
   getRecurringTasks,
-  getUpcomingTasks
+  getUpcomingTasks,
+  restoreScheduledTask
 } from '@/services/philharmonic-tasks'
 import { advancedToolsAtom, attachmentAtom } from '@/stores/chat'
 import {
@@ -24,6 +25,8 @@ import {
 } from '@/stores/input'
 import type { ConversationData, TaskData } from '@/stores/philharmonic'
 
+import { ArchiveConfirmationDialog } from './archive-confirmation-dialog'
+import { ArchivedList } from './archived-list'
 import { RecurringList } from './recurring-list'
 import { ScheduleEmptyState } from './schedule-empty-state'
 import { UpcomingList } from './upcoming-list'
@@ -58,6 +61,8 @@ export function ScheduleTab({
   const upcoming = upcomingQuery.data ?? []
   const recurring = recurringQuery.data ?? []
   const [cancellingId, setCancellingId] = useState<string | null>(null)
+  const [restoringId, setRestoringId] = useState<string | null>(null)
+  const [taskToArchive, setTaskToArchive] = useState<TaskData | null>(null)
 
   const conversationsById = useMemo(
     () =>
@@ -78,6 +83,7 @@ export function ScheduleTab({
           id: task.id,
           title: task.title,
           description: task.description,
+          endsAt: task.input?.endsAt,
           cronExpression: task.cronExpression,
           runAt: task.runAt
         })
@@ -87,7 +93,7 @@ export function ScheduleTab({
   }
 
   const handleCancel = useCallback(
-    async (id: string) => {
+    async (id: string): Promise<boolean> => {
       setCancellingId(id)
       try {
         await cancelScheduledTask(id)
@@ -99,14 +105,44 @@ export function ScheduleTab({
           )
         void queryClient.invalidateQueries({ queryKey: ['scheduled-tasks'] })
         toast.add({ type: 'success', title: t('schedule.toast.taskCancelled') })
+        return true
       } catch (err) {
         toast.add({
           type: 'error',
           title: t('schedule.toast.cancelTaskFailed'),
           description: err instanceof Error ? err.message : String(err)
         })
+        return false
       } finally {
         setCancellingId(null)
+      }
+    },
+    [t, queryClient]
+  )
+
+  const requestCancel = useCallback(
+    (id: string) => {
+      const task = [...upcoming, ...recurring].find((item) => item.id === id)
+      if (task) setTaskToArchive(task)
+    },
+    [upcoming, recurring]
+  )
+
+  const handleRestore = useCallback(
+    async (id: string) => {
+      setRestoringId(id)
+      try {
+        await restoreScheduledTask(id)
+        void queryClient.invalidateQueries({ queryKey: ['scheduled-tasks'] })
+        toast.add({ type: 'success', title: t('schedule.toast.taskRestored') })
+      } catch (err) {
+        toast.add({
+          type: 'error',
+          title: t('schedule.toast.restoreTaskFailed'),
+          description: err instanceof Error ? err.message : String(err)
+        })
+      } finally {
+        setRestoringId(null)
       }
     },
     [t, queryClient]
@@ -143,11 +179,13 @@ export function ScheduleTab({
             {t('common:action.retry')}
           </Button>
         </div>
-      ) : upcoming.length === 0 && recurring.length === 0 ? (
-        <ScheduleEmptyState />
       ) : (
         <Tabs
-          defaultValue={upcoming.length === 0 ? 'recurring' : 'upcoming'}
+          defaultValue={
+            upcoming.length === 0 && recurring.length > 0
+              ? 'recurring'
+              : 'upcoming'
+          }
           className="flex min-h-0 flex-1 flex-col"
         >
           <TabsList
@@ -160,13 +198,16 @@ export function ScheduleTab({
             <TabsTrigger value="recurring">
               {t('schedule.tab.recurringTrigger')}
             </TabsTrigger>
+            <TabsTrigger value="archived">
+              {t('schedule.tab.archivedTrigger')}
+            </TabsTrigger>
           </TabsList>
           <TabsContent value="upcoming" className="min-h-0 flex-1">
             <UpcomingList
               tasks={upcoming}
               conversationsById={conversationsById}
               cancellingId={cancellingId}
-              onCancel={handleCancel}
+              onCancel={requestCancel}
               onEdit={startChat}
               emptyState={<ScheduleEmptyState />}
             />
@@ -176,9 +217,16 @@ export function ScheduleTab({
               tasks={recurring}
               conversationsById={conversationsById}
               cancellingId={cancellingId}
-              onCancel={handleCancel}
+              onCancel={requestCancel}
               onEdit={startChat}
               emptyState={<ScheduleEmptyState />}
+            />
+          </TabsContent>
+          <TabsContent value="archived" className="min-h-0 flex-1">
+            <ArchivedList
+              conversationsById={conversationsById}
+              onRestore={handleRestore}
+              restoringId={restoringId}
             />
           </TabsContent>
         </Tabs>
@@ -204,6 +252,18 @@ export function ScheduleTab({
           }}
         />
       </div>
+      <ArchiveConfirmationDialog
+        open={taskToArchive !== null}
+        title={taskToArchive?.title}
+        archiving={cancellingId !== null}
+        onOpenChange={(open) => {
+          if (!open && !cancellingId) setTaskToArchive(null)
+        }}
+        onConfirm={async () => {
+          if (taskToArchive && (await handleCancel(taskToArchive.id)))
+            setTaskToArchive(null)
+        }}
+      />
     </div>
   )
 }

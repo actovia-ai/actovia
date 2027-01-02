@@ -74,7 +74,7 @@ export function NavFooter({
                 size="lg"
                 isActive={onSettings}
                 data-testid={TEST_IDS.chatLayout.account}
-                className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground"
+                className="navigation-type data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground"
               />
             }
           >
@@ -87,9 +87,9 @@ export function NavFooter({
                 {initial}
               </AvatarFallback>
             </Avatar>
-            <div className="text-ui grid flex-1 text-left leading-tight">
+            <div className="grid flex-1 text-left text-sm leading-tight">
               <span className="truncate font-medium">{nickname}</span>
-              <span className="truncate text-xs">
+              <span className="text-muted-foreground truncate text-xs">
                 {IS_WEB_CLIENT
                   ? t('settings:webAccess.remoteTerminal')
                   : t('state.runOnLocal')}
@@ -98,14 +98,14 @@ export function NavFooter({
             <HugeiconsIcon icon={UnfoldMoreIcon} className="ml-auto size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="min-w-56 rounded-lg"
+            className="navigation-type min-w-56 rounded-lg"
             side="right"
             align="end"
             sideOffset={4}
           >
             <DropdownMenuGroup>
               <DropdownMenuLabel className="p-0 font-normal">
-                <div className="text-ui flex items-center gap-2 px-1 py-1.5 text-left">
+                <div className="flex items-center gap-2 px-1 py-1.5 text-left">
                   <Avatar className="h-8 w-8">
                     <AvatarImage
                       src={settings?.userAvatar ?? undefined}
@@ -115,9 +115,9 @@ export function NavFooter({
                       {initial}
                     </AvatarFallback>
                   </Avatar>
-                  <div className="text-ui grid flex-1 text-left leading-tight">
+                  <div className="grid flex-1 text-left text-sm leading-tight">
                     <span className="truncate font-medium">{nickname}</span>
-                    <span className="truncate text-xs">
+                    <span className="text-muted-foreground truncate text-xs">
                       {IS_WEB_CLIENT
                         ? t('settings:webAccess.remoteTerminal')
                         : t('state.runOnLocal')}

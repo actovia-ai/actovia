@@ -1142,8 +1142,27 @@
     }
   },
   "devices": {
+    "push": {
+      "title": "通知",
+      "enabled": "允许推送通知",
+      "scheduled": "定时任务完成",
+      "chat": "离开的会话收到回复",
+      "philharmonic": "Philharmonic 完成或需要你处理",
+      "test": "测试通知",
+      "testHint": "先将手机上的 Actovia 切到后台，再发送测试通知。",
+      "send": "发送测试",
+      "result": {
+        "accepted": "推送服务已接受测试请求，请查看手机通知中心。",
+        "expired": "请在手机上的 Actovia 中关闭通知后重新开启。",
+        "rejected": "推送服务拒绝了通知，请检查中继配置。",
+        "unavailable": "无法确认测试结果，请稍后再试。"
+      },
+      "registered": "手机已注册",
+      "waiting": "在手机上打开 Actovia，前往「设置 → 通知」完成设置。",
+      "privacy": "Actovia 中继和对应平台的推送服务（Apple 或 Google）会处理设备令牌、事件类型、IP 地址和时间。通知预览由电脑加密，只有对应的手机能解密。"
+    },
     "heading": "已配对的设备",
-    "description": "与这台 Mac 配对的手机、平板电脑和浏览器。每个都是独立的远程设备，有自己的访问权限，可单独撤销。",
+    "description": "与这台电脑配对的手机、平板电脑和浏览器。每个都是独立的远程设备，有自己的访问权限，可单独撤销。",
     "empty": "暂无已配对设备",
     "emptyHint": "配对手机或浏览器后即可远程使用 Actovia。你可以随时单独撤销任何设备。",
     "pair": "配对设备",
@@ -1199,7 +1218,7 @@
       "unnamed": "一台设备"
     },
     "certificateUnreadable": {
-      "description": "这台 Mac 读不出它的配对证书——证书是用另一把钥匙串密钥封存的，应用签名变更或从另一台电脑复制数据后都会这样。重置之前，任何设备都连不上：重置会生成新证书，所有设备都要重新配对。"
+      "description": "这台电脑读不出它的配对证书——证书是用另一把钥匙串密钥封存的，应用签名变更或从另一台电脑复制数据后都会这样。重置之前，任何设备都连不上：重置会生成新证书，所有设备都要重新配对。"
     }
   },
   "secrets": {
@@ -1234,7 +1253,7 @@
   "webAccess": {
     "heading": "浏览器终端",
     "enabledLabel": "启用浏览器访问",
-    "description": "像手机一样，将浏览器配对为独立设备。这台 Mac 是中心，需要保持运行。",
+    "description": "像手机一样，将浏览器配对为独立设备。这台电脑是中心，需要保持运行。",
     "originLabel": "浏览器地址",
     "originHint": "填写浏览器实际访问的 HTTPS 源地址（例如通过 Caddy、Nginx 或 Tailscale Serve 反代的地址），必须与访问域名和端口完全一致。更改后浏览器需要重新验证。",
     "proxyHint": "将该 HTTPS 地址转发到 127.0.0.1:{{port}}（Mac 上 Docker 容器内使用 host.docker.internal:{{port}}），并保留原始 Host 请求头。注意：不加 --https 直接运行 tailscale serve 会占用 443 端口，导致本机已有的 Nginx / Caddy 服务无法访问。",
@@ -1249,22 +1268,22 @@
     "copyFailed": "无法复制配对码",
     "cancelPairing": "取消配对",
     "connectTitle": "连接 Actovia",
-    "connectDescription": "在 Mac 的 Actovia 中打开 设置 → 设备 → 配对浏览器。在此输入配对码，然后创建通行密钥来保护这个终端。",
-    "pairedHint": "{{name}} 已与 Mac 配对。请使用通行密钥验证后继续。",
+    "connectDescription": "在电脑的 Actovia 中打开 设置 → 设备 → 配对浏览器。在此输入配对码，然后创建通行密钥来保护这个终端。",
+    "pairedHint": "{{name}} 已与电脑配对。请使用通行密钥验证后继续。",
     "nameLabel": "浏览器设备名称",
     "codeLabel": "配对码",
     "unlock": "解锁此浏览器",
     "verifying": "正在验证…",
     "forget": "忘记此浏览器",
-    "forgetHint": "仅移除此设备及其访问权限。需要再次连接时，请在 Mac 上重新配对。",
+    "forgetHint": "仅移除此设备及其访问权限。需要再次连接时，请在电脑上重新配对。",
     "lock": "锁定此浏览器",
     "lockHint": "结束此浏览器的会话，其他设备保持连接。",
     "remoteTerminal": "已配对的浏览器终端",
-    "connectionFailed": "无法连接或完成验证。请确认 Mac 正在运行且网络可达。如果正在配对，请获取新的配对码后重试。",
-    "cancelled": "已取消验证，请重试。如果正在配对，请从 Mac 获取新的配对码。",
+    "connectionFailed": "无法连接或完成验证。请确认电脑正在运行且网络可达。如果正在配对，请获取新的配对码后重试。",
+    "cancelled": "已取消验证，请重试。如果正在配对，请从电脑获取新的配对码。",
     "unsupported": "请通过 HTTPS 地址，在支持通行密钥的浏览器中打开此页面。不安全的连接无法配对。",
     "retry": "重新连接",
-    "staticArtifact": "交互预览可在 Mac 应用中使用。你可以在这里阅读和下载源码。",
+    "staticArtifact": "交互预览可在电脑应用中使用。你可以在这里阅读和下载源码。",
     "downloadSource": "下载源码"
   }
 }

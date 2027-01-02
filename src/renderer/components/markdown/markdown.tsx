@@ -23,7 +23,14 @@ import { HugeiconsIcon } from '@hugeicons/react'
 
 import 'katex/dist/katex.min.css'
 import { useTheme } from 'next-themes'
-import { createContext, memo, useContext, useMemo } from 'react'
+import {
+  createContext,
+  memo,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import ReactMarkdown from 'react-markdown'
 import SyntaxHighlighter from 'react-syntax-highlighter'
@@ -112,6 +119,36 @@ const codeBlockStyle = {
 }
 const codeTagProps = {
   style: { fontFamily: 'inherit', fontSize: 'inherit', lineHeight: 'inherit' }
+}
+
+function InteractiveUIUnavailable({ children }: { children: ReactNode }) {
+  const { t } = useTranslation('chat')
+  const [expanded, setExpanded] = useState(false)
+
+  return (
+    <details
+      data-testid={TEST_IDS.chat.interactiveUi.fallback}
+      className="border-border/65 bg-muted/40 my-[var(--md-gap)] overflow-hidden rounded-xl border"
+      onToggle={(event) => setExpanded(event.currentTarget.open)}
+    >
+      <summary
+        data-testid={TEST_IDS.chat.interactiveUi.fallbackToggle}
+        className="focus-visible:ring-ring flex min-h-11 cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:outline-none"
+      >
+        <span className="text-muted-foreground">
+          {t('interactiveUi.fallback.unavailable')}
+        </span>
+        <span className="text-primary font-medium">
+          {t(
+            expanded
+              ? 'interactiveUi.fallback.hideCode'
+              : 'interactiveUi.fallback.showCode'
+          )}
+        </span>
+      </summary>
+      <div className="border-border/60 border-t px-2 py-2">{children}</div>
+    </details>
+  )
 }
 
 /**
@@ -239,7 +276,12 @@ function Pre({ className, children, node, ...rest }: any) {
             : compileMarkupUI(fence.body, fence.closed)
           if (document) {
             return (
-              <ErrorBoundary scope="interactive-ui" fallback={pre}>
+              <ErrorBoundary
+                scope="interactive-ui"
+                fallback={
+                  <InteractiveUIUnavailable>{pre}</InteractiveUIUnavailable>
+                }
+              >
                 <InteractiveMarkupView document={document} media={ui.media} />
               </ErrorBoundary>
             )
@@ -248,7 +290,12 @@ function Pre({ className, children, node, ...rest }: any) {
           const document = compileInteractiveUI(fence.body, fence.closed)
           if (document) {
             return (
-              <ErrorBoundary scope="interactive-ui" fallback={pre}>
+              <ErrorBoundary
+                scope="interactive-ui"
+                fallback={
+                  <InteractiveUIUnavailable>{pre}</InteractiveUIUnavailable>
+                }
+              >
                 <InteractiveUIView
                   document={document}
                   thumbnails={ui.thumbnails}
@@ -259,6 +306,7 @@ function Pre({ className, children, node, ...rest }: any) {
         }
       }
       if (streaming) return null
+      return <InteractiveUIUnavailable>{pre}</InteractiveUIUnavailable>
     }
   }
   // A reply's block — a questionnaire, a confirmation, steps or a chart: the

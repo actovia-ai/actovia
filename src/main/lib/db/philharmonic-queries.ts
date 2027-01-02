@@ -7,6 +7,7 @@ import {
   isNotNull,
   isNull,
   lte,
+  or,
   sql
 } from 'drizzle-orm'
 
@@ -227,6 +228,53 @@ export async function getUpcomingOneOffTasks() {
     .orderBy(asc(task.runAt))
 }
 
+/** Deadlines are normalized to UTC ISO strings at save time. Check the
+ * current value in the update itself so a concurrent edit/cancel wins. */
+export function archiveExpiredChatSchedules(now = new Date()) {
+  return db
+    .update(task)
+    .set({ status: 'completed', completedAt: now, updatedAt: now })
+    .where(
+      and(
+        isNull(task.conversationId),
+        isNotNull(task.cronExpression),
+        eq(task.status, 'pending'),
+        sql`${task.input}->>'kind' = 'chat-schedule'`,
+        sql`${task.input}->>'endsAt' <= ${now.toISOString()}`
+      )
+    )
+    .returning({ id: task.id })
+}
+
+/** Terminal schedules only. PM wake-ups are internal timers, not user schedules. */
+export async function getArchivedSchedules() {
+  return db
+    .select({
+      id: task.id,
+      conversationId: task.conversationId,
+      title: task.title,
+      description: task.description,
+      input: task.input,
+      status: task.status,
+      priority: task.priority,
+      cronExpression: task.cronExpression,
+      runAt: task.runAt,
+      lastRunAt: task.lastRunAt,
+      lastRunStatus: task.lastRunStatus,
+      createdAt: task.createdAt,
+      updatedAt: task.updatedAt
+    })
+    .from(task)
+    .where(
+      and(
+        inArray(task.status, ['completed', 'cancelled']),
+        or(isNotNull(task.cronExpression), isNotNull(task.runAt)),
+        sql`coalesce(${task.input}->>'kind', '') not in ('watch', 'quota-wait')`
+      )
+    )
+    .orderBy(desc(task.updatedAt), desc(task.id))
+}
+
 /** Pending one-off tasks whose runAt has passed and haven't fired yet. */
 export async function getDueOneOffTasks() {
   return db
@@ -262,12 +310,18 @@ export async function createTask(data: typeof task.$inferInsert) {
 
 export async function updateTask(
   id: string,
-  data: Partial<typeof task.$inferInsert>
+  data: Partial<typeof task.$inferInsert>,
+  expectedStatus?: Task['status']
 ) {
   const [result] = await db
     .update(task)
     .set({ ...data, updatedAt: new Date() })
-    .where(eq(task.id, id))
+    .where(
+      and(
+        eq(task.id, id),
+        expectedStatus ? eq(task.status, expectedStatus) : undefined
+      )
+    )
     .returning()
   return result
 }
@@ -292,6 +346,24 @@ export async function updateChatScheduledTask(
           task.status,
           deleting ? ['pending', 'failed', 'running'] : ['pending', 'failed']
         )
+      )
+    )
+    .returning()
+  return row
+}
+
+export async function restoreChatScheduledTask(id: string, owner: string) {
+  const [row] = await db
+    .update(task)
+    .set({ status: 'pending', updatedAt: new Date() })
+    .where(
+      and(
+        eq(task.id, id),
+        isNull(task.conversationId),
+        sql`${task.input}->>'kind' = 'chat-schedule'`,
+        sql`${task.input}->>'chatId' = ${owner}`,
+        eq(task.status, 'cancelled'),
+        or(isNotNull(task.cronExpression), isNotNull(task.runAt))
       )
     )
     .returning()

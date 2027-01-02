@@ -27,6 +27,7 @@ import {
 import { Controller } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
+import { composerStyles } from '@/components/chat/composer/composer-styles'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -546,7 +547,13 @@ function MemoryComposer({
   }
 
   return (
-    <div className="border-border focus-within:border-ring bg-background flex items-end gap-2 rounded-2xl border px-3 py-2 shadow-sm transition-colors">
+    <div
+      className={cn(
+        composerStyles.shadow,
+        composerStyles.surface,
+        'bg-background flex items-end gap-1 pl-4'
+      )}
+    >
       <Textarea
         data-testid={TEST_IDS.memorySettings.composer}
         value={text}
@@ -576,25 +583,20 @@ function MemoryComposer({
             ? t('memory.composer.placeholderScoped')
             : t('memory.composer.placeholderGeneral')
         }
-        className="max-h-32 min-h-6 min-w-0 flex-1 resize-none overflow-y-auto rounded-none border-none bg-transparent! px-0 py-1 text-sm focus-visible:ring-0"
+        className={cn(composerStyles.field, 'max-h-32 flex-1 overflow-y-auto')}
       />
       <Button
         type="button"
         size="icon"
         aria-label={t('memory.composer.submitAria')}
-        className="size-7 shrink-0 rounded-full"
+        className="rounded-full"
         disabled={!text.trim() || busy}
         onClick={submit}
       >
         {busy ? (
-          <HugeiconsIcon
-            icon={Loading03Icon}
-
-            className="size-4 animate-spin"
-            data-icon
-          />
+          <HugeiconsIcon icon={Loading03Icon} className="animate-spin" />
         ) : (
-          <HugeiconsIcon icon={ArrowUp02Icon} className="size-4" data-icon />
+          <HugeiconsIcon icon={ArrowUp02Icon} />
         )}
       </Button>
     </div>
@@ -853,10 +855,7 @@ function MemoryManager() {
         )}
       </div>
 
-      <div
-        hidden={creating}
-        className="border-border bg-muted/25 shrink-0 border-t px-4 py-3 sm:px-5"
-      >
+      <div hidden={creating} className="shrink-0 px-4 py-3 sm:px-5">
         <MemoryComposer
           key={selected?.id ?? 'all'}
           scopeMemoryId={selected?.id}

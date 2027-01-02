@@ -83,7 +83,11 @@ export function SettingsSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
   }, [search, t])
 
   return (
-    <Sidebar {...props} collapsible="none" className="select-none">
+    <Sidebar
+      {...props}
+      collapsible="none"
+      className="navigation-type text-sm select-none"
+    >
       <SidebarHeader
         className={cn(
           'relative shrink-0',
@@ -94,7 +98,7 @@ export function SettingsSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
         <Button
           variant="ghost"
           onClick={() => navigate(-1)}
-          className="justify-start"
+          className="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground justify-start"
         >
           <HugeiconsIcon icon={ArrowLeft02Icon} />
           {t('common.backToApp')}
@@ -102,7 +106,7 @@ export function SettingsSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
 
         <SearchInput
           focusRing={false}
-          className="focus-within:border-input border-transparent"
+          className="border-foreground/15 focus-within:border-ring rounded-full bg-transparent"
           value={query}
           onValueChange={setQuery}
           placeholder={t('common.searchPlaceholder')}
@@ -128,7 +132,7 @@ export function SettingsSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
                 {t('common.searchNoResults')}
               </p>
             ) : (
-              <SidebarMenu className="gap-0.5">
+              <SidebarMenu>
                 {results.map(({ title, icon, page, label, setting }) => (
                   <SidebarMenuItem key={`${title}:${setting ?? ''}`}>
                     <SidebarMenuButton
@@ -160,7 +164,7 @@ export function SettingsSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
               {group.label && (
                 <SidebarGroupLabel>{t(group.label)}</SidebarGroupLabel>
               )}
-              <SidebarMenu className="gap-0.5">
+              <SidebarMenu>
                 {group.items.map((item) => (
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton

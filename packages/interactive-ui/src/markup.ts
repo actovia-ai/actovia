@@ -231,7 +231,8 @@ const registry = {
     x: numeric,
     y: numeric,
     text: label,
-    anchor: z.enum(['start', 'middle', 'end']).optional()
+    anchor: z.enum(['start', 'middle', 'end']).optional(),
+    tone
   })
 } as const
 

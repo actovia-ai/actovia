@@ -834,14 +834,17 @@ export function useKeyboardShortcuts() {
 2. `packages/shared/src/types/chat.ts`: delete the line `export type ChatTab = { id: string; title: string }` (and the blank line after it).
 3. `src/renderer/stores/chat.ts`: the import becomes `import { Attachment } from '@actovia/shared/types/chat'`; delete `export type { ChatTab }` and `export const openTabsAtom = atom<ChatTab[]>([])`.
 4. `src/renderer/layouts/chat-layout/nav-histories.tsx`: the store import becomes `import { renamedChatTitleAtom, toBeDeletedChatAtom } from '@/stores/chat'`; delete `const setOpenTabs = useSetAtom(openTabsAtom)`; the row's link becomes
+
    ```tsx
          <SidebarMenuButton
            isActive={chat.id === id}
            render={<Link to={`/chat/${chat.id}`} />}
          >
    ```
+
 5. `src/renderer/layouts/chat-layout/rename-chat-dialog.tsx`: `import { useAtom } from 'jotai'`; `import { renamedChatTitleAtom } from '@/stores/chat'`; delete `const setOpenTabs = useSetAtom(openTabsAtom)` and the `setOpenTabs((prev) => …)` call in the submit handler (keep `updateChat({ id, title })` and `reset()`).
 6. `src/renderer/containers/chat-detail.tsx` becomes:
+
    ```tsx
    import { useMemo } from 'react'
    import { useParams } from 'react-router'
@@ -878,13 +881,17 @@ export function useKeyboardShortcuts() {
      )
    }
    ```
+
 7. `src/renderer/layouts/chat-layout/chat-deletion-confirmation-dialog.tsx`: add `import { useAtom, useSetAtom } from 'jotai'` (replacing `import { useAtom } from 'jotai'`), `import { without } from '@/lib/route-history'`, `import { historyAtom } from '@/stores/history'`; inside the component add `const setHistory = useSetAtom(historyAtom)`; after the `try { await deleteChat(...) } catch { return }` block and before `setToBeDeletedChat(undefined)` add:
+
    ```tsx
    // The deleted chat's pages leave the header's history: `←` must
    // never lead back to it.
    setHistory((history) => without(history, `/chat/${toBeDeletedChat.id}`))
    ```
+
 8. `src/renderer/layouts/chat-layout/index.tsx` becomes:
+
    ```tsx
    import { Outlet } from 'react-router'
 
@@ -2671,7 +2678,7 @@ export function ChatPanel() {
       onClose={() => setPanel({ ...panel, open: false })}
       data-testid={TEST_IDS.chat.panel.root}
     >
-      <div className="bg-background sticky top-0 z-10 flex h-12 shrink-0 items-center border-b pr-12 pl-3">
+      <div className="bg-background sticky top-0 z-10 flex h-12 shrink-0 items-center pr-12 pl-3">
         <Tabs
           value={panel.section}
           onValueChange={(section) =>
@@ -2917,6 +2924,7 @@ function SourceLink({ item }: { item: WebSearchResult }) {
 1. `git rm src/renderer/components/web-search/sources-panel.tsx`.
 2. `src/renderer/layouts/chat-layout/index.tsx`: replace the `SourcesPanel` import with `import { ChatPanel } from '@/components/chat/panel/chat-panel'` (sorted among the `@/components` imports) and `<SourcesPanel />` with `<ChatPanel />`.
 3. `src/renderer/components/chat/message-action.tsx`: import `chatPanelAtom` instead of `sourcesPanelAtom`; add the prop `runId?: string` (doc: `/** The run, for the panel: its Sources group comes into view. */`) after `timestamp`; replace `setSourcesPanel` and `onSourcesClick` with
+
    ```ts
    const setPanel = useSetAtom(chatPanelAtom)
    const onSourcesClick = useCallback(
@@ -2924,7 +2932,9 @@ function SourceLink({ item }: { item: WebSearchResult }) {
      [setPanel, runId]
    )
    ```
+
    (`webSearchResults` still drives `hasSources` and the button's favicons.)
+
 4. `src/renderer/components/chat/assistant-turn-segment.tsx`: add `runId={turn.runId}` to `<MessageAction …>`.
 5. `src/renderer/components/markdown/markdown-citations.tsx:21`: in the comment, `sources-panel.tsx` → `chat/panel/chat-panel.tsx`.
 6. `grep -rn "sourcesPanelAtom\|SourcesPanel\|sources-panel\|sourcesPanel\." src tests packages/shared/src` prints nothing.

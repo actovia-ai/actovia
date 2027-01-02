@@ -96,7 +96,7 @@ export function ResizableSidebarShell({
         >
           {sidebar}
         </ResizablePanel>
-        <ResizableHandle />
+        <ResizableHandle className="hover:bg-foreground/15 focus-visible:bg-foreground/20 bg-transparent" />
         <ResizablePanel id={`${id}-content`}>{children}</ResizablePanel>
       </ResizablePanelGroup>
     </div>

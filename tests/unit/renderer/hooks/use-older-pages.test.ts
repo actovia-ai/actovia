@@ -86,6 +86,41 @@ afterEach(() => {
 })
 
 describe('useOlderPages', () => {
+  it('merges a completed scheduled turn once without dropping older pages or other chats', async () => {
+    const unsubscribe = vi.fn()
+    const on = vi.fn(() => unsubscribe)
+    vi.stubGlobal('electron', { ipcRenderer: { on } })
+    try {
+      const view = mount(
+        page({
+          messages: [row('r2', 'r2')],
+          hasOlder: true,
+          olderCursor: 'r2'
+        }),
+        [ui('r1', 'r1'), ui('r2', 'r2')]
+      )
+      const listener = vi.mocked(window.electron.ipcRenderer.on).mock
+        .calls[0][1]
+      fetchChatPage.mockResolvedValue(
+        page({ messages: [row('r2', 'r2'), row('a2', 'r2', 'assistant')] })
+      )
+      await act(async () => {
+        listener({} as never, 'other', 'r3')
+        listener({} as never, 'c1', 'r2')
+        listener({} as never, 'c1', 'r2')
+      })
+      expect(fetchChatPage).toHaveBeenCalledExactlyOnceWith('c1', {
+        through: 'r2',
+        metadata: 'omit'
+      })
+      expect(view.messages().map((m) => m.id)).toEqual(['r1', 'r2', 'a2'])
+      act(() => view.unmount())
+      expect(unsubscribe).toHaveBeenCalledOnce()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('starts from the page the chat opened with', () => {
     const { api } = mount(
       page({
@@ -128,7 +163,8 @@ describe('useOlderPages', () => {
     })
     expect(fetchChatPage).toHaveBeenCalledWith('c1', {
       before: 'r3',
-      through: undefined
+      through: undefined,
+      metadata: 'omit'
     })
     expect(messages().map((m) => m.id)).toEqual(['r2', 'a2', 'r3'])
     expect(api().hasOlder).toBe(false)
@@ -145,8 +181,67 @@ describe('useOlderPages', () => {
     })
     expect(fetchChatPage).toHaveBeenCalledWith('c1', {
       before: 'r3',
-      through: 'r1'
+      through: 'r1',
+      metadata: 'omit'
     })
+  })
+
+  it('prefetches once, defers the prepend and keeps the remaining outline and sources', async () => {
+    const gate = Promise.withResolvers<void>()
+    const wait = vi.fn(() => gate.promise)
+    const view = mount(
+      page({
+        hasOlder: true,
+        olderCursor: 'r3',
+        messages: [row('r3', 'r3')],
+        questions: ['r1', 'r2'].map((runId) => ({
+          runId,
+          text: runId,
+          createdAt: 1
+        })),
+        sources: [source(1, 'r1'), source(2, 'r2')]
+      }),
+      [ui('r3', 'r3')]
+    )
+    fetchChatPage.mockResolvedValue(
+      page({ hasOlder: true, olderCursor: 'r2', messages: [row('r2', 'r2')] })
+    )
+    await act(async () => {
+      const pending = view.api().loadOlder(undefined, wait)
+      await view.api().loadOlder()
+      await vi.waitFor(() => expect(wait).toHaveBeenCalledOnce())
+      expect(fetchChatPage).toHaveBeenCalledOnce()
+      expect(view.messages()).toHaveLength(1)
+      gate.resolve()
+      await pending
+    })
+    expect(view.messages().map((m) => m.id)).toEqual(['r2', 'r3'])
+    expect(view.api().olderSources.map((s) => s.rank)).toEqual([1])
+    expect(view.api().olderQuestions.map((q) => q.runId)).toEqual(['r1'])
+    act(() => view.unmount())
+  })
+
+  it('lets a jump supersede an automatic page that resolves later', async () => {
+    const slow = Promise.withResolvers<ChatPage>()
+    const view = mount(page({ hasOlder: true, olderCursor: 'r3' }), [
+      ui('r3', 'r3')
+    ])
+    fetchChatPage
+      .mockReturnValueOnce(slow.promise)
+      .mockResolvedValueOnce(
+        page({ messages: [row('r1', 'r1'), row('r2', 'r2')] })
+      )
+    await act(async () => {
+      const pending = view.api().loadOlder()
+      await view.api().loadOlder('r1')
+      slow.resolve(
+        page({ hasOlder: true, olderCursor: 'r2', messages: [row('r2', 'r2')] })
+      )
+      await pending
+    })
+    expect(view.messages().map((m) => m.id)).toEqual(['r1', 'r2', 'r3'])
+    expect(view.api().hasOlder).toBe(false)
+    act(() => view.unmount())
   })
 
   it('does nothing when there is nothing older', async () => {

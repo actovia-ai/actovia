@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 interface Row {
   id: string
   name: string
-  kind?: 'ios' | 'web'
+  kind?: 'ios' | 'android' | 'web'
   tokenHash: string
   createdAt: Date
   lastSeenAt: Date | null
@@ -86,6 +86,27 @@ describe('devices', () => {
     expect(await authenticate(`${token}x`)).toBeNull()
     expect(await authenticate(mintToken())).toBeNull()
     expect(await authenticate('')).toBeNull()
+  })
+
+  it('corrects an existing mobile pairing on authenticated Android traffic without changing its token', async () => {
+    const old = await registerDevice('Desk')
+    const phone = await registerDevice('Pixel', 'android')
+    expect(await authenticate(old.token)).toBe(old.deviceId)
+    expect(await authenticate('invalid', 'android')).toBeNull()
+    expect((await listDevices())[0].kind).toBe('ios')
+    expect(await authenticate(old.token, 'android')).toBe(old.deviceId)
+    expect(touchDevice).toHaveBeenCalledWith(
+      old.deviceId,
+      expect.any(Date),
+      'android'
+    )
+    expect(await authenticate(phone.token)).toBe(phone.deviceId)
+    expect(await authenticate(old.token, 'web')).toBeNull()
+    expect(await authenticate(phone.token, 'web')).toBeNull()
+    expect((await listDevices()).map((d) => d.kind)).toEqual([
+      'android',
+      'android'
+    ])
   })
 
   it('stores the hash, never the token', async () => {
@@ -187,6 +208,7 @@ describe('browser devices share the list, not phone transport credentials', () =
     expect(a.token).not.toBe(b.token)
     expect(await hasDevices()).toBe(false)
     expect(await authenticate(a.token)).toBeNull()
+    expect(await authenticate(a.token, 'android')).toBeNull()
     expect(await authenticate(a.token, 'web')).toBe(a.deviceId)
     const phone = await registerDevice('iPhone')
     expect(await hasDevices()).toBe(true)

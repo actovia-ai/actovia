@@ -175,6 +175,7 @@ messages only — is filled in from its messages the first time it is read (`ens
     "alternateOf": "…"           // optional: a Regenerate (§6)
   },
   "protocol": 2,
+  "serverRun": true,           // Node owns this turn even when every client disconnects
   "files": [],                  // optional: PDF/audio payloads from the Chat composer
   "advancedTools": [],           // [] or ["Deep Research"]
   "mcpServerIds": ["…"],         // optional: restrict this run to selected active servers
@@ -252,14 +253,15 @@ messages only — is filled in from its messages the first time it is read (`ens
     directory; the personality; the project's instructions. Deep Research has a boot prompt of its own.
 12. **Run the kernel** (`runAgent`, `kernel/run.ts`): pi's `Agent` over `streamFn`, with the chat id as the
     provider session (`sessionId` → OpenAI's `prompt_cache_key`), the reasoning effort (`high` for Deep Research,
-    none for `off`), the request's abort signal (Stop), and the tools a setting disabled blocked before they run.
+    none for `off`), the run's abort signal (Stop), and the tools a setting disabled blocked before they run.
 13. **Stream** every kernel event to the client (§4.3).
 14. **Persist** — always, from `finally`, however the run ended (§4.4).
 
 ### 4.3 The stream
 
-The response is `text/event-stream`. Each event is one frame, `data: <JSON>\n\n`; there are no event names, ids or
-comments, and nothing is resent on reconnect. Events in the order they can occur:
+The response is `text/event-stream`. Each event is one frame, `data: <JSON>\n\n`. Server-owned
+streams also send a heartbeat comment every 15 seconds. Ignore comments. A new reader gets the
+latest message snapshots and approval states before live updates.
 
 | Event               | Shape                                                                                                                          | Meaning                                                                                                                     |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
@@ -285,14 +287,23 @@ Guarantees:
 - **A tool result** arrives as `message_update` (role `toolResult`) followed by `tool_call_end` — and, between
   them, any `notice` its `details.notice` carried. A tool that reports progress (computer use) sends
   `message_update`s for its result before it ends.
-- **Stop** is the client closing the request. The server aborts the agent, keeps a partial answer (marked
-  `stopReason: "aborted"`), declines any paused approval as `stopped`, and still persists; writes after the client
-  left are no-ops.
+- **Server-owned turns.** With `message`, `protocol: 2` and `serverRun: true`, Node owns the generation.
+  The first `message_update` echoes the accepted question. Closing a stream detaches that reader only.
+  A second request for the same active turn joins it. A new turn in that chat returns 409 while it is busy.
+- **Resume.** Read `activeRunId` on the newest chat page or use the submitted question ID.
+  `GET /api/v1/chat/:id/runs/:runId` sends the latest snapshots and follows the live stream. Once the
+  run has ended, the GET returns the stored answer and attempts in a `done` frame, or 404 when no answer
+  exists. Reconnect with GET only. Reposting a completed turn could repeat tool side effects.
+- **Stop.** Send `POST /api/v1/chat/stop` with `{ id, runId }` and the usual write authorization.
+  A stale ID returns 404. Stop aborts the agent, keeps partial output and declines paused approvals.
+  For legacy clients, closing the original request still signals Stop. Scheduled jobs have their own cancellation.
+- Active runs live in the desktop Node process. Client suspension does not stop a run. Quitting the process
+  ends active work. Persisted answers remain in history.
 
-A typical run with one search:
+A typical server-owned run with one search
 
 ```
-memories_used → message_update (assistant, text + toolCall, streaming…) ×n → tool_call_start
+message_update (user) → memories_used → message_update (assistant, text + toolCall, streaming…) ×n → tool_call_start
 → message_update (toolResult) → tool_call_end → message_update (assistant, answer, streaming…) ×n
 → title (new chat only) → done
 ```
@@ -305,7 +316,7 @@ memories_used → message_update (assistant, text + toolCall, streaming…) ×n 
 | Provider failed midway | `done` (what completed), then `error`   | the steps that completed; the failure is not a row |
 | Failed before a step   | `done` with the question alone, `error` | the question                                       |
 | Stop                   | ends; partial answer kept               | the steps that completed and the partial answer    |
-| The client vanished    | —                                       | as Stop                                            |
+| The client vanished    | Other readers continue with serverRun   | Normal persistence with serverRun, otherwise Stop  |
 
 `RunRecorder.persist()` (`kernel/record.ts`) runs from the route's `finally`. It stamps the run's duration on its
 last assistant row, makes the rows' `createdAt` strictly increasing, saves them, saves the run's sources
@@ -325,7 +336,7 @@ The stream stays open until the rows are written, so a client that sees the stre
   the client holds them — identity included, which the desktop's render memoization relies on.
 - **On `error`**, keep what streamed and show the error at the foot of that run (the desktop's `runError`; iOS's
   `liveRunError`): it is not a row, and it lives for the session only.
-- **One stream per chat.** The desktop keeps a run's stream in `lib/stream-manager.ts`, beyond the chat page, so
+- **One local reader per chat.** The desktop keeps a run's stream in `lib/stream-manager.ts`, beyond the chat page, so
   opening another chat does not stop it and coming back re-attaches; it refreshes the chat list on `title` and when
   a run ends. The iOS app does the same in `ChatStreamManager`.
 - **Do not send** until the history is loaded: a run is merged into the transcript the client holds.
@@ -487,7 +498,9 @@ the model sees of a group: §5.2.
 ### 8.1 `GET /api/v1/chat/:id/page`
 
 Query: `runs` (1–50, default 10), `before` (a run id: the page ends just before its group), `through` (a run id: the
-page reaches back at least to its group). Answer (`ChatPage`, `packages/shared/src/types/chat-page.ts`):
+page reaches back at least to its group). Clients that already hold the source index and outline can pass
+`metadata=omit` on subsequent requests to receive empty `sources` and `questions` arrays with the same messages
+and cursors. The response uses `ChatPage` from `packages/shared/src/types/chat-page.ts`.
 
 ```jsonc
 {

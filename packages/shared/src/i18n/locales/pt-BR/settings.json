@@ -1147,8 +1147,27 @@
     }
   },
   "devices": {
+    "push": {
+      "title": "Notificações",
+      "enabled": "Permitir notificações push",
+      "scheduled": "Tarefas agendadas concluídas",
+      "chat": "Respostas em conversas que você não está vendo",
+      "philharmonic": "Resultados e solicitações do Philharmonic",
+      "test": "Notificação de teste",
+      "testHint": "Deixe o Actovia em segundo plano no celular antes de enviar o teste.",
+      "send": "Enviar teste",
+      "result": {
+        "accepted": "O serviço de notificações aceitou o teste. Confira a Central de Notificações do celular.",
+        "expired": "Desative e reative as notificações no Actovia no celular.",
+        "rejected": "O serviço recusou a notificação. Confira a configuração da retransmissão.",
+        "unavailable": "Não foi possível confirmar o teste. Tente mais tarde."
+      },
+      "registered": "Dispositivo registrado",
+      "waiting": "No celular, abra o Actovia e acesse Ajustes → Notificações para concluir a configuração.",
+      "privacy": "O serviço de retransmissão da Actovia e a Apple ou o Google processam o token, o tipo de evento, o IP e a hora. As prévias são criptografadas no computador e descriptografadas no telefone."
+    },
     "heading": "Dispositivos pareados",
-    "description": "Celulares, tablets e navegadores pareados com este Mac. Cada um é um dispositivo remoto independente com acesso que pode ser revogado separadamente.",
+    "description": "Celulares, tablets e navegadores pareados com este computador. Cada um é um dispositivo remoto independente com acesso que pode ser revogado separadamente.",
     "empty": "Nenhum dispositivo pareado",
     "emptyHint": "Pareie um celular ou navegador para usar o Actovia remotamente. Você pode revogar cada dispositivo separadamente a qualquer momento.",
     "pair": "Parear um dispositivo",
@@ -1204,7 +1223,7 @@
       "unnamed": "Um dispositivo"
     },
     "certificateUnreadable": {
-      "description": "Este Mac não consegue ler o certificado de emparelhamento — ele foi selado por outra chave do Keychain, como acontece quando a assinatura do app muda ou os dados são copiados de outro computador. Nenhum dispositivo consegue se conectar até você redefinir: um novo certificado é criado e cada dispositivo precisa ser emparelhado de novo."
+      "description": "Este computador não consegue ler o certificado de emparelhamento — ele foi selado por outra chave do Keychain, como acontece quando a assinatura do app muda ou os dados são copiados de outro computador. Nenhum dispositivo consegue se conectar até você redefinir: um novo certificado é criado e cada dispositivo precisa ser emparelhado de novo."
     }
   },
   "secrets": {
@@ -1239,7 +1258,7 @@
   "webAccess": {
     "heading": "Terminais do navegador",
     "enabledLabel": "Ativar acesso pelo navegador",
-    "description": "Pareie navegadores como dispositivos independentes, assim como celulares. Este Mac continua sendo a central e precisa permanecer ligado.",
+    "description": "Pareie navegadores como dispositivos independentes, assim como celulares. Este computador continua sendo a central e precisa permanecer ligado.",
     "originLabel": "Endereço do navegador",
     "originHint": "Informe a origem HTTPS exata aberta no navegador (por exemplo, via Caddy, Nginx ou Tailscale Serve). Se você alterá-la, os navegadores precisarão verificar novamente.",
     "proxyHint": "Encaminhe este endereço HTTPS para 127.0.0.1:{{port}} (ou host.docker.internal:{{port}} a partir do Docker no Mac), mantendo o cabeçalho Host original. Sem --https, o Tailscale Serve ocupa a porta 443 e entra em conflito com Nginx ou Caddy.",
@@ -1254,22 +1273,22 @@
     "copyFailed": "Não foi possível copiar o código",
     "cancelPairing": "Cancelar pareamento",
     "connectTitle": "Conectar ao Actovia",
-    "connectDescription": "No Actovia do Mac, abra Ajustes → Dispositivos → Parear navegador. Digite o código aqui e crie uma chave de acesso para proteger este terminal.",
-    "pairedHint": "{{name}} está pareado com seu Mac. Verifique sua identidade com a chave de acesso para continuar.",
+    "connectDescription": "No Actovia do computador, abra Ajustes → Dispositivos → Parear navegador. Digite o código aqui e crie uma chave de acesso para proteger este terminal.",
+    "pairedHint": "{{name}} está pareado com seu computador. Verifique sua identidade com a chave de acesso para continuar.",
     "nameLabel": "Nome do dispositivo navegador",
     "codeLabel": "Código de pareamento",
     "unlock": "Desbloquear este navegador",
     "verifying": "Verificando…",
     "forget": "Esquecer este navegador",
-    "forgetHint": "Remove apenas este dispositivo e seu acesso. Para reconectar, faça o pareamento novamente pelo Mac.",
+    "forgetHint": "Remove apenas este dispositivo e seu acesso. Para reconectar, faça o pareamento novamente pelo computador.",
     "lock": "Bloquear este navegador",
     "lockHint": "Encerra esta sessão do navegador. Os outros dispositivos continuam conectados.",
     "remoteTerminal": "Terminal de navegador pareado",
-    "connectionFailed": "Não foi possível conectar ou verificar. Confirme que o Mac está ligado e acessível. Para parear, solicite outro código e tente novamente.",
-    "cancelled": "Verificação cancelada. Tente novamente; para parear, solicite um novo código no Mac.",
+    "connectionFailed": "Não foi possível conectar ou verificar. Confirme que o computador está ligado e acessível. Para parear, solicite outro código e tente novamente.",
+    "cancelled": "Verificação cancelada. Tente novamente; para parear, solicite um novo código no computador.",
     "unsupported": "Abra esta página pelo endereço HTTPS em um navegador compatível com chaves de acesso. Conexões inseguras não permitem pareamento.",
     "retry": "Tentar conexão novamente",
-    "staticArtifact": "As prévias interativas estão disponíveis no app para Mac. Aqui você pode ler e baixar o código-fonte.",
+    "staticArtifact": "As prévias interativas estão disponíveis no app para computador. Aqui você pode ler e baixar o código-fonte.",
     "downloadSource": "Baixar código-fonte"
   }
 }

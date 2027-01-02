@@ -7,19 +7,30 @@ const updateChatScheduledTask = vi.fn(async (id, _owner, data) => ({
   id,
   ...data
 }))
+const restoreChatScheduledTask = vi.fn(async (id, owner) => {
+  const task = await getTaskById(id)
+  return {
+    ...existing,
+    ...task,
+    id,
+    input: { ...task.input, chatId: owner },
+    status: 'pending'
+  }
+})
 const scheduleTask = vi.fn()
 const unscheduleTask = vi.fn()
 vi.mock('@main/lib/db/philharmonic-queries', () => ({
   getTaskById,
   createTask,
-  updateChatScheduledTask
+  updateChatScheduledTask,
+  restoreChatScheduledTask
 }))
 vi.mock('@main/lib/db/queries', () => ({ getChatById }))
 vi.mock('@main/lib/ai/philharmonic/scheduler', () => ({
   scheduleTask,
   unscheduleTask
 }))
-const { saveChatSchedule, deleteChatSchedule } =
+const { saveChatSchedule, deleteChatSchedule, restoreChatSchedule } =
   await import('@main/lib/ai/chat-schedules')
 const data = {
   title: 'Morning brief',
@@ -42,6 +53,20 @@ beforeEach(() => {
 })
 
 describe('Chat schedule management', () => {
+  it('normalizes a recurring deadline, preserves it on edit and allows removing it', async () => {
+    const endsAt = '2099-12-31T15:25:00+08:00'
+    const row = await saveChatSchedule('original', { ...data, endsAt })
+    expect(row.input?.endsAt).toBe('2099-12-31T07:25:00.000Z')
+    getTaskById.mockResolvedValue({ ...existing, input: row.input })
+    const edited = await saveChatSchedule('original', data, 'task-1')
+    expect(edited.input?.endsAt).toBe(row.input?.endsAt)
+    const unlimited = await saveChatSchedule(
+      'original',
+      { ...data, endsAt: null },
+      'task-1'
+    )
+    expect(unlimited.input).not.toHaveProperty('endsAt')
+  })
   it('binds a new schedule to the current Chat and registers its cron', async () => {
     const row = await saveChatSchedule('current', data)
     expect(row.input).toEqual({ kind: 'chat-schedule', chatId: 'current' })
@@ -100,6 +125,58 @@ describe('Chat schedule management', () => {
     )
     expect(unscheduleTask).toHaveBeenCalledWith('task-1')
   })
+  it('restores a cancelled recurring task and re-registers its cron', async () => {
+    getTaskById.mockResolvedValue({
+      ...existing,
+      status: 'cancelled',
+      input: {
+        kind: 'chat-schedule',
+        chatId: 'original',
+        endsAt: '2099-12-31T15:25:00+08:00'
+      }
+    })
+    await restoreChatSchedule('task-1')
+    expect(restoreChatScheduledTask).toHaveBeenCalledWith('task-1', 'original')
+    expect(scheduleTask).toHaveBeenCalledWith('task-1', '0 9 * * *')
+  })
+  it('restores a cancelled one-off only while its run time is still ahead', async () => {
+    getTaskById.mockResolvedValue({
+      ...existing,
+      status: 'cancelled',
+      cronExpression: null,
+      runAt: new Date(Date.now() + 60_000)
+    })
+    await restoreChatSchedule('task-1')
+    expect(restoreChatScheduledTask).toHaveBeenCalledWith('task-1', 'original')
+    expect(scheduleTask).not.toHaveBeenCalled()
+    getTaskById.mockResolvedValue({
+      ...existing,
+      status: 'cancelled',
+      cronExpression: null,
+      runAt: new Date(Date.now() - 60_000)
+    })
+    await expect(restoreChatSchedule('task-1')).rejects.toThrow(
+      'time has passed'
+    )
+    expect(restoreChatScheduledTask).toHaveBeenCalledTimes(1)
+  })
+  it('refuses to restore expired or orphaned schedules', async () => {
+    getTaskById.mockResolvedValue({
+      ...existing,
+      status: 'cancelled',
+      input: {
+        kind: 'chat-schedule',
+        chatId: 'original',
+        endsAt: '2020-01-01T00:00:00Z'
+      }
+    })
+    await expect(restoreChatSchedule('task-1')).rejects.toThrow('expired')
+    expect(restoreChatScheduledTask).not.toHaveBeenCalled()
+    getTaskById.mockResolvedValue({ ...existing, status: 'cancelled' })
+    getChatById.mockResolvedValue(null)
+    await expect(restoreChatSchedule('task-1')).rejects.toThrow('original Chat')
+    expect(restoreChatScheduledTask).not.toHaveBeenCalled()
+  })
   it('refuses Philharmonic edits and deletion in the service, not just the UI', async () => {
     getTaskById.mockResolvedValue({ ...existing, conversationId: 'group-1' })
     await expect(saveChatSchedule('original', data, 'task-1')).rejects.toThrow(
@@ -111,6 +188,12 @@ describe('Chat schedule management', () => {
   it('refuses invalid/past/ambiguous times without changing a task', async () => {
     for (const changes of [
       { cronExpression: 'bad' },
+      { endsAt: '2020-01-01T00:00:00Z' },
+      {
+        endsAt: '2099-01-01T00:00:00Z',
+        cronExpression: null,
+        runAt: '2098-01-01T00:00:00Z'
+      },
       { cronExpression: null, runAt: '2020-01-01T00:00:00Z' },
       { runAt: '2030-01-01T00:00:00Z' }
     ])

@@ -59,6 +59,13 @@
   "toolFailedToast": {
     "title": "ツールが失敗しました: {{tool}}"
   },
+  "interactiveUi": {
+    "fallback": {
+      "unavailable": "インタラクティブカードを表示できません",
+      "showCode": "コードを表示",
+      "hideCode": "コードを隠す"
+    }
+  },
   "messageAction": {
     "copy": "コピー",
     "regenerate": "再生成",
@@ -266,7 +273,8 @@
       "free": "空き",
       "estimated": "推定",
       "asOf": "{{time}}時点。",
-      "compactsAt": "メッセージが {{percent}}% に達すると圧縮されます。",
+      "compaction": "圧縮の目安",
+      "compactsAt": "各ターン終了時にメッセージと要約がウィンドウの {{percent}}% を超えると圧縮します。",
       "compactionOff": "圧縮はオフです。",
       "empty": "メッセージを送ると、このチャットのコンテキストの内訳が表示されます。"
     },
@@ -280,6 +288,7 @@
       "favoriteAction": "お気に入りに追加",
       "unfavorite": "お気に入りから削除",
       "favoritesGroup": "お気に入り",
+      "hasScheduledTask": "スケジュール済みタスクあり",
       "chats": "チャット",
       "more": "もっと見る",
       "rename": "名前を変更",
@@ -541,21 +550,22 @@
   },
   "apps": {
     "title": "どこでも Actovia",
-    "description": "この Mac がハブです。スマートフォンやターミナルからアクセスでき、チャット・キー・メモリはここに残ります。",
+    "description": "スマートフォンやターミナルから接続できます。チャット、キー、メモリはこのコンピュータに保存されます。",
     "learnMore": "詳しく見る",
-    "iphone": {
-      "title": "iPhone 版 Actovia",
-      "body": "自宅でも外出先でも、スマートフォンからチャットやグループの操作ができます。QR コードでこの Mac とペアリングします。",
-      "pair": "iPhone をペアリング",
-      "download": "iOS アプリを入手"
+    "mobile": {
+      "title": "iPhone・Android 版 Actovia",
+      "body": "QR コードでスマートフォンをペアリングすると、外出先でもチャットを続けたりグループを管理したりできます。",
+      "pair": "スマートフォンをペアリング",
+      "download": "iOS アプリを入手",
+      "apk": "Android APK"
     },
     "health": {
       "title": "ヘルスケア",
-      "body": "iPhone アプリで、Apple ヘルスケアの睡眠・アクティビティ・心拍について質問できます。送られるのはその日の数値と質問だけで、それ以外はスマートフォンから出ません。"
+      "body": "iPhone で睡眠、アクティビティ、心臓について質問できます。Apple ヘルスケアのデータは質問に必要な分だけ共有されます。"
     },
     "cli": {
       "title": "Actovia CLI",
-      "body": "スキルのインストール、デバイスのペアリング、アプリのロックや再起動をターミナルから。"
+      "body": "ターミナルからスキルのインストール、デバイスのペアリング、Actovia の管理ができます。"
     }
   }
 }

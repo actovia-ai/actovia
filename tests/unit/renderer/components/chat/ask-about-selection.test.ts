@@ -28,10 +28,6 @@ vi.mock('@/components/ui/toast', () => {
   }
 })
 // The composer's neighbours, none of them the subject here.
-vi.mock('border-beam', () => ({
-  BorderBeam: ({ children }: { children: ReactNode }) =>
-    createElement('div', { 'data-beam': '' }, children)
-}))
 vi.mock('next-themes', () => ({ useTheme: () => ({ resolvedTheme: 'light' }) }))
 vi.mock('react-router', () => ({
   useParams: () => ({ id: 'chat-1' }),
@@ -128,7 +124,7 @@ describe('the composer', () => {
         ?.getAttribute('src')
     ).toContain('sz=256')
     expect(
-      find(TEST_IDS.composer.mcpMentionMenu)?.closest('[data-beam]')
+      find(TEST_IDS.composer.mcpMentionMenu)?.closest('[data-voice-beam]')
     ).toBeNull()
   })
 

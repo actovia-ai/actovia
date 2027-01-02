@@ -191,8 +191,17 @@ const { runPmCoordinator } =
   await import('@main/lib/ai/philharmonic/pm-coordinator')
 
 describe('runPmCoordinator — unfinished plan continuation', () => {
-  it.each(['working', 'status', 'steering', 'waiting', 'waking'] as const)(
-    'checks ready work on a %s round',
+  const roundModes = [
+    'working',
+    'status',
+    'steering',
+    'waiting',
+    'waking',
+    'waiting_for_user',
+    'cancelled'
+  ] as const
+  it.each(roundModes)(
+    'checks ready work without reassigning active tasks on a %s round',
     async (mode) => {
       const plans = await import('@main/lib/db/plan-queries')
       const { pmRunRegistry } =
@@ -206,7 +215,14 @@ describe('runPmCoordinator — unfinished plan continuation', () => {
         steps: [
           {
             id: 'verify-report',
-            status: mode === 'waiting' || mode === 'waking' ? 'done' : 'pending'
+            status: [
+              'waiting',
+              'waking',
+              'waiting_for_user',
+              'cancelled'
+            ].includes(mode)
+              ? 'done'
+              : 'pending'
           },
           { id: 'waiting-for-quota', status: 'pending' },
           { id: 'waiting-for-file', status: 'pending' },
@@ -233,7 +249,12 @@ describe('runPmCoordinator — unfinished plan continuation', () => {
             pmRunRegistry.steer('c1', { text: 'Change the report scope' })
           ).toBe(true)
         }
-        return Promise.resolve({ status: 'running' })
+        return Promise.resolve({
+          status:
+            mode === 'waiting_for_user' || mode === 'cancelled'
+              ? mode
+              : 'running'
+        })
       })
       vi.mocked(plans.updateStep).mockResolvedValueOnce({
         id: 'verify-report',
@@ -583,12 +604,28 @@ describe('runPmCoordinator — the group’s members', () => {
       stepId: 'step1'
     })
     expect(JSON.stringify(result)).toContain('Which account?')
+    expect(plan.updateStep).toHaveBeenCalledWith('step1', {
+      status: 'running',
+      assignedAgentId: 'a1',
+      taskId: 't1'
+    })
+    expect(emit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'plan_step_updated',
+        stepId: 'step1',
+        patch: expect.objectContaining({
+          assignedAgentId: 'a1',
+          completedAt: null
+        })
+      })
+    )
     expect(plan.updateStep).toHaveBeenCalledWith(
       'step1',
       expect.objectContaining({
         status: 'pending',
         note: 'Needs PM: Which account?'
-      })
+      }),
+      't1'
     )
     expect(emit).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -630,7 +667,8 @@ describe('runPmCoordinator — the group’s members', () => {
       expect.objectContaining({
         status: 'pending',
         note: 'Needs PM: Which folder?'
-      })
+      }),
+      't1'
     )
     expect(emit).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -639,6 +677,111 @@ describe('runPmCoordinator — the group’s members', () => {
         patch: expect.objectContaining({ status: 'pending' })
       })
     )
+  })
+
+  it('returns the full failed report to the PM as a tool error without a duplicate employee message', async () => {
+    const engine = await import('@main/lib/ai/philharmonic/execution-engine')
+    const plan = await import('@main/lib/db/plan-queries')
+    const { delegate } = await delegateTool(['a1'])
+    const output = '[Codex · error]\nPartial work\nError: missing file'
+    vi.mocked(plan.updateStep).mockResolvedValue({
+      id: 's1',
+      status: 'running'
+    } as never)
+    vi.mocked(engine.runDelegatedTask).mockResolvedValueOnce({
+      output,
+      messageId: 'm1',
+      failure: { status: 'failed', reason: 'missing file' }
+    })
+    createConversationMessage.mockClear()
+    const result = await delegate.execute('x', {
+      employeeId: 'a1',
+      instructions: 'test',
+      stepId: 's1'
+    })
+    expect(result).toMatchObject({
+      isError: true,
+      content: [{ type: 'text', text: output }]
+    })
+    expect(plan.updateStep).toHaveBeenLastCalledWith(
+      's1',
+      expect.objectContaining({
+        status: 'failed',
+        output,
+        note: 'missing file'
+      }),
+      't1'
+    )
+    expect(createConversationMessage).not.toHaveBeenCalled()
+  })
+
+  it('wakes the PM once on a background launch failure, with the task and employee identified', async () => {
+    const engine = await import('@main/lib/ai/philharmonic/execution-engine')
+    const { delegate } = await delegateTool(['a1'])
+    vi.mocked(engine.runDelegatedTask).mockRejectedValueOnce(
+      new Error('Unable to resume session')
+    )
+    recorder.input.mockClear()
+    await delegate.execute('x', {
+      employeeId: 'a1',
+      instructions: 'test',
+      mode: 'background'
+    })
+    await vi.waitFor(() =>
+      expect(recorder.input).toHaveBeenCalledWith(
+        'report',
+        expect.stringMatching(
+          /task t1 .*employee a1.*Unable to resume session/u
+        )
+      )
+    )
+    expect(recorder.input).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not restart the PM after the owner interrupts a background step', async () => {
+    const engine = await import('@main/lib/ai/philharmonic/execution-engine')
+    const { delegate } = await delegateTool(['a1'])
+    vi.mocked(engine.runDelegatedTask).mockResolvedValueOnce({
+      output: 'Stopped',
+      messageId: 'm1',
+      failure: { status: 'cancelled', reason: 'Interrupted' }
+    })
+    recorder.input.mockClear()
+    await delegate.execute('x', {
+      employeeId: 'a1',
+      instructions: 'test',
+      mode: 'background'
+    })
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0)
+    })
+    expect(recorder.input).not.toHaveBeenCalled()
+  })
+
+  it('delivers back-to-back background reports to the PM in turn order', async () => {
+    const engine = await import('@main/lib/ai/philharmonic/execution-engine')
+    const { delegate } = await delegateTool(['a1'])
+    const reports: Promise<void>[] = []
+    vi.mocked(engine.runDelegatedTask).mockImplementationOnce(
+      async ({ onFollowUp }) => {
+        reports.push(
+          onFollowUp!({ output: 'Verification finished', messageId: 'm1' })
+        )
+        await Promise.resolve()
+        return { output: 'Build started', messageId: 'm1' }
+      }
+    )
+    recorder.input.mockClear()
+    await delegate.execute('x', {
+      employeeId: 'a1',
+      instructions: 'test',
+      mode: 'background'
+    })
+    await Promise.all(reports)
+    expect(recorder.input.mock.calls).toEqual([
+      ['report', expect.stringContaining('Build started')],
+      ['report', expect.stringContaining('Verification finished')]
+    ])
   })
 
   it('queues a CLI follow-up behind the active PM and records a report round', async () => {

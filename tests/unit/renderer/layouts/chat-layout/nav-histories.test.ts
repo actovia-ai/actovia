@@ -16,6 +16,17 @@ import type { Chat } from '@/types/db'
 
 const t = (key: string) => key
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t }) }))
+let running: string | undefined
+let changed: (() => void) | undefined
+vi.mock('@/lib/stream-manager', () => ({
+  isStreaming: (id: string) => id === running,
+  subscribeToStreams: (listener: () => void) => {
+    changed = listener
+    return () => {
+      changed = undefined
+    }
+  }
+}))
 
 const toast = { success: vi.fn(), error: vi.fn() }
 vi.mock('@/components/ui/toast', () => {
@@ -114,6 +125,22 @@ const copyItem = () =>
   )
 
 describe('a chat row in the sidebar', () => {
+  it('swaps the timestamp for a spinner only while this background chat runs', async () => {
+    const spinner = () => host.querySelector('[data-slot="spinner"]')
+    expect(spinner()).toBeNull()
+    await act(() => {
+      running = chat.id
+      changed?.()
+    })
+    expect(spinner()?.getAttribute('aria-label')).toBe('common:state.loading')
+    expect(copyItem()).toBeTruthy()
+    await act(() => {
+      running = undefined
+      changed?.()
+    })
+    expect(spinner()).toBeNull()
+  })
+
   it('copies the conversation id from its menu and says so', async () => {
     expect(copyItem()?.textContent).toContain('chat:sidebar.history.copyId')
 

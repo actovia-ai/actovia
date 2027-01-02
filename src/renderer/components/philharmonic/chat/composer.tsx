@@ -23,6 +23,7 @@ import {
   compactFieldWidth,
   wrapsPastOneLine
 } from '@/components/chat/composer/composer-layout'
+import { composerStyles } from '@/components/chat/composer/composer-styles'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from '@/components/ui/toast'
@@ -281,8 +282,13 @@ export function Composer({
           </Button>
         </div>
       </div>
-      <div className="flex w-full flex-col rounded-[28px] shadow-[0_2px_6px_rgb(0_0_0/0.04),0_10px_28px_rgb(0_0_0/0.06)]">
-        <div className="border-border focus-within:border-foreground/20 bg-card/90 flex flex-col gap-1.5 rounded-[28px] border px-2.5 py-2 backdrop-blur-md transition-colors">
+      <div className={cn(composerStyles.shadow, 'flex w-full flex-col')}>
+        <div
+          className={cn(
+            composerStyles.surface,
+            'bg-card/90 flex flex-col gap-1.5 backdrop-blur-md'
+          )}
+        >
           {mentions.length > 0 && (
             <div className="flex flex-wrap gap-1 px-1 pb-1">
               {mentions.map((mention) => (
@@ -359,7 +365,8 @@ export function Composer({
               }
               rows={1}
               className={cn(
-                'text-chat max-h-[45dvh] min-h-8 w-full min-w-0 resize-none rounded-none border-none bg-transparent! px-1 py-1 leading-6 shadow-none focus-visible:ring-0 md:text-chat',
+                composerStyles.field,
+                'max-h-[45dvh]',
                 expanded ? 'mb-1 [grid-area:field]' : '[grid-area:middle]'
               )}
             />

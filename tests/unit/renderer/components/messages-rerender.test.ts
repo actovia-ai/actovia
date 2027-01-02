@@ -252,6 +252,32 @@ describe('groupIntoSegments with a cache', () => {
 })
 
 describe('buildCitationSources with a cache', () => {
+  it('retains existing citation arrays across prepends but invalidates changed metadata', () => {
+    const segments = new Map()
+    const cache = { turns: [], sources: [] }
+    const first = buildCitationSources(
+      groupIntoSegments(HISTORY, segments),
+      cache,
+      SOURCES.map((s) => ({ ...s }))
+    )
+    const prepended = groupIntoSegments(
+      [
+        user('u0', 'older'),
+        webSearch('t0'),
+        assistant('a0', 'old'),
+        ...HISTORY
+      ],
+      segments
+    )
+    const next = buildCitationSources(prepended, cache, [])
+    for (const [turn, sources] of first) expect(next.get(turn)).toBe(sources)
+    const changed = buildCitationSources(prepended, cache, [
+      { ...SOURCES[0], title: 'New' }
+    ])
+    for (const turn of first.keys())
+      expect(changed.get(turn)?.[0].title).toBe('New')
+  })
+
   it('reuses the arrays of turns whose sources cannot have changed', () => {
     const segmentCache = new Map()
     const cache = { turns: [], sources: [] }

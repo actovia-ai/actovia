@@ -138,9 +138,14 @@ export function applyAgentEvent(card: AgentCard, e: AgentEvent): AgentCard {
         ? card
         : { ...card, notices: [...card.notices, e.text] }
     case 'turn_end': {
-      const blocks = card.pending.trim()
-        ? [...card.blocks, card.pending]
-        : card.blocks
+      // Claude may send the only complete answer in result. Both CLIs can
+      // also repeat a block we have already committed. Keep progress blocks
+      // and replace an unfinished stream only when it prefixes the answer.
+      const final = e.ok && !e.interrupted && e.text.trim() ? e.text : ''
+      const blocks = [...card.blocks]
+      if (card.pending.trim() && !final.startsWith(card.pending))
+        blocks.push(card.pending)
+      if (final && card.blocks.at(-1) !== final) blocks.push(final)
       const state = e.interrupted ? 'stopped' : e.ok ? 'done' : 'error'
       return {
         ...card,
@@ -150,7 +155,9 @@ export function applyAgentEvent(card: AgentCard, e: AgentEvent): AgentCard {
         denials: card.denials + e.denials,
         state,
         error:
-          state === 'error' ? e.text || 'The turn ended with an error.' : null
+          state === 'error'
+            ? maskLogText(e.text) || 'The turn ended with an error.'
+            : null
       }
     }
     case 'quota':
@@ -165,7 +172,7 @@ export function applyAgentEvent(card: AgentCard, e: AgentEvent): AgentCard {
         state: e.expected ? 'stopped' : 'error',
         error: e.expected
           ? null
-          : e.stderrTail ||
+          : maskLogText(e.stderrTail) ||
             `${CLI_NAMES[card.runtime]} exited (code ${e.code ?? '?'}).`
       }
   }

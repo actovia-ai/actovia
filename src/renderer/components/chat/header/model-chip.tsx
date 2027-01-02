@@ -25,7 +25,7 @@ import { cn } from '@/lib/utils'
 
 const PROVIDERS_TAB = '/settings?tab=ai-providers'
 const CHIP =
-  'no-drag h-6 max-w-56 gap-1 rounded-full px-2.5 text-xs font-normal'
+  'no-drag h-6 max-w-56 gap-1 rounded-lg px-2 text-xs font-normal text-muted-foreground'
 
 /**
  * The model answering this chat (spec 2026-10-08 §4; owner, 2026-10-21: the
@@ -51,7 +51,7 @@ export function ModelChip({ chatId }: { chatId: string }) {
   if (!settings || !provider || !model || !providerHasKey(settings, provider)) {
     return (
       <Button
-        variant="outline"
+        variant="ghost"
         size="xs"
         className={CHIP}
         data-testid={TEST_IDS.chat.header.modelChip}
@@ -83,7 +83,7 @@ export function ModelChip({ chatId }: { chatId: string }) {
       <PopoverTrigger
         render={
           <Button
-            variant="outline"
+            variant="ghost"
             size="xs"
             className={CHIP}
             data-testid={TEST_IDS.chat.header.modelChip}

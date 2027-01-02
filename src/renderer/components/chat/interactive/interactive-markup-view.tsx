@@ -81,7 +81,9 @@ function Range({
         max={props.max}
         step={props.step}
         value={value}
-        onValueChange={change}
+        onValueChange={(next) => {
+          if (typeof next === 'number') change(next)
+        }}
         className="[&_[data-slot=slider-track]]:bg-muted-foreground/25 [&_[data-slot=slider-control]]:min-h-8 [&_[data-slot=slider-thumb]]:size-3.5"
       />
     </Field>

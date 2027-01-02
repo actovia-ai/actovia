@@ -51,6 +51,9 @@ export const TEST_IDS = {
     tab: 'schedule.tab',
     taskCard: 'schedule.task-card',
     cancelButton: 'schedule.cancel-button',
+    archiveDialog: 'schedule.archive-dialog',
+    archiveConfirmButton: 'schedule.archive-confirm-button',
+    restoreButton: 'schedule.restore-button',
     editButton: 'schedule.edit-button',
     originLink: 'schedule.origin-link',
     originDeleted: 'schedule.origin-deleted'
@@ -96,6 +99,7 @@ export const TEST_IDS = {
     revokeButton: 'devices.revoke-button',
     renameButton: 'devices.rename-button',
     resetButton: 'devices.reset-button',
+    testPushButton: 'devices.test-push-button',
     /** The notice shown while the certificate's key does not decrypt. */
     certificateUnreadable: 'devices.certificate-unreadable',
     /** In that notice: Reset all, the way back. */
@@ -217,9 +221,11 @@ export const TEST_IDS = {
     /** The "Actovia everywhere" dialog (iPhone, Health, CLI). */
     appsDialog: 'chat-layout.apps-dialog',
     /** In that dialog: Settings → Devices, to pair an iPhone. */
-    appsPairIphone: 'chat-layout.apps-pair-iphone',
+    appsPairPhone: 'chat-layout.apps-pair-phone',
     /** One per chat in the sidebar: the "…" that opens its menu. */
     historyItemMenu: 'chat-layout.history-item-menu',
+    /** A Chat with an active scheduled task. */
+    scheduledChatIcon: 'chat-layout.scheduled-chat-icon',
     /** In that menu: puts the conversation's id on the clipboard. */
     copyChatId: 'chat-layout.copy-chat-id'
   },
@@ -386,7 +392,9 @@ export const TEST_IDS = {
       select: 'chat.interactive-ui.select',
       details: 'chat.interactive-ui.details',
       toggle: 'chat.interactive-ui.toggle',
-      illustration: 'chat.interactive-ui.illustration'
+      illustration: 'chat.interactive-ui.illustration',
+      fallback: 'chat.interactive-ui.fallback',
+      fallbackToggle: 'chat.interactive-ui.fallback-toggle'
     },
     /** The chat header (chat/header/): the history arrows, the title group, the panel toggle. */
     header: {

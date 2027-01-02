@@ -34,7 +34,7 @@ function ContentHeader({ chat }: { chat: boolean }) {
       reserveTrafficLights={!open}
       className={
         chat
-          ? 'bg-card/70 absolute inset-x-0 top-0 z-30 backdrop-blur-xl'
+          ? 'workspace-header absolute inset-x-0 top-0 z-30'
           : 'relative z-30'
       }
     >

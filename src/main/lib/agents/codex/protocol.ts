@@ -253,6 +253,9 @@ export function createCodexParser(nonce: string): CodexParser {
   let model: string | null = null
   const fileChanges = new Map<string, FileChange[]>()
   let lastText = ''
+  let activeTurn: string | null = null
+  let finishedTurn: string | null = null
+  const completedItems = new Set<string>()
   let declined = 0
   const openSteps = new Set<string>()
 
@@ -262,6 +265,56 @@ export function createCodexParser(nonce: string): CodexParser {
     threadId !== '' &&
     typeof params.threadId === 'string' &&
     params.threadId !== threadId
+  const staleTurn = (id: string | null) =>
+    id !== null &&
+    (id === finishedTurn || (activeTurn !== null && id !== activeTurn))
+
+  // Some turns include completed items again in the closing snapshot. A
+  // snapshot can also be the only place the full reply or file list arrives.
+  function completeItem(item: Json): AgentEvent[] {
+    const id = str(item.id)
+    if (!id || completedItems.has(id)) return []
+    if (item.type === 'agentMessage') {
+      const text = str(item.text)
+      if (!text) return []
+      completedItems.add(id)
+      lastText = text
+      return [{ type: 'text', text }]
+    }
+    completedItems.add(id)
+    const recordedChanges = fileChanges.get(id)
+    fileChanges.delete(id)
+    const step = stepOf(item)
+    if (!step) return []
+    const started = openSteps.has(id)
+    openSteps.delete(id)
+    if (item.status === 'declined') declined++
+    const exitCode =
+      item.type === 'commandExecution' && typeof item.exitCode === 'number'
+        ? item.exitCode
+        : undefined
+    const changes =
+      item.type === 'fileChange' && item.status === 'completed'
+        ? (Array.isArray(item.changes)
+            ? item.changes.filter(isObj)
+            : (recordedChanges ?? [])
+          ).flatMap((change) => fileChangeOf(change))
+        : undefined
+    const events: AgentEvent[] = []
+    if (!started) events.push({ type: 'step_start', id, ...step })
+    events.push({
+      type: 'step_end',
+      id,
+      isError:
+        item.status === 'failed' ||
+        item.status === 'inProgress' ||
+        item.status === 'declined' ||
+        (exitCode !== undefined && exitCode !== 0),
+      ...(changes ? { changes } : {}),
+      ...(exitCode === undefined ? {} : { exitCode })
+    })
+    return events
+  }
 
   function serverRequest(
     rpcId: number | string,
@@ -269,12 +322,13 @@ export function createCodexParser(nonce: string): CodexParser {
     params: Json
   ): ParsedMessage {
     const requestId = `${nonce}:${rpcId}`
-    if (foreign(params)) {
+    if (foreign(params) || staleTurn(str(params.turnId))) {
       const refused = DECLINED[method]
+      const source = foreign(params) ? 'another thread' : 'an inactive turn'
       return {
         events: [
           notice(
-            `Codex asked for “${method}” on another thread; Actovia declined it.`
+            `Codex asked for “${method}” on ${source}; Actovia declined it.`
           )
         ],
         refusal: refused
@@ -283,7 +337,7 @@ export function createCodexParser(nonce: string): CodexParser {
               rpcId,
               error: {
                 code: -32601,
-                message: `Actovia does not handle ${method} for another thread`
+                message: `Actovia does not handle ${method} for ${source}`
               }
             }
       }
@@ -417,27 +471,35 @@ export function createCodexParser(nonce: string): CodexParser {
         }
       }
       if (id !== null && method) return serverRequest(id, method, params)
-      // Another thread's turn must never start, fill or end this run's.
+      const item = isObj(params.item) ? params.item : null
+      const turn = isObj(params.turn) ? params.turn : {}
+      const turnId = str(params.turnId) ?? str(turn.id)
+      // A delayed event from the previous turn must not settle the next task.
       if (
-        (method?.startsWith('turn/') || method?.startsWith('item/')) &&
-        foreign(params)
+        (method?.startsWith('item/') ||
+          method?.startsWith('turn/') ||
+          method === 'serverRequest/resolved' ||
+          method === 'error') &&
+        (foreign(params) || staleTurn(turnId))
       )
         return { events: [] }
-      const item = isObj(params.item) ? params.item : null
       switch (method) {
         case 'turn/started': {
-          const turn = isObj(params.turn) ? params.turn : {}
+          activeTurn = turnId
           return {
             events: [{ type: 'init', cliSessionId: threadId, model }],
             turnId: str(turn.id) ?? undefined
           }
         }
         case 'item/agentMessage/delta':
+          if (completedItems.has(str(params.itemId) ?? ''))
+            return { events: [] }
           return str(params.delta)
             ? { events: [{ type: 'text_delta', delta: str(params.delta)! }] }
             : { events: [] }
         case 'item/started': {
-          if (!item || !str(item.id)) return { events: [] }
+          if (!item || !str(item.id) || completedItems.has(str(item.id)!))
+            return { events: [] }
           if (item.type === 'fileChange' && Array.isArray(item.changes))
             fileChanges.set(
               str(item.id)!,
@@ -449,49 +511,17 @@ export function createCodexParser(nonce: string): CodexParser {
             ? { events: [{ type: 'step_start', id: str(item.id)!, ...step }] }
             : { events: [] }
         }
-        case 'item/completed': {
-          const id = str(item?.id)
-          if (!item || !id) return { events: [] }
-          if (item.type === 'agentMessage') {
-            const text = str(item.text) ?? ''
-            if (!text) return { events: [] }
-            lastText = text
-            return { events: [{ type: 'text', text }] }
-          }
-          const recordedChanges = fileChanges.get(id)
-          fileChanges.delete(id)
-          if (!stepOf(item)) return { events: [] }
-          openSteps.delete(id)
-          if (item.status === 'declined') declined++
-          const exitCode =
-            item.type === 'commandExecution' &&
-            typeof item.exitCode === 'number'
-              ? item.exitCode
-              : undefined
-          const changes =
-            item.type === 'fileChange' && item.status === 'completed'
-              ? (Array.isArray(item.changes)
-                  ? item.changes.filter(isObj)
-                  : (recordedChanges ?? [])
-                ).flatMap(fileChangeOf)
-              : undefined
-          return {
-            events: [
-              {
-                type: 'step_end',
-                id,
-                isError:
-                  item.status === 'failed' ||
-                  item.status === 'declined' ||
-                  (exitCode !== undefined && exitCode !== 0),
-                ...(changes ? { changes } : {}),
-                ...(exitCode !== undefined ? { exitCode } : {})
-              }
-            ]
-          }
-        }
+        case 'item/completed':
+          return { events: item ? completeItem(item) : [] }
         case 'turn/completed': {
-          const turn = isObj(params.turn) ? params.turn : {}
+          const recovered = Array.isArray(turn.items)
+            ? turn.items.flatMap((entry) =>
+                isObj(entry) ? completeItem(entry) : []
+              )
+            : []
+          finishedTurn = turnId ?? activeTurn
+          activeTurn = null
+          completedItems.clear()
           const status = str(turn.status)
           const error = isObj(turn.error) ? str(turn.error.message) : null
           const closing: AgentEvent[] = [...openSteps].map((sid) => ({
@@ -505,12 +535,15 @@ export function createCodexParser(nonce: string): CodexParser {
             type: 'turn_end',
             ok: status === 'completed',
             interrupted: status === 'interrupted',
-            text: status === 'failed' ? (error ?? lastText) : lastText,
+            text:
+              status === 'failed'
+                ? (error ?? 'Codex failed to complete the turn.')
+                : lastText,
             denials: declined
           }
           lastText = ''
           declined = 0
-          return { events: [...closing, event] }
+          return { events: [...recovered, ...closing, event] }
         }
         case 'item/fileChange/patchUpdated': {
           const iid = str(params.itemId)

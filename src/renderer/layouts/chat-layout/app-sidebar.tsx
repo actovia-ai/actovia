@@ -1,18 +1,17 @@
 import { TEST_IDS } from '@actovia/shared/constants/test-ids'
 import {
-  PlusIcon,
-  SearchIcon,
   LibraryBigIcon,
-  Clock01Icon
+  Appointment02Icon,
+  QuillWrite02Icon
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { useSetAtom } from 'jotai'
+import { useAtom } from 'jotai'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router'
 
 import { WindowToolbar } from '@/components/app/window-drag-region'
-import { WorkspaceSwitcher } from '@/components/app/workspace-switcher'
+import { WorkspaceHeading } from '@/components/app/workspace-heading'
 import { HistoryArrows } from '@/components/chat/header/history-arrows'
 import {
   Sidebar,
@@ -24,7 +23,6 @@ import {
   SidebarMenuItem,
   SidebarTrigger
 } from '@/components/ui/sidebar'
-import { MOD_KEY } from '@/hooks/use-keyboard-shortcuts'
 import { isSearchChatsVisibleAtom } from '@/stores/chat'
 
 import { NavFooter } from './nav-footer'
@@ -34,7 +32,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { t } = useTranslation('chat')
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const setIsSearchChatsVisible = useSetAtom(isSearchChatsVisibleAtom)
+  const [searchOpen, setSearchOpen] = useAtom(isSearchChatsVisibleAtom)
 
   return (
     <Sidebar collapsible="none" className="h-full w-full" {...props}>
@@ -43,29 +41,20 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           <SidebarTrigger />
           <HistoryArrows />
         </WindowToolbar>
-        <div className="flex items-center px-1">
-          <WorkspaceSwitcher />
-        </div>
-        <SidebarMenu className="gap-0.5">
+        <WorkspaceHeading
+          searchLabel={t('sidebar.nav.search')}
+          searchOpen={searchOpen}
+          onSearch={() => setSearchOpen(true)}
+          searchTestId={TEST_IDS.chatLayout.searchButton}
+        />
+        <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
               data-testid={TEST_IDS.chatLayout.newChat}
               onClick={() => navigate('/')}
             >
-              <HugeiconsIcon icon={PlusIcon} />
+              <HugeiconsIcon icon={QuillWrite02Icon} />
               <span>{t('sidebar.nav.new')}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              data-testid={TEST_IDS.chatLayout.searchButton}
-              onClick={() => setIsSearchChatsVisible(true)}
-            >
-              <HugeiconsIcon icon={SearchIcon} />
-              <span className="flex-1">{t('sidebar.nav.search')}</span>
-              <span className="text-muted-foreground text-xs tracking-wide">
-                {MOD_KEY}⇧F
-              </span>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
@@ -84,7 +73,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               isActive={pathname === '/scheduled'}
               onClick={() => navigate('/scheduled')}
             >
-              <HugeiconsIcon icon={Clock01Icon} />
+              <HugeiconsIcon icon={Appointment02Icon} />
               <span>{t('sidebar.nav.scheduled')}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>

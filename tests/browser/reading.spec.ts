@@ -116,8 +116,8 @@ for (const theme of ['light', 'dark']) {
     await page.goto('/__test/settings?reading')
     const article = page.locator('[data-reading-example] > .markdown')
     await expect(article).toBeVisible()
-    await expect(article).toHaveCSS('font-size', '14px')
-    await expect(article).toHaveCSS('line-height', '25.2px')
+    await expect(article).toHaveCSS('font-size', '13px')
+    await expect(article).toHaveCSS('line-height', '23.4px')
     await expect(article.locator('p').first()).toHaveCSS('font-weight', '400')
     await expect(article).toHaveCSS('width', '704px')
     const userBubble = page.locator('[data-reading-example] .bg-bubble').first()
@@ -125,8 +125,8 @@ for (const theme of ['light', 'dark']) {
       .locator('[data-message-id="reading-pm"] .markdown')
       .first()
     for (const [width, fontSize] of [
-      [1280, '14px'],
-      [1439, '14px'],
+      [1280, '13px'],
+      [1439, '13px'],
       [1440, '16px']
     ] as const) {
       await page.setViewportSize({ width, height: 1150 })

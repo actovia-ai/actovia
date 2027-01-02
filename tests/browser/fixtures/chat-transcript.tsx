@@ -1,8 +1,14 @@
 import type { ChatMessage, ChatStatus } from '@actovia/shared/types/chat'
+import type { ChatPage } from '@actovia/shared/types/chat-page'
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { InteractiveProvider } from '@/components/chat/interactive/interactive-context'
 import Messages from '@/components/chat/messages'
+import { TranscriptSkeleton } from '@/components/chat/transcript-skeleton'
+import { useOlderPages } from '@/hooks/use-older-pages'
+import { convertToUIMessages } from '@/lib/utils'
+import { fetchChatPage } from '@/services/chat'
 
 const suggestions = [
   '```actovia-follow-ups',
@@ -40,11 +46,37 @@ export function ChatTranscriptExample({
   long: boolean
   confirmation: boolean
 }) {
+  const history = location.search.includes('history')
+  const { data } = useQuery({
+    queryKey: ['fixture-chat-history'],
+    queryFn: () => fetchChatPage('fixture-chat'),
+    enabled: history
+  })
+  if (history && !data) return <TranscriptSkeleton />
+  return (
+    <Transcript
+      long={long || history}
+      confirmation={confirmation}
+      initial={data}
+    />
+  )
+}
+
+function Transcript({
+  long,
+  confirmation,
+  initial
+}: {
+  long: boolean
+  confirmation: boolean
+  initial?: ChatPage
+}) {
   const [status, setStatus] = useState<ChatStatus>(
     long || confirmation ? 'idle' : 'streaming'
   )
   const [streamedCards, setStreamedCards] = useState(0)
   const [messages, setMessages] = useState(() => {
+    if (initial) return convertToUIMessages(initial.messages)
     if (long)
       return Array.from({ length: 140 }, (_, i) =>
         makeTurn(
@@ -58,6 +90,22 @@ export function ChatTranscriptExample({
       ? '```actovia-confirm\n{"title":"Add to your calendar?"}\n```'
       : 'The two options fit your budget.'
     return makeTurn(1, `${answer}\n\n${suggestions}`)
+  })
+
+  const older = useOlderPages({
+    chatId: 'fixture-chat',
+    initial: location.search.includes('paging')
+      ? {
+          hasOlder: true,
+          olderCursor: 'question-1',
+          messages: [],
+          sources: [],
+          questions: [
+            { runId: 'question-0', text: 'Older question', createdAt: 0 }
+          ]
+        }
+      : initial,
+    setMessages
   })
 
   function growResponse() {
@@ -123,6 +171,7 @@ export function ChatTranscriptExample({
           chatId="fixture-chat"
           status={status}
           messages={messages}
+          {...older}
           regenerate={() => {}}
           chooseAttempt={() => {}}
         />

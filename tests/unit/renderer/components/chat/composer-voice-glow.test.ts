@@ -27,16 +27,6 @@ vi.mock('@/components/ui/toast', () => {
     }
   }
 })
-let beam: Record<string, unknown> = {}
-vi.mock('border-beam', () => ({
-  BorderBeam: ({
-    children,
-    ...props
-  }: Record<string, unknown> & { children?: ReactNode }) => {
-    beam = props
-    return createElement('div', null, children)
-  }
-}))
 let resolvedTheme = 'light'
 vi.mock('next-themes', () => ({ useTheme: () => ({ resolvedTheme }) }))
 vi.mock('react-router', () => ({
@@ -192,21 +182,20 @@ describe('the composer voice glow', () => {
     // Its own clip stays: left visible, the bloom showed past the pill.
     expect(glow.style).toBeUndefined()
     expect(glow.className).toContain('rounded-[28px]')
-    expect(glow.className).toContain('shadow-')
+    expect(glow.className).toContain('shadow-composer')
     const pill = host.querySelector('[data-glow] > div')
     expect(pill?.className).toContain('rounded-[28px]')
     expect(pill?.className).not.toContain('shadow-')
   })
 
-  it('takes the idle beam’s place while recording, and gives it back', async () => {
+  it('keeps the field and the same shadow when recording starts and stops', async () => {
     await show()
-    expect(beam.active).toBe(true)
-
-    await press('recorder.dictate')
-    expect(beam.active).toBe(false)
-
-    await press('recorder.stopRecording')
-    expect(beam.active).toBe(true)
+    const field = host.querySelector('textarea')
+    for (const control of ['recorder.dictate', 'recorder.stopRecording']) {
+      await press(control)
+      expect(host.querySelector('textarea')).toBe(field)
+      expect(glow.className).toContain('shadow-composer')
+    }
   })
 
   it('says it is listening in the field while recording', async () => {

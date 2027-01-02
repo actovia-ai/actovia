@@ -63,6 +63,13 @@
   "toolFailedToast": {
     "title": "Tool failed: {{tool}}"
   },
+  "interactiveUi": {
+    "fallback": {
+      "unavailable": "Interactive card unavailable",
+      "showCode": "Show code",
+      "hideCode": "Hide code"
+    }
+  },
   "messageAction": {
     "copy": "Copy",
     "regenerate": "Regenerate",
@@ -278,7 +285,8 @@
       "free": "Free space",
       "estimated": "Estimated",
       "asOf": "As of {{time}}.",
-      "compactsAt": "Compacts when messages reach {{percent}}%.",
+      "compaction": "Compaction",
+      "compactsAt": "History is compacted after a turn if messages and summaries exceed {{percent}}% of the window.",
       "compactionOff": "Compaction is off.",
       "empty": "Send a message to see what fills this chat's context."
     },
@@ -292,6 +300,7 @@
       "favoriteAction": "Favorite",
       "unfavorite": "Unfavorite",
       "favoritesGroup": "Favorites",
+      "hasScheduledTask": "Has scheduled tasks",
       "chats": "Chats",
       "more": "More",
       "rename": "Rename",
@@ -559,21 +568,22 @@
   },
   "apps": {
     "title": "Actovia everywhere",
-    "description": "This Mac is the hub. Reach it from your phone or your terminal — your chats, keys and memory stay here.",
+    "description": "Connect from your phone or terminal. Your chats, keys and memory stay on this computer.",
     "learnMore": "Learn more",
-    "iphone": {
-      "title": "Actovia for iPhone",
-      "body": "Chat and run your Groups from your phone, at home or away. It pairs with this Mac by QR code.",
-      "pair": "Pair an iPhone",
-      "download": "Get the iOS app"
+    "mobile": {
+      "title": "Actovia for iPhone & Android",
+      "body": "Scan a QR code to pair your phone, then pick up your chats and manage groups on the go.",
+      "pair": "Pair a phone",
+      "download": "Get the iOS app",
+      "apk": "Android APK"
     },
     "health": {
       "title": "Health",
-      "body": "On the iPhone app, ask about your sleep, activity and heart from Apple Health. The day's figures go with the question; nothing else leaves the phone."
+      "body": "Ask about sleep, activity and heart health on iPhone. Only the Apple Health data for your question is shared."
     },
     "cli": {
       "title": "Actovia CLI",
-      "body": "Install skills, pair devices, lock or restart the app — from your terminal."
+      "body": "Install skills, pair devices and manage Actovia from your terminal."
     }
   }
 }

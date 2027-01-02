@@ -21,6 +21,7 @@ import {
   startStream,
   stopStream,
   subscribe,
+  syncStreamHistory,
   unsubscribe
 } from '@/lib/stream-manager'
 
@@ -32,6 +33,7 @@ export interface UseChatOptions {
   chatTitle: string
   api: string
   messages?: ChatMessage[]
+  activeRunId?: string
   generateId?: () => string
   onFinish?: (messages: ChatMessage[]) => void
   onError?: (error: Error) => void
@@ -113,11 +115,17 @@ export function useChat(options: UseChatOptions): UseChatHelpers {
   // straight through its `memo`.
   const [messages, setMessagesState] = useState<ChatMessage[]>(initialMessages)
   const messagesRef = useRef(messages)
-  const setMessages = useCallback<UseChatHelpers['setMessages']>((next) => {
-    const value = typeof next === 'function' ? next(messagesRef.current) : next
-    messagesRef.current = value
-    setMessagesState(value)
-  }, [])
+  const setMessages = useCallback<UseChatHelpers['setMessages']>(
+    (next) => {
+      const previous = messagesRef.current
+      const value = typeof next === 'function' ? next(previous) : next
+      if (typeof next === 'function' && isStreamActive(id))
+        syncStreamHistory(id, previous, value)
+      messagesRef.current = value
+      setMessagesState(value)
+    },
+    [id]
+  )
   const [status, setStatus] = useState<ChatStatus>(() =>
     isStreamActive(id) ? 'streaming' : 'idle'
   )
@@ -178,15 +186,27 @@ export function useChat(options: UseChatOptions): UseChatHelpers {
     }
   }, [setMessages])
 
-  // Subscribe to an existing background stream on mount
+  // The page is fetched for this visit. Rejoin a server run after a reload or on another client.
+  const activeRunId = options.activeRunId
   useEffect(() => {
     if (isStreamActive(id)) {
       subscribe(id, makeSubscriber())
+    } else if (activeRunId) {
+      currentRunRef.current = activeRunId
+      startStream({
+        chatId: id,
+        chatTitle: chatTitleRef.current,
+        api,
+        body: {},
+        resumeRunId: activeRunId,
+        initialMessages: messagesRef.current,
+        subscriber: makeSubscriber()
+      })
     }
     return () => {
       unsubscribe(id)
     }
-  }, [id, makeSubscriber])
+  }, [id, api, activeRunId, makeSubscriber])
 
   const stop = useCallback(() => {
     stopStream(id)

@@ -11,6 +11,7 @@ import {
   createConversationMessage,
   settleQuestionMessage
 } from '../../db/conversation-queries'
+import { pushEvent } from '../../lan/push-events'
 import { logger } from '../../logger'
 import { askUserRegistry, type AskOutcome } from './ask-user-registry'
 
@@ -74,7 +75,14 @@ export async function askOwner(args: {
     { question, options, questionId, messageId },
     {
       signal: args.signal,
-      onActive: (ask) => emit({ type: 'ask_user', conversationId, ...ask }),
+      onActive: (ask) => {
+        emit({ type: 'ask_user', conversationId, ...ask })
+        pushEvent('group-question', {
+          kind: 'group',
+          id: conversationId,
+          body: question
+        })
+      },
       onSettled: settle
     }
   )

@@ -53,6 +53,33 @@ beforeEach(() => {
 })
 
 describe('runDelegatedTask', () => {
+  it.each(['failed', 'cancelled'] as const)(
+    'keeps %s CLI work out of completed tasks and preserves the output',
+    async (status) => {
+      agentRow = { id: 'a1', runtime: 'codex', isActive: true }
+      const report = {
+        output: 'Partial progress',
+        messageId: 'm1',
+        failure: { status, reason: 'Stopped before verification' },
+        usage: { inputTokens: 100, outputTokens: 20 }
+      }
+      runAgentEmployee.mockResolvedValueOnce(report)
+      expect(await call()).toEqual(report)
+      expect(updateTaskExecution).toHaveBeenLastCalledWith(
+        'exec-1',
+        expect.objectContaining({
+          status: 'failed',
+          error: report.failure.reason,
+          tokenUsage: report.usage
+        })
+      )
+      expect(updateTask).toHaveBeenLastCalledWith(
+        't1',
+        expect.objectContaining({ status, output: { result: report.output } })
+      )
+      expect(runAgentEmployee).toHaveBeenCalledTimes(1)
+    }
+  )
   it('uses the Philharmonic staff limit independently of the coding CLI limit', async () => {
     runtimeSettings.philharmonic.maxRunning = 1
     agentRow = { id: 'a1', name: 'Avery', runtime: 'actovia', isActive: true }

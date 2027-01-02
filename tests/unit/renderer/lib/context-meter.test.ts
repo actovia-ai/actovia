@@ -40,6 +40,22 @@ const withConversation = (n: number) =>
   })
 
 describe('contextMeter', () => {
+  it('compares the post-turn history count, independent of total prompt usage', () => {
+    const m = contextMeter({
+      ...withConversation(29800),
+      total: 57200,
+      contextWindow: 128000,
+      compactAt: 51200,
+      lcmTokens: 31200
+    })
+    expect(Math.round(m.percent!)).toBe(45)
+    expect(m.compactPercent).toBe(40)
+    expect(m.compactTokens).toBe(31200)
+    expect(m.pastCompaction).toBe(false)
+    expect(contextMeter(withConversation(29800)).compactTokens).toBe(29800)
+    expect(contextMeter(snapshot({ compactAt: null })).compactTokens).toBeNull()
+  })
+
   it('reads the share of the window and what is left', () => {
     const m = contextMeter(snapshot())
     expect(m.percent).toBeCloseTo(58.63, 2)

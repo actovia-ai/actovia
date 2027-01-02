@@ -1147,8 +1147,27 @@
     }
   },
   "devices": {
+    "push": {
+      "title": "Notifications",
+      "enabled": "Allow push notifications",
+      "scheduled": "Scheduled tasks completed",
+      "chat": "Replies in chats you’re away from",
+      "philharmonic": "Philharmonic results and requests for input",
+      "test": "Test notification",
+      "testHint": "Put Actovia in the background on your phone, then send a test.",
+      "send": "Send test",
+      "result": {
+        "accepted": "The push service accepted the test. Check Notification Center on your phone.",
+        "expired": "Turn notifications off and back on in Actovia on your phone.",
+        "rejected": "The push service rejected the notification. Check the relay configuration.",
+        "unavailable": "Couldn’t confirm the test. Try again later."
+      },
+      "registered": "Registered",
+      "waiting": "Open Actovia on your phone and go to Settings → Notifications to finish setup.",
+      "privacy": "Actovia’s relay and Apple or Google process the device token, event type, IP address and time. Your computer encrypts each preview. Only the paired phone can read it."
+    },
     "heading": "Paired devices",
-    "description": "Phones, tablets and browsers paired with this Mac. Each is an independent remote device with its own access and revocation.",
+    "description": "Phones, tablets and browsers paired with this computer. Each is an independent remote device with its own access and revocation.",
     "empty": "No paired devices",
     "emptyHint": "Pair a phone or browser to use Actovia remotely. You can revoke each device separately at any time.",
     "pair": "Pair a device",
@@ -1204,7 +1223,7 @@
       "unnamed": "A device"
     },
     "certificateUnreadable": {
-      "description": "This Mac can't read its pairing certificate — it was sealed by another keychain key, as happens after the app's signature changes or when data is copied from another computer. No device can connect until you reset: a new certificate is made and every device pairs again."
+      "description": "This computer can't read its pairing certificate — it was sealed by another keychain key, as happens after the app's signature changes or when data is copied from another computer. No device can connect until you reset: a new certificate is made and every device pairs again."
     }
   },
   "secrets": {
@@ -1239,7 +1258,7 @@
   "webAccess": {
     "heading": "Browser terminals",
     "enabledLabel": "Enable browser access",
-    "description": "Pair browsers as separate devices, just like phones. This Mac stays the hub and must remain running.",
+    "description": "Pair browsers as separate devices, just like phones. This computer stays the hub and must remain running.",
     "originLabel": "Browser address",
     "originHint": "Enter the exact HTTPS origin you open in the browser (for example, from Caddy, Nginx, or Tailscale Serve). Changing it requires browsers to verify again.",
     "proxyHint": "Forward this HTTPS address to 127.0.0.1:{{port}} (or host.docker.internal:{{port}} from Docker on Mac), preserving the original Host header. Tailscale Serve binds port 443 by default and conflicts with existing Nginx or Caddy services unless you pass --https.",
@@ -1254,22 +1273,22 @@
     "copyFailed": "Could not copy the code",
     "cancelPairing": "Cancel pairing",
     "connectTitle": "Connect to Actovia",
-    "connectDescription": "In Actovia on your Mac, open Settings → Devices → Pair a browser. Enter the code here, then create a passkey to protect this terminal.",
-    "pairedHint": "{{name}} is paired with your Mac. Verify with your passkey to continue.",
+    "connectDescription": "In Actovia on your computer, open Settings → Devices → Pair a browser. Enter the code here, then create a passkey to protect this terminal.",
+    "pairedHint": "{{name}} is paired with your computer. Verify with your passkey to continue.",
     "nameLabel": "Browser device name",
     "codeLabel": "Pairing code",
     "unlock": "Unlock this browser",
     "verifying": "Verifying…",
     "forget": "Forget this browser",
-    "forgetHint": "Remove only this device and its access. To reconnect, pair it again from your Mac.",
+    "forgetHint": "Remove only this device and its access. To reconnect, pair it again from your computer.",
     "lock": "Lock this browser",
     "lockHint": "End this browser session. Your other devices stay connected.",
     "remoteTerminal": "Paired browser terminal",
-    "connectionFailed": "Could not connect or verify. Check that your Mac is running and reachable. For pairing, request a fresh code and try again.",
-    "cancelled": "Verification was cancelled. Try again; for pairing, request a fresh code from your Mac.",
+    "connectionFailed": "Could not connect or verify. Check that your computer is running and reachable. For pairing, request a fresh code and try again.",
+    "cancelled": "Verification was cancelled. Try again; for pairing, request a fresh code from your computer.",
     "unsupported": "Open this page at its HTTPS address in a browser that supports passkeys. Insecure connections cannot pair.",
     "retry": "Retry connection",
-    "staticArtifact": "Interactive previews are available in the Mac app. You can read and download the source here.",
+    "staticArtifact": "Interactive previews are available in the desktop app. You can read and download the source here.",
     "downloadSource": "Download source"
   }
 }

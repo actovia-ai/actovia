@@ -227,6 +227,75 @@ const happy = (run: FakeRun) => {
 }
 
 describe('runAgentEmployee', () => {
+  for (const runtime of ['claude-code', 'codex'] as const) {
+    it(`keeps the ${runtime} task and immediate follow-up distinct even within one stdout read`, async () => {
+      const instructions = '保留原文 👋\n\n`x`\n'.repeat(4096)
+      const body = '报告\n  原样\t'.repeat(4096)
+      const onFollowUp = vi.fn()
+      const run = makeRun((r) => {
+        r.fire({ type: 'init', cliSessionId: 'cli-1', model: null })
+        r.fire({
+          type: 'turn_end',
+          ok: true,
+          interrupted: false,
+          text: body,
+          denials: 0
+        })
+        r.fire({
+          type: 'turn_end',
+          ok: true,
+          interrupted: false,
+          text: 'Late result',
+          denials: 0
+        })
+      })
+      const out = await runAgentEmployee(
+        args({
+          agent: { ...(agent as object), runtime },
+          instructions,
+          onFollowUp
+        }),
+        deps(run)
+      )
+      expect(run.sent).toHaveLength(1)
+      expect(run.sent[0]).toContain(instructions)
+      expect(out.output).toContain(body)
+      expect(out.output).not.toContain('Late result')
+      await vi.waitFor(() => expect(onFollowUp).toHaveBeenCalledTimes(1))
+      const report = onFollowUp.mock.calls[0][0]
+      expect(report.output).toContain(body + '\n\nLate result')
+      expect(updateContent).toHaveBeenLastCalledWith(
+        out.messageId,
+        report.output
+      )
+    })
+
+    it(`reports a ${runtime} turn failure with both the partial reply and the reason`, async () => {
+      const run = makeRun((r) => {
+        r.fire({ type: 'text_delta', delta: 'First check passed.' })
+        r.fire({
+          type: 'turn_end',
+          ok: false,
+          interrupted: false,
+          text: 'Second check failed.',
+          denials: 0
+        })
+      })
+      const out = await runAgentEmployee(
+        args({ agent: { ...(agent as object), runtime } }),
+        deps(run)
+      )
+      expect(out.output).toContain(
+        'First check passed.\nError: Second check failed.'
+      )
+      expect(out.failure).toEqual({
+        status: 'failed',
+        reason: 'Second check failed.'
+      })
+      expect(updateContent).toHaveBeenLastCalledWith(out.messageId, out.output)
+    })
+  }
+
   it('refuses a group without a folder', async () => {
     await expect(
       runAgentEmployee(
@@ -411,10 +480,11 @@ describe('runAgentEmployee', () => {
     )
     const ctrl = new AbortController()
     const pending = runAgentEmployee(args({ signal: ctrl.signal }), deps(run))
-    await new Promise((r) => setTimeout(r, 5))
+    await vi.waitFor(() => expect(run.sent).toHaveLength(1))
     ctrl.abort()
     const out = await pending
     expect(run.interrupted).toBe(1)
+    expect(out.failure?.status).toBe('cancelled')
     expect(out.output.startsWith('[Claude Code · stopped]')).toBe(true)
   })
 
@@ -587,6 +657,19 @@ describe('runAgentEmployee', () => {
         expect.stringContaining('Cancelled work.')
       )
     )
+    run.fire({
+      type: 'turn_end',
+      ok: true,
+      interrupted: false,
+      text: '',
+      denials: 0
+    })
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0)
+    })
+    expect(updateParts).toHaveBeenLastCalledWith(out.messageId, [
+      expect.objectContaining({ state: 'stopped' })
+    ])
     expect(onFollowUp).not.toHaveBeenCalled()
   })
 

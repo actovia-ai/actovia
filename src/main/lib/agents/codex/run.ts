@@ -195,7 +195,7 @@ export function startCodex(input: StartInput): AgentRun {
           type: 'turn_end',
           ok: false,
           interrupted: false,
-          text: '',
+          text: `Codex refused the task: ${err.message}`,
           denials: 0
         })
       }

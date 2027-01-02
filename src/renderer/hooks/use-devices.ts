@@ -15,7 +15,9 @@ import {
   openPairing,
   renameDevice,
   resetDevices,
-  revokeDevice
+  revokeDevice,
+  sendTestPush,
+  updatePushPreferences
 } from '@/services/devices'
 
 export const devicesKeys = { all: ['devices'] as const }
@@ -100,6 +102,25 @@ export function useResetDevices() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => resetDevices(),
+    meta: { errorTitle: i18n.t('settings:devices.toast.failedTitle') },
+    onSettled: () => refreshDevices(queryClient)
+  })
+}
+
+export function useTestPush() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: sendTestPush,
+    retry: false,
+    meta: { errorTitle: i18n.t('settings:devices.toast.failedTitle') },
+    onSettled: () => refreshDevices(queryClient)
+  })
+}
+
+export function useUpdatePushPreferences() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: updatePushPreferences,
     meta: { errorTitle: i18n.t('settings:devices.toast.failedTitle') },
     onSettled: () => refreshDevices(queryClient)
   })

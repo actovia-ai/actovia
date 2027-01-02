@@ -2,9 +2,10 @@ import { IS_WEB_CLIENT } from '@actovia/shared/constants/systems'
 import { TEST_IDS } from '@actovia/shared/constants/test-ids'
 import {
   Alert02Icon,
+  AndroidIcon,
+  AppleIcon,
   ComputerIcon,
-  SmartPhone01Icon,
-  Tablet01Icon
+  SmartPhone01Icon
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useEffect, useRef, useState } from 'react'
@@ -21,6 +22,7 @@ import {
   AlertDialogTitle
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
 import { toast } from '@/components/ui/toast'
 import {
   useCancelPairing,
@@ -28,10 +30,16 @@ import {
   useOpenPairing,
   useRenameDevice,
   useResetDevices,
-  useRevokeDevice
+  useRevokeDevice,
+  useTestPush,
+  useUpdatePushPreferences
 } from '@/hooks/use-devices'
 import { useFormat } from '@/lib/format'
-import type { PairedDeviceInfo, RevokedDeviceInfo } from '@/services/devices'
+import type {
+  DevicesState,
+  PairedDeviceInfo,
+  RevokedDeviceInfo
+} from '@/services/devices'
 
 import {
   ENTER_UP,
@@ -45,6 +53,96 @@ import { DeviceRename } from './device-rename'
 import { PairCard, PairingPanel } from './devices-pairing'
 import { BrowserDeviceSettings, WebAccessSettings } from './web-access'
 
+function PhoneNotifications({ data }: { data: DevicesState }) {
+  const { t } = useTranslation(['settings', 'common'])
+  const update = useUpdatePushPreferences()
+  const test = useTestPush()
+  const prefs = data.push
+  if (!prefs) return null
+  const phones = data.devices.filter(
+    (d) => (d.kind === 'ios' || d.kind === 'android') && d.pushConnected
+  )
+  const labels = {
+    enabled: t('devices.push.enabled'),
+    scheduled: t('devices.push.scheduled'),
+    chat: t('devices.push.chat'),
+    philharmonic: t('devices.push.philharmonic')
+  }
+  return (
+    <SettingsSection title={t('devices.push.title')}>
+      {(['enabled', 'scheduled', 'chat', 'philharmonic'] as const).map(
+        (key) =>
+          (key === 'enabled' || prefs.enabled) && (
+            <SettingsRow
+              key={key}
+              label={labels[key]}
+              description={
+                key === 'enabled'
+                  ? [
+                      t('devices.push.privacy'),
+                      prefs.enabled &&
+                        (phones.length > 0
+                          ? t('devices.push.registered')
+                          : t('devices.push.waiting'))
+                    ]
+                      .filter(Boolean)
+                      .join(' ')
+                  : undefined
+              }
+            >
+              <Switch
+                aria-label={labels[key]}
+                checked={prefs[key]}
+                disabled={update.isPending}
+                onCheckedChange={(checked) =>
+                  update.mutate({ ...prefs, [key]: checked })
+                }
+              />
+            </SettingsRow>
+          )
+      )}
+      {prefs.enabled &&
+        phones.map((device) => (
+          <SettingsRow
+            key={device.id}
+            label={
+              phones.length > 1
+                ? t('devices.push.test') + ' · ' + device.name
+                : t('devices.push.test')
+            }
+            description={t('devices.push.testHint')}
+          >
+            <Button
+              data-testid={TEST_IDS.devices.testPushButton}
+              variant="outline"
+              size="sm"
+              disabled={update.isPending || test.isPending}
+              onClick={() =>
+                test.mutate(device.id, {
+                  onSuccess: ({ result }) =>
+                    toast.add({
+                      type: result === 'accepted' ? 'success' : 'error',
+                      title: t(`devices.push.result.${result}`)
+                    })
+                })
+              }
+            >
+              {test.isPending
+                ? t('common:state.loading')
+                : t('devices.push.send')}
+            </Button>
+          </SettingsRow>
+        ))}
+    </SettingsSection>
+  )
+}
+
+const platformIcons = {
+  ios: { icon: AppleIcon, label: 'iOS' },
+  android: { icon: AndroidIcon, label: 'Android' },
+  web: { icon: ComputerIcon, label: 'Web' }
+}
+
 function DeviceRow({
   device,
   onRevoke
@@ -55,6 +153,7 @@ function DeviceRow({
   const { t } = useTranslation('settings')
   const format = useFormat()
   const renameDevice = useRenameDevice()
+  const platform = device.kind && platformIcons[device.kind]
   const pairedOn = t('devices.row.pairedOn', {
     date: format.dateTime(new Date(device.createdAt), { dateStyle: 'medium' })
   })
@@ -69,10 +168,10 @@ function DeviceRow({
       data-testid={TEST_IDS.devices.deviceRow}
       className={ENTER_UP}
       icon={
-        device.kind === 'web' ? (
-          <HugeiconsIcon icon={ComputerIcon} />
-        ) : /ipad|tablet/iu.test(device.name) ? (
-          <HugeiconsIcon icon={Tablet01Icon} />
+        platform ? (
+          <span role="img" aria-label={platform.label} title={platform.label}>
+            <HugeiconsIcon icon={platform.icon} aria-hidden />
+          </span>
         ) : (
           <HugeiconsIcon icon={SmartPhone01Icon} />
         )
@@ -235,6 +334,8 @@ function DesktopDevices() {
           )}
         </SettingsSection>
       )}
+
+      {data && <PhoneNotifications data={data} />}
 
       {data?.revoked && data.revoked.length > 0 && (
         <SettingsSection title={t('devices.revoked.heading')}>

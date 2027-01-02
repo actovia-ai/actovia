@@ -7,6 +7,19 @@ const t = ((key: string, params?: { time?: string }) =>
 const dateTime = () => 'WHEN'
 
 describe('describeSchedule', () => {
+  it('does not promise a next run after the end of a monitoring window', () => {
+    expect(
+      describeSchedule(
+        {
+          cronExpression: '*/15 * * * *',
+          lastRunAt: null,
+          input: { endsAt: '2020-01-01T00:00:00Z' }
+        },
+        t,
+        dateTime
+      )
+    ).toBe('*/15 * * * * · schedule.recurringList.endsAt(WHEN)')
+  })
   it('names a schedule the form offers instead of showing its cron line', () => {
     expect(
       describeSchedule(

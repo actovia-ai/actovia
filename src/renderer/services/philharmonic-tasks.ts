@@ -12,6 +12,9 @@ export const getUpcomingTasks = () =>
 export const getRecurringTasks = () =>
   fetcher<TaskData[]>(`${BASE}/tasks/recurring`)
 
+export const getArchivedTasks = () =>
+  fetcher<TaskData[]>(`${BASE}/tasks/archived`)
+
 // A scheduled task's run is a PM run: loopback needs the window's token.
 export const createScheduledTask = async (data: {
   title: string
@@ -20,6 +23,7 @@ export const createScheduledTask = async (data: {
   chatId?: string
   priority?: TaskData['priority']
   cronExpression?: string | null
+  endsAt?: string | null
   runAt?: string | null
 }) =>
   fetcher<TaskData>(`${BASE}/tasks`, {
@@ -32,5 +36,12 @@ export const cancelScheduledTask = async (id: string) =>
   fetcher<TaskData>(`${BASE}/tasks/${id}`, {
     method: 'PATCH',
     body: { status: 'cancelled' } as never,
+    headers: await presenceHeaders()
+  })
+
+export const restoreScheduledTask = async (id: string) =>
+  fetcher<TaskData>(`${BASE}/tasks/${id}`, {
+    method: 'PATCH',
+    body: { status: 'pending' } as never,
     headers: await presenceHeaders()
   })

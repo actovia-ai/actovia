@@ -4,7 +4,7 @@ import type {
   ToolResultMessage,
   UserMessage
 } from '@earendil-works/pi-ai'
-import { and, eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 
 import { storedUsage } from '../ai/utils/usage'
 import { db } from '../db/db'
@@ -20,6 +20,16 @@ import { message, type DBMessage } from '../db/schema'
  */
 export async function loadChatHistory(chatId: string): Promise<ChatMessage[]> {
   return (await getMessagesByChatId({ id: chatId })).map(rowToChatMessage)
+}
+
+/** Reconnect after completion without loading earlier turns and their attachments. */
+export async function loadChatRun(chatId: string, runId: string) {
+  const rows = await db
+    .select()
+    .from(message)
+    .where(and(eq(message.chatId, chatId), eq(message.runId, runId)))
+    .orderBy(asc(message.createdAt))
+  return rows.map(rowToChatMessage)
 }
 
 /** One row as the message a client would have posted: every field kept. */

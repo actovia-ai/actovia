@@ -90,19 +90,26 @@ describe('find bar', () => {
     expect(document.activeElement).toBe(byId(TEST_IDS.findInPage.input))
   })
 
-  it('shows the position among the matches and enables stepping', () => {
+  it('only offers stepping for a query and enables it when matches arrive', () => {
     const input = byId(TEST_IDS.findInPage.input) as HTMLInputElement
+    expect(byId(TEST_IDS.findInPage.nextButton)).toBeNull()
+    expect(byId(TEST_IDS.findInPage.previousButton)).toBeNull()
+    type(input, 'hello')
     expect(
       (byId(TEST_IDS.findInPage.nextButton) as HTMLButtonElement).disabled
     ).toBe(true)
 
-    type(input, 'hello')
     report({ matches: 5, activeMatchOrdinal: 2 })
 
     expect(host.textContent).toContain('2/5')
     expect(
       (byId(TEST_IDS.findInPage.nextButton) as HTMLButtonElement).disabled
     ).toBe(false)
+    type(input, 'another query')
+    expect(host.textContent).not.toContain('2/5')
+    type(input, ' ')
+    expect(byId(TEST_IDS.findInPage.nextButton)).toBeNull()
+    expect(byId(TEST_IDS.findInPage.previousButton)).toBeNull()
   })
 
   it('says so when nothing matches, and keeps stepping disabled', () => {

@@ -45,11 +45,11 @@ export function SearchBar() {
 
   const handleChange = (value: string) => {
     setQuery(value)
+    setResult(null)
     const next = value.trim()
     if (next) {
       void findInPage(next)
     } else {
-      setResult(null)
       // An empty query is the main process's cue to clear the highlights.
       void findInPage('')
     }
@@ -113,14 +113,15 @@ export function SearchBar() {
   const hasMatches = result !== null && result.matches > 0
   const noMatches = result !== null && result.matches === 0
 
-  // A popover's surface (base-nova's `PopoverContent`), and it is the field:
-  // the group inside it carries no surface, border or focus ring of its own —
-  // the bar only exists while it has focus, so a ring says nothing, and a box
-  // inside a box is what it drew.
+  // The view itself is transparent. Keep one surface around the field,
+  // counter and actions, with the close button fixed at the trailing edge.
   return (
-    <div className="flex h-screen items-center justify-center px-4">
-      <div className="bg-popover text-popover-foreground ring-foreground/10 flex w-full items-center gap-0.5 rounded-lg p-1 shadow-md ring-1">
-        <InputGroup className="flex-1 border-0 bg-transparent has-[[data-slot=input-group-control]:focus-visible]:ring-0">
+    <div className="flex h-screen items-start justify-center px-4 pt-2">
+      <div className="bg-muted text-popover-foreground ring-foreground/10 flex h-11 w-full items-center gap-0.5 rounded-[20px] px-2 shadow-md ring-1">
+        <InputGroup
+          focusRing={false}
+          className="flex-1 border-0 bg-transparent"
+        >
           <InputGroupAddon>
             <HugeiconsIcon icon={SearchIcon} />
           </InputGroupAddon>
@@ -133,10 +134,12 @@ export function SearchBar() {
             aria-label={t('findInPage.placeholder')}
             autoComplete="off"
             spellCheck={false}
+            className="text-ui placeholder:text-foreground/55"
           />
           {trimmed && result && (
             <InputGroupAddon align="inline-end">
               <InputGroupText
+                role="status"
                 className={cn(
                   'text-xs whitespace-nowrap tabular-nums',
                   noMatches && 'text-destructive'
@@ -150,30 +153,33 @@ export function SearchBar() {
           )}
         </InputGroup>
 
-        <Separator orientation="vertical" className="mx-1 my-2" />
-
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          data-testid={TEST_IDS.findInPage.previousButton}
-          onClick={goPrevious}
-          disabled={!hasMatches}
-          title={t('findInPage.previous')}
-          aria-label={t('findInPage.previous')}
-        >
-          <HugeiconsIcon icon={ArrowUp01Icon} />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          data-testid={TEST_IDS.findInPage.nextButton}
-          onClick={goNext}
-          disabled={!hasMatches}
-          title={t('findInPage.next')}
-          aria-label={t('findInPage.next')}
-        >
-          <HugeiconsIcon icon={ArrowDown01Icon} />
-        </Button>
+        {trimmed && (
+          <>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              data-testid={TEST_IDS.findInPage.previousButton}
+              onClick={goPrevious}
+              disabled={!hasMatches}
+              title={t('findInPage.previous')}
+              aria-label={t('findInPage.previous')}
+            >
+              <HugeiconsIcon icon={ArrowUp01Icon} />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              data-testid={TEST_IDS.findInPage.nextButton}
+              onClick={goNext}
+              disabled={!hasMatches}
+              title={t('findInPage.next')}
+              aria-label={t('findInPage.next')}
+            >
+              <HugeiconsIcon icon={ArrowDown01Icon} />
+            </Button>
+          </>
+        )}
+        <Separator orientation="vertical" className="mx-1 my-3.5" />
         <Button
           variant="ghost"
           size="icon-sm"

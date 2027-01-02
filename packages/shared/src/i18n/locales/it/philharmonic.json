@@ -37,7 +37,13 @@
   "schedule": {
     "tab": {
       "upcomingTrigger": "In arrivo",
-      "recurringTrigger": "Ricorrenti"
+      "recurringTrigger": "Ricorrenti",
+      "archivedTrigger": "Archiviate"
+    },
+    "archive": {
+      "empty": "Le attività completate e annullate appariranno qui.",
+      "at": "Archiviata il {{time}}",
+      "loadFailed": "Impossibile caricare le attività archiviate"
     },
     "unknownGroup": "Gruppo sconosciuto",
     "scheduleTaskButton": "Pianifica attività",
@@ -47,7 +53,8 @@
     "recurringList": {
       "empty": "Nessuna attività ricorrente ancora.",
       "lastRun": "ultima {{time}}",
-      "nextRun": "prossima {{time}}"
+      "nextRun": "prossima {{time}}",
+      "endsAt": "termina il {{time}}"
     },
     "taskCard": {
       "status": {
@@ -69,8 +76,10 @@
     "toast": {
       "loadUpcomingFailed": "Impossibile caricare le attività in arrivo",
       "loadRecurringFailed": "Impossibile caricare le attività ricorrenti",
-      "taskCancelled": "Attività annullata",
+      "taskCancelled": "Attività annullata e archiviata",
       "cancelTaskFailed": "Impossibile annullare l'attività",
+      "taskRestored": "Attività pianificata ripristinata",
+      "restoreTaskFailed": "Impossibile ripristinare l'attività",
       "taskScheduled": "Attività pianificata",
       "scheduleTaskFailed": "Impossibile pianificare l'attività"
     },
@@ -101,13 +110,18 @@
     "page": {
       "title": "Programmate",
       "description": "Attività di Chat e Philharmonic in un unico posto. Crea e modifica le attività di Chat tramite conversazione.",
-      "localOnly": "Le attività vengono eseguite su questo computer mentre Actovia è aperto, nel suo fuso orario."
+      "localOnly": "Le attività seguono l’ora locale e vengono eseguite con Actovia aperto e il computer attivo."
     },
     "manage": {
       "originDeleted": "Conversazione originale eliminata",
       "groupReadOnly": "Gestita da Philharmonic · sola lettura",
       "edit": "Modifica in Chat",
-      "delete": "Elimina attività",
+      "delete": "Interrompi e archivia",
+      "archiveConfirmTitle": "Archiviare questa attività pianificata?",
+      "archiveConfirmDescription": "“{{title}}” verrà interrotta e archiviata. Potrai ripristinarla in seguito.",
+      "archiveConfirm": "Archivia attività",
+      "restore": "Ripristina pianificazione",
+      "restoreOriginMissing": "La Chat originale non esiste più, quindi non è possibile ripristinare questa attività.",
       "editPrompt": "Aiutami a modificare questa attività pianificata: {{task}}\nLeggi prima l’attività attuale, chiedimi cosa cambiare e aggiorna la stessa attività dopo i chiarimenti.",
       "resumeInChat": "Modifica in una nuova Chat per riprendere."
     },
@@ -418,7 +432,7 @@
   "agents": {
     "settings": {
       "intro": "Gli agenti di programmazione sono dipendenti di Philharmonic eseguiti da una CLI che hai installato e a cui hai effettuato l'accesso. Actovia la avvia nella cartella di un gruppo, mostra cosa fa e si ferma per te ogni volta che ti fa una domanda.",
-      "clisTitle": "Su questo Mac",
+      "clisTitle": "Su questo computer",
       "runTitle": "Come vengono eseguiti",
       "projectsDir": {
         "label": "Cartella dei progetti",
@@ -441,7 +455,7 @@
     },
     "cli": {
       "check": "Verifica",
-      "notFound": "Non trovato su questo Mac",
+      "notFound": "Non trovato su questo computer",
       "state": {
         "ready": "Pronto",
         "notInstalled": "Non installato",

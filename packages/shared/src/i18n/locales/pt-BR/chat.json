@@ -63,6 +63,13 @@
   "toolFailedToast": {
     "title": "Falha na ferramenta: {{tool}}"
   },
+  "interactiveUi": {
+    "fallback": {
+      "unavailable": "Cartão interativo indisponível",
+      "showCode": "Mostrar código",
+      "hideCode": "Ocultar código"
+    }
+  },
   "messageAction": {
     "copy": "Copiar",
     "regenerate": "Regenerar",
@@ -278,7 +285,8 @@
       "free": "Espaço livre",
       "estimated": "Estimado",
       "asOf": "Em {{time}}.",
-      "compactsAt": "Compacta quando as mensagens chegam a {{percent}}%.",
+      "compaction": "Compactação",
+      "compactsAt": "Após cada turno, o histórico é compactado se as mensagens e os resumos excederem {{percent}}% da janela.",
       "compactionOff": "A compactação está desativada.",
       "empty": "Envie uma mensagem para ver o que preenche o contexto deste chat."
     },
@@ -292,6 +300,7 @@
       "favoriteAction": "Favoritar",
       "unfavorite": "Remover dos favoritos",
       "favoritesGroup": "Favoritos",
+      "hasScheduledTask": "Tem tarefas agendadas",
       "chats": "Chats",
       "more": "Mais",
       "rename": "Renomear",
@@ -559,21 +568,22 @@
   },
   "apps": {
     "title": "Actovia em todo lugar",
-    "description": "Este Mac é o centro. Acesse pelo celular ou pelo terminal — suas conversas, chaves e memória ficam aqui.",
+    "description": "Conecte-se pelo celular ou terminal. Suas conversas, chaves e memórias ficam neste computador.",
     "learnMore": "Saiba mais",
-    "iphone": {
-      "title": "Actovia para iPhone",
-      "body": "Converse e comande seus Grupos pelo celular, em casa ou fora. Ele se emparelha com este Mac por QR code.",
-      "pair": "Emparelhar um iPhone",
-      "download": "Baixar para iOS"
+    "mobile": {
+      "title": "Actovia para iPhone e Android",
+      "body": "Leia o código QR para parear seu celular, continuar conversas e gerenciar grupos.",
+      "pair": "Parear celular",
+      "download": "Baixar para iOS",
+      "apk": "Android APK"
     },
     "health": {
       "title": "Saúde",
-      "body": "No app do iPhone, pergunte sobre seu sono, atividade e coração a partir do Apple Saúde. Os números do dia vão com a pergunta; nada mais sai do celular."
+      "body": "Pergunte sobre seu sono, atividade e saúde cardíaca no iPhone. Só os dados do Apple Saúde relevantes para a pergunta são compartilhados."
     },
     "cli": {
       "title": "Actovia CLI",
-      "body": "Instale skills, emparelhe dispositivos, bloqueie ou reinicie o app — pelo terminal."
+      "body": "Instale habilidades, pareie dispositivos e gerencie o Actovia pelo terminal."
     }
   }
 }

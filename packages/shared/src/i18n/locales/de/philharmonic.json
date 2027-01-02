@@ -37,7 +37,13 @@
   "schedule": {
     "tab": {
       "upcomingTrigger": "Bevorstehend",
-      "recurringTrigger": "Wiederkehrend"
+      "recurringTrigger": "Wiederkehrend",
+      "archivedTrigger": "Archiv"
+    },
+    "archive": {
+      "empty": "Abgeschlossene und abgebrochene Aufgaben erscheinen hier.",
+      "at": "Archiviert am {{time}}",
+      "loadFailed": "Archivierte Aufgaben konnten nicht geladen werden"
     },
     "unknownGroup": "Unbekannte Gruppe",
     "scheduleTaskButton": "Aufgabe planen",
@@ -47,7 +53,8 @@
     "recurringList": {
       "empty": "Noch keine wiederkehrenden Aufgaben.",
       "lastRun": "zuletzt {{time}}",
-      "nextRun": "nächste {{time}}"
+      "nextRun": "nächste {{time}}",
+      "endsAt": "endet am {{time}}"
     },
     "taskCard": {
       "status": {
@@ -69,8 +76,10 @@
     "toast": {
       "loadUpcomingFailed": "Bevorstehende Aufgaben konnten nicht geladen werden",
       "loadRecurringFailed": "Wiederkehrende Aufgaben konnten nicht geladen werden",
-      "taskCancelled": "Aufgabe abgebrochen",
+      "taskCancelled": "Aufgabe abgebrochen und archiviert",
       "cancelTaskFailed": "Aufgabe konnte nicht abgebrochen werden",
+      "taskRestored": "Geplante Aufgabe wiederhergestellt",
+      "restoreTaskFailed": "Aufgabe konnte nicht wiederhergestellt werden",
       "taskScheduled": "Aufgabe geplant",
       "scheduleTaskFailed": "Aufgabe konnte nicht geplant werden"
     },
@@ -101,13 +110,18 @@
     "page": {
       "title": "Geplant",
       "description": "Aufgaben aus Chat und Philharmonic an einem Ort. Chat-Aufgaben im Gespräch erstellen und bearbeiten.",
-      "localOnly": "Läuft auf diesem Computer, solange Actovia geöffnet ist. Es gilt dessen Zeitzone."
+      "localOnly": "Aufgaben laufen zur Ortszeit, solange Actovia geöffnet und der Computer wach ist."
     },
     "manage": {
       "originDeleted": "Ursprüngliche Unterhaltung gelöscht",
       "groupReadOnly": "Von Philharmonic verwaltet · schreibgeschützt",
       "edit": "Im Chat bearbeiten",
-      "delete": "Aufgabe löschen",
+      "delete": "Stoppen und archivieren",
+      "archiveConfirmTitle": "Geplante Aufgabe archivieren?",
+      "archiveConfirmDescription": "„{{title}}“ wird gestoppt und archiviert. Du kannst sie später wiederherstellen.",
+      "archiveConfirm": "Aufgabe archivieren",
+      "restore": "Zeitplan wiederherstellen",
+      "restoreOriginMissing": "Der ursprüngliche Chat fehlt. Diese Aufgabe kann nicht wiederhergestellt werden.",
       "editPrompt": "Hilf mir, diese geplante Aufgabe zu bearbeiten: {{task}}\nLies zuerst die aktuelle Aufgabe, frage nach meinen Änderungen und aktualisiere nach der Klärung dieselbe Aufgabe.",
       "resumeInChat": "Zum Fortsetzen in einem neuen Chat bearbeiten."
     },
@@ -418,7 +432,7 @@
   "agents": {
     "settings": {
       "intro": "Coding-Agenten sind Philharmonic-Mitarbeiter, die von einer CLI ausgeführt werden, die du installiert und bei der du angemeldet bist. Actovia startet sie im Ordner einer Gruppe, zeigt, was sie tut, und hält an, sobald sie dich etwas fragt.",
-      "clisTitle": "Auf diesem Mac",
+      "clisTitle": "Auf diesem Computer",
       "runTitle": "So laufen sie",
       "projectsDir": {
         "label": "Projektordner",
@@ -441,7 +455,7 @@
     },
     "cli": {
       "check": "Prüfen",
-      "notFound": "Auf diesem Mac nicht gefunden",
+      "notFound": "Auf diesem Computer nicht gefunden",
       "state": {
         "ready": "Bereit",
         "notInstalled": "Nicht installiert",

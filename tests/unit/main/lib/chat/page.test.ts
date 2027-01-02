@@ -138,6 +138,23 @@ describe('loadChatPage', () => {
     ])
   })
 
+  it('returns the same selected runs and cursor without resending metadata', async () => {
+    const chatId = await newChat()
+    await addRun(chatId, 'earlier')
+    const first = await addRun(chatId, 'compare', { attempt: 'folded' })
+    await addRun(chatId, 'compare', { alternateOf: first, attempt: 'chosen' })
+    await addRun(chatId, 'later')
+    const before = await addRun(chatId, 'latest')
+    const query = { runs: 1, before, through: first }
+    const full = await loadChatPage(chatId, query)
+    expect(full.questions).toHaveLength(4)
+    expect(await loadChatPage(chatId, { ...query, metadata: 'omit' })).toEqual({
+      ...full,
+      sources: [],
+      questions: []
+    })
+  })
+
   it('carries every source of the chat, loaded or not', async () => {
     const chatId = await newChat()
     const runId = await addRun(chatId, 'search')

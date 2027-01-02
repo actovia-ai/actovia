@@ -59,6 +59,13 @@
   "toolFailedToast": {
     "title": "도구 실패: {{tool}}"
   },
+  "interactiveUi": {
+    "fallback": {
+      "unavailable": "대화형 카드를 사용할 수 없습니다",
+      "showCode": "코드 보기",
+      "hideCode": "코드 숨기기"
+    }
+  },
   "messageAction": {
     "copy": "복사",
     "regenerate": "다시 생성",
@@ -266,7 +273,8 @@
       "free": "여유 공간",
       "estimated": "추정",
       "asOf": "{{time}} 기준.",
-      "compactsAt": "메시지가 {{percent}}%에 도달하면 압축합니다.",
+      "compaction": "압축 기준",
+      "compactsAt": "매 대화 차례가 끝날 때 메시지와 요약이 컨텍스트 창의 {{percent}}%를 초과하면 압축합니다.",
       "compactionOff": "압축이 꺼져 있습니다.",
       "empty": "메시지를 보내면 이 채팅의 컨텍스트가 무엇으로 채워지는지 볼 수 있습니다."
     },
@@ -280,6 +288,7 @@
       "favoriteAction": "즐겨찾기 추가",
       "unfavorite": "즐겨찾기 해제",
       "favoritesGroup": "즐겨찾기",
+      "hasScheduledTask": "예약된 작업 있음",
       "chats": "채팅",
       "more": "더 보기",
       "rename": "이름 바꾸기",
@@ -541,21 +550,22 @@
   },
   "apps": {
     "title": "어디서나 Actovia",
-    "description": "이 Mac이 허브입니다. 휴대폰이나 터미널에서 접속하세요. 채팅, 키, 메모리는 여기에 남습니다.",
+    "description": "휴대폰이나 터미널에서 연결하세요. 채팅, 키, 메모리는 이 컴퓨터에 저장됩니다.",
     "learnMore": "자세히 알아보기",
-    "iphone": {
-      "title": "iPhone용 Actovia",
-      "body": "집에서든 밖에서든 휴대폰으로 채팅하고 그룹을 운영하세요. QR 코드로 이 Mac과 페어링합니다.",
-      "pair": "iPhone 페어링",
-      "download": "iOS 앱 받기"
+    "mobile": {
+      "title": "iPhone 및 Android용 Actovia",
+      "body": "QR 코드를 스캔해 휴대폰을 연결하고 어디서든 채팅을 이어 가고 그룹을 관리하세요.",
+      "pair": "휴대폰 연결",
+      "download": "iOS 앱 받기",
+      "apk": "Android APK"
     },
     "health": {
       "title": "건강",
-      "body": "iPhone 앱에서 Apple 건강의 수면, 활동, 심장 데이터에 대해 물어보세요. 그날의 수치만 질문과 함께 전송되고, 그 밖의 것은 휴대폰을 떠나지 않습니다."
+      "body": "iPhone에서 수면, 활동, 심장 건강에 대해 질문하세요. 질문에 필요한 Apple 건강 데이터만 공유됩니다."
     },
     "cli": {
       "title": "Actovia CLI",
-      "body": "터미널에서 스킬 설치, 기기 페어링, 앱 잠금이나 재시작을 할 수 있습니다."
+      "body": "터미널에서 스킬 설치, 기기 페어링, Actovia 관리를 할 수 있어요."
     }
   }
 }
