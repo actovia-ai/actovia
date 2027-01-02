@@ -1,3 +1,13 @@
+# [2.16.0](https://github.com/actovia-ai/actovia/compare/v2.15.0...v2.16.0) (2027-01-02)
+
+### Bug Fixes
+
+* restore sidebar material and rounded workspace edges, remove dialog blur and refine control states ([fc149f7](https://github.com/actovia-ai/actovia/commit/fc149f7fa1aa7e71927c42434a1b121afcf02073))
+
+### Features
+
+* restore the native Mac sidebar and add background chats, mobile push and schedule archives ([4fe1f4d](https://github.com/actovia-ai/actovia/commit/4fe1f4d8b21395b09a261429e19ecb7584bf4139))
+
 # [2.15.0](https://github.com/actovia-ai/actovia/compare/v2.14.0...v2.15.0) (2026-12-28)
 
 ### Features
