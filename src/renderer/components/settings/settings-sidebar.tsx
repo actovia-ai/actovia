@@ -106,7 +106,7 @@ export function SettingsSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
 
         <SearchInput
           focusRing={false}
-          className="border-foreground/15 focus-within:border-ring rounded-full bg-transparent"
+          className="border-foreground/15 focus-within:border-ring bg-background/30 rounded-full"
           value={query}
           onValueChange={setQuery}
           placeholder={t('common.searchPlaceholder')}

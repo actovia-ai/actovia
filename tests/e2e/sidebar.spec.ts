@@ -14,7 +14,9 @@ test.describe('Sidebar', () => {
     const reduce = await mainWindow.evaluate(
       () => matchMedia('(prefers-reduced-transparency: reduce)').matches
     )
-    const alpha = await sidebar.evaluate((element) => {
+    await expect(sidebar).toHaveCSS('background-color', transparent)
+    const wrapper = mainWindow.locator('[data-slot="sidebar-wrapper"]')
+    const alpha = await wrapper.evaluate((element) => {
       const ctx = document.createElement('canvas').getContext('2d')!
       ctx.fillStyle = getComputedStyle(element).backgroundColor
       ctx.fillRect(0, 0, 1, 1)
@@ -29,9 +31,17 @@ test.describe('Sidebar', () => {
     } else {
       expect(alpha).toBe(1)
     }
-    await expect(
-      mainWindow.locator('#chat-content [data-slot="sidebar-inset"]')
-    ).not.toHaveCSS('background-color', transparent)
+    const panel = mainWindow.locator(
+      '#chat-content [data-slot="sidebar-inset"]'
+    )
+    await expect(panel).not.toHaveCSS('background-color', transparent)
+    await expect(panel).not.toHaveCSS('border-top-left-radius', '0px')
+    await expect(panel).toHaveCSS('box-shadow', /inset/)
+    await mainWindow
+      .locator('#chat-sidebar [data-slot="sidebar-trigger"]')
+      .click()
+    await expect(panel).toHaveCSS('border-top-left-radius', '0px')
+    await expect(panel).toHaveCSS('box-shadow', 'none')
   })
 
   test('the macOS drag region follows the toolbar and leaves its controls interactive', async ({
